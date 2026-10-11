@@ -108,7 +108,8 @@ router.post(
          VALUES ($1, $2, $3, now() + interval '7 days', $4, $5) RETURNING id`,
         [locked.rows[0].email, locked.rows[0].name, tokenHash, req.user!.id, f.userId]);
       await notify(client, f.userId, "Invited as a professional",
-        "Our team verified your application. Accept the invitation in your dashboard to open the pro portal.");
+        "Our team verified your application. Accept the invitation in your dashboard to open the pro portal.",
+        "/dashboard");
       await client.query("COMMIT");
       await adminAudit(req.user!.id, "worker-invite-user", `${locked.rows[0].email} (${f.userId})`);
       void pushToUser(f.userId, {
@@ -156,7 +157,7 @@ router.post(
         f.state === "verified" ? "You're verified — activation opens job assignments."
         : f.state === "suspended" ? "Your pro account is suspended — contact the office."
         : f.state === "rejected" ? "Your application was rejected — contact the office for details."
-        : "Your verification needs attention — check your pro portal.");
+        : "Your verification needs attention — check your pro portal.", "/worker");
       await client.query("COMMIT");
       await adminAudit(req.user!.id, "worker-verify", `${req.params.id} -> ${f.state}`);
       void pushToUser(req.params.id, {
@@ -223,7 +224,7 @@ router.post(
         }
       }
       await notify(client, req.params.id, f.active ? "You're active" : "Account deactivated",
-        f.active ? "You can now receive job assignments." : "Your pro account is paused — contact the office.");
+        f.active ? "You can now receive job assignments." : "Your pro account is paused — contact the office.", "/worker");
       await client.query("COMMIT");
       await adminAudit(req.user!.id, "worker-activate", `${req.params.id} active=${f.active}`);
       if (f.active) {
@@ -461,8 +462,8 @@ router.post(
       await client.query(
         `INSERT INTO booking_events(booking_id, status, by_role, by_user_id, note) VALUES ($1, $2, 'admin', $3, 'Reschedule approved — new slot set')`,
         [booking.id, booking.status, req.user!.id]);
-      await notify(client, booking.customer_id, "New time confirmed", "Your booking was moved to the agreed time — see the updated slot.");
-      if (booking.worker_id) await notify(client, booking.worker_id, "New time confirmed", "The booking was moved to the agreed time — see the updated slot.");
+      await notify(client, booking.customer_id, "New time confirmed", "Your booking was moved to the agreed time — see the updated slot.", `/track/${booking.id}`);
+      if (booking.worker_id) await notify(client, booking.worker_id, "New time confirmed", "The booking was moved to the agreed time — see the updated slot.", "/worker");
       await client.query("COMMIT");
       await adminAudit(req.user!.id, "reschedule-approve", `${rr.id} booking ${booking.id} -> ${rr.proposed_slot}`);
       void pushToUser(booking.customer_id, { title: "New time confirmed", body: "Your booking was moved to the agreed time.", url: `/track/${booking.id}` });
@@ -504,7 +505,7 @@ router.post(
         `INSERT INTO booking_events(booking_id, status, by_role, by_user_id, note)
          VALUES ($1, (SELECT status FROM bookings WHERE id = $1), 'admin', $2, 'Reschedule declined')`,
         [rr.booking_id, req.user!.id]);
-      if (rr.requested_by) await notify(client, rr.requested_by, "Reschedule declined", f.reason || "The proposed time didn't work — propose another one.");
+      if (rr.requested_by) await notify(client, rr.requested_by, "Reschedule declined", f.reason || "The proposed time didn't work — propose another one.", `/track/${rr.booking_id}`);
       await client.query("COMMIT");
       await adminAudit(req.user!.id, "reschedule-reject", `${rr.id}: ${f.reason || "no reason"}`);
       if (rr.requested_by) void pushToUser(rr.requested_by, { title: "Reschedule declined", body: "The proposed time didn't work — propose another one.", url: "/dashboard" });
@@ -639,7 +640,7 @@ router.post(
               [bk.rows[0].customer_id, p.rows[0].booking_id]);
           }
         }
-        await notify(client, bk.rows[0].customer_id, "Refund processed", `Rs ${(f.amountPaisa / 100).toFixed(0)} refunded.`);
+        await notify(client, bk.rows[0].customer_id, "Refund processed", `Rs ${(f.amountPaisa / 100).toFixed(0)} refunded.`, `/track/${p.rows[0].booking_id}`);
       }
       await client.query("COMMIT");
       await adminAudit(req.user!.id, "refund", `${f.paymentId} ${f.amountPaisa}`);
@@ -679,7 +680,7 @@ router.post(
     await query(`INSERT INTO ticket_messages(ticket_id, from_role, body) VALUES ($1, 'admin', $2)`,
       [req.params.id, f.body]);
     await query(`UPDATE support_tickets SET status = 'in-progress', updated_at = now() WHERE id = $1`, [req.params.id]);
-    await notify(pool, t.rows[0].user_id, "Support replied", f.body.slice(0, 140));
+    await notify(pool, t.rows[0].user_id, "Support replied", f.body.slice(0, 140), "/support");
     void pushToUser(t.rows[0].user_id, {
       title: "Support replied",
       body: f.body.slice(0, 120),
@@ -730,6 +731,8 @@ router.put(
       quotesApprovalThresholdPaisa: z.number().int().min(0).max(100000000).optional(),
       cookiePolicyVersion: z.string().max(20).optional(),
       consentVersion: z.number().int().min(1).max(100).optional(),
+      announcementText: z.string().trim().max(120).optional(),
+      announcementUrl: z.string().trim().max(200).refine((v) => v === "" || (v.startsWith("/") && !v.startsWith("//")), "Link must be an app path like /services").optional(),
     }).strict(),
   })),
   ah(async (req, res) => {
@@ -857,11 +860,13 @@ router.post(
     const f = req.body as { audience: string; title: string; body: string };
     const r = await query<{ n: number }>(
       f.audience === "ALL"
-        ? `INSERT INTO notifications(user_id, title, body) SELECT id, $1, $2 FROM users WHERE is_active = true RETURNING 1`
-        : `INSERT INTO notifications(user_id, title, body)
-           SELECT u.id, $2, $3 FROM users u JOIN user_roles ur ON ur.user_id = u.id
+        ? `INSERT INTO notifications(user_id, title, body, link) SELECT id, $1, $2, '/dashboard' FROM users WHERE is_active = true RETURNING 1`
+        : `INSERT INTO notifications(user_id, title, body, link)
+           SELECT u.id, $2, $3, $4 FROM users u JOIN user_roles ur ON ur.user_id = u.id
            JOIN roles r ON r.id = ur.role_id WHERE r.name = $1 AND u.is_active = true RETURNING 1`,
-      f.audience === "ALL" ? [f.title, f.body] : [f.audience, f.title, f.body]);
+      f.audience === "ALL"
+        ? [f.title, f.body]
+        : [f.audience, f.title, f.body, f.audience === "WORKER" ? "/worker" : f.audience === "ADMIN" ? "/admin" : "/dashboard"]);
     await adminAudit(req.user!.id, "broadcast", `${f.audience}: ${f.title} (${r.rowCount ?? 0})`);
     if (f.audience === "ALL") {
       void pushToAudience("ALL", { title: f.title, body: f.body, url: "/dashboard" });

@@ -1,8 +1,11 @@
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { Menu, X, MapPin, Phone, House, LayoutGrid, CalendarCheck, CircleUser, ChevronDown, LogOut } from "lucide-react";
+import { Menu, X, MapPin, Phone, House, LayoutGrid, CalendarCheck, CircleUser, ChevronDown, LogOut, Megaphone } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "../lib/auth";
+import { api } from "../lib/api";
+import { safeAppLink } from "./ui";
 import { NoticeBell } from "./NoticeBell";
+import { AssistantWidget } from "./AssistantWidget";
 import type { Role } from "../lib/types";
 
 /** Primary links per audience — pros and admins get portal nav, never the public marketing set. */
@@ -66,6 +69,18 @@ function AccountMenu() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open ]);
   if (!user || !role) return null;
 
   async function logout() {
@@ -88,6 +103,8 @@ function AccountMenu() {
   return (
     <div ref={ref} className="relative hidden md:block">
       <button
+        ref={buttonRef}
+        type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
@@ -112,7 +129,7 @@ function AccountMenu() {
               </Link>
             ))}
             <div className="my-1.5 border-t border-outline/60" />
-            <button role="menuitem" onClick={logout}
+            <button type="button" role="menuitem" onClick={logout}
               className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-error transition hover:bg-error-container/50">
               <LogOut size={15} aria-hidden="true" /> Sign out
             </button>
@@ -143,7 +160,7 @@ function MobileMenu({ links, onNavigate }: { links: { to: string; label: string 
             <span className="grid size-8 place-items-center rounded-md bg-pine-950 font-display text-base font-bold text-marigold-300" aria-hidden="true">स</span>
             <span className="font-display font-bold">Sajilo Damak</span>
           </span>
-          <button onClick={onNavigate} aria-label="Close menu" className="rounded-md p-2 hover:bg-surface-container">
+          <button type="button" onClick={onNavigate} aria-label="Close menu" className="rounded-md p-2 hover:bg-surface-container">
             <X size={22} />
           </button>
         </div>
@@ -166,7 +183,7 @@ function MobileMenu({ links, onNavigate }: { links: { to: string; label: string 
                 </>
               )}
               <p className="px-3 pt-2 text-xs text-on-surface-variant">{user.name} · {user.email}</p>
-              <button onClick={logout} className="mt-1 flex w-full items-center gap-2 rounded-md px-3 py-3 text-left text-[15px] font-bold text-error hover:bg-error-container/50">
+              <button type="button" onClick={logout} className="mt-1 flex w-full items-center gap-2 rounded-md px-3 py-3 text-left text-[15px] font-bold text-error hover:bg-error-container/50">
                 <LogOut size={17} aria-hidden="true" /> Sign out
               </button>
             </>
@@ -189,6 +206,10 @@ function MobileMenu({ links, onNavigate }: { links: { to: string; label: string 
 export function Shell({ children }: { children: ReactNode }) {
   const { user, role } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [offline, setOffline] = useState(
+    () => typeof navigator !== "undefined" && "onLine" in navigator && !navigator.onLine,
+  );
+  const [announcement, setAnnouncement] = useState<{ text: string; url: string | null }>({ text: "", url: null });
   const location = useLocation();
   const links = primaryLinks(role);
 
@@ -210,18 +231,57 @@ export function Shell({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
+  useEffect(() => {
+    const goOff = () => setOffline(true);
+    const goOn = () => setOffline(false);
+    window.addEventListener("offline", goOff);
+    window.addEventListener("online", goOn);
+    return () => {
+      window.removeEventListener("offline", goOff);
+      window.removeEventListener("online", goOn);
+    };
+  }, []);
+  // Admin-controlled announcement bar (Settings tab). Empty text = hidden.
+  useEffect(() => {
+    let alive = true;
+    api<{ announcementText?: string; announcementUrl?: string }>("/api/settings")
+      .then((s) => {
+        if (!alive) return;
+        const text = (s.announcementText ?? "").trim().slice(0, 120);
+        setAnnouncement({ text, url: safeAppLink(s.announcementUrl) });
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-dvh flex-col">
       <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-2">
         Skip to content
       </a>
+      {offline && (
+        <p role="alert" className="bg-warning-container px-4 py-2 text-center text-xs font-bold text-warning">
+          You're offline — bookings and tracking need a connection. We'll retry automatically.
+        </p>
+      )}
       <div className="bg-pine-950 text-white">
         <div className="wrap flex items-center justify-center gap-4 py-1.5 text-[11px] font-semibold tracking-wide">
           <span className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden="true" /> Damak Municipality only</span>
           <span className="inline-flex items-center gap-1"><Phone size={12} aria-hidden="true" /> 023-580000</span>
         </div>
       </div>
+      {announcement.text && (
+        <div className="bg-marigold-300 text-pine-950">
+          <div className="wrap flex items-center justify-center gap-2 py-1.5 text-xs font-bold">
+            <Megaphone size={13} aria-hidden="true" className="shrink-0" />
+            {announcement.url ? (
+              <Link to={announcement.url} className="truncate hover:underline">{announcement.text}</Link>
+            ) : (
+              <span className="truncate">{announcement.text}</span>
+            )}
+          </div>
+        </div>
+      )}
       <header className="sticky top-0 z-40 border-b border-outline/60 bg-surface/95 backdrop-blur">
         <div className="wrap flex h-16 items-center justify-between gap-4">
           <Link to={role === "worker" ? "/worker" : role === "admin" ? "/admin" : "/"} className="flex items-center gap-2" aria-label="Sajilo Damak home">
@@ -258,7 +318,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-1 md:hidden">
             {user && <NoticeBell />}
-            <button className="rounded-md p-2" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}>
+            <button type="button" className="rounded-md p-2" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}>
               <Menu size={22} />
             </button>
           </div>
@@ -267,6 +327,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {menuOpen && <MobileMenu links={links} onNavigate={() => setMenuOpen(false)} />}
       <main id="content" className="flex-1 pb-20 md:pb-0">{children}</main>
       <BottomNav />
+      <AssistantWidget />
       <footer className="mt-12 border-t border-outline/60 bg-pine-950 text-white">
         <div className="wrap grid gap-8 py-10 md:grid-cols-4">
           <div>
@@ -322,6 +383,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 width={28}
                 height={28}
                 draggable={false}
+                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
               />
               <span>
                 Developed by <span className="font-extrabold text-white">Aayush Neupane</span>

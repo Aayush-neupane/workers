@@ -22,12 +22,16 @@ const signupSchema = signinSchema.extend({
   referralCode: z.string().trim().max(20).optional(),
 });
 
-/** Demo logins — local seed data only, never shown in production builds. */
-const DEMO_ACCOUNTS = [
-  { label: "Client", email: "gita@demo.local", password: "Demo1234!" },
-  { label: "Professional", email: "bijay@demo.local", password: "Demo1234!" },
-  { label: "Admin", email: "admin@sajilo.local", password: "ChangeMe123!" },
-];
+/** Demo logins — local seed data only, never shown in production builds.
+ *  DEV-gated AND excluded from prod bundles via dead-code elimination
+ *  (import.meta.env.DEV is statically replaced at build time). */
+const DEMO_ACCOUNTS: { label: string; email: string; password: string }[] = import.meta.env.DEV
+  ? [
+      { label: "Client", email: "gita@demo.local", password: "Demo1234!" },
+      { label: "Professional", email: "bijay@demo.local", password: "Demo1234!" },
+      { label: "Admin", email: "admin@sajilo.local", password: "ChangeMe123!" },
+    ]
+  : [];
 
 /** Open-redirect guard: only same-origin absolute paths are safe to resume. */
 function safeFrom(value: unknown): string | null {
@@ -277,7 +281,7 @@ export default function Signin({ mode }: { mode: "signin" | "signup" }) {
       </Card>
 
       {/* Demo logins — dev only, never in production builds */}
-      {showDemo && (
+      {showDemo && DEMO_ACCOUNTS.length > 0 && (
         <Card className="mx-auto mt-4 max-w-4xl border-dashed p-5">
           <p className="flex items-center gap-1.5 text-sm font-bold">
             <FlaskConical size={15} aria-hidden="true" /> Try the demo — one tap fills the form

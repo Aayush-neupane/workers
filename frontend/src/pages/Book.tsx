@@ -125,7 +125,13 @@ export default function Book() {
       </div>
     );
   }
-  if (!service) return <p role="status" className="wrap py-12 text-center text-on-surface-variant">Loading…</p>;
+  if (!service) return (
+    <div role="status" aria-label="Loading service" className="wrap space-y-3 py-12">
+      <div className="skeleton h-8 w-1/3 rounded-md" aria-hidden="true" />
+      <div className="skeleton h-64 rounded-lg" aria-hidden="true" />
+      <span className="sr-only">Loading…</span>
+    </div>
+  );
 
   const paymentMethod = watch("paymentMethod");
   const useRewards = watch("useRewards");
@@ -181,13 +187,13 @@ export default function Book() {
               <div className="space-y-4">
                 <p className="text-sm text-on-surface-variant">No saved addresses yet — add your Damak address to continue.</p>
                 <Field label="Ward, street & house">
-                  <TextField value={line} onChange={(e) => setLine(e.target.value)} placeholder="Damak-5, Himal Chowk, House 12" />
+                  <TextField value={line} onChange={(e) => setLine(e.target.value)} placeholder="Damak-5, Himal Chowk, House 12" aria-label="Ward, street and house" />
                 </Field>
                 <Field label="Phone">
-                  <TextField value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="9852600000" autoComplete="tel" maxLength={20} />
+                  <TextField value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="9852600000" autoComplete="tel" maxLength={20} aria-label="Phone" />
                 </Field>
                 {addrError && <p role="alert" className="text-sm font-medium text-error">{addrError}</p>}
-                <Button onClick={saveQuickAddress}>Save & continue</Button>
+                <Button type="button" onClick={saveQuickAddress}>Save & continue</Button>
               </div>
             ) : step === 0 ? (
               <>
@@ -203,15 +209,15 @@ export default function Book() {
             {step === 1 && (
               <fieldset>
                 <legend className="mb-2.5 text-sm font-semibold">Available slots (next 7 days)</legend>
-                <div className="space-y-4">
+                <div className="space-y-4" role="radiogroup" aria-label="Time slots">
                   {visibleDays.map(([day, daySlots]) => (
-                    <div key={day}>
-                      <p className="mb-1.5 text-xs font-extrabold tracking-wide text-on-surface-variant uppercase">
+                    <div key={day} role="group" aria-label={formatDay(daySlots[0])}>
+                      <p className="mb-1.5 text-xs font-extrabold tracking-wide text-on-surface-variant uppercase" aria-hidden="true">
                         {formatDay(daySlots[0])}
                       </p>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Time slots">
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                         {daySlots.map((s) => (
-                          <label key={s} className={`cursor-pointer rounded-lg border px-3 py-2.5 text-sm font-bold transition active:scale-95 ${slot === s ? "border-pine-950 bg-pine-950 text-white" : "border-outline hover:border-pine-800"}`}>
+                          <label key={s} className={`cursor-pointer rounded-lg border px-3 py-2.5 text-sm font-bold transition active:scale-95 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/40 ${slot === s ? "border-pine-950 bg-pine-950 text-white" : "border-outline hover:border-pine-800"}`}>
                             <input type="radio" value={s} {...register("slot")} className="sr-only" />
                             {formatSlot(s)}
                           </label>
@@ -221,12 +227,12 @@ export default function Book() {
                   ))}
                 </div>
                 {groupedSlots.length > visibleDays.length && (
-                  <Button type="button" variant="ghost" className="mt-3" onClick={() => setShowAllSlots(true)}>
+                  <Button type="button" variant="ghost" className="mt-3" aria-expanded={showAllSlots} onClick={() => setShowAllSlots(true)}>
                     Show all ({slots.length} slots)
                   </Button>
                 )}
                 {showAllSlots && (
-                  <Button type="button" variant="ghost" className="mt-3" onClick={() => setShowAllSlots(false)}>
+                  <Button type="button" variant="ghost" className="mt-3" aria-expanded={showAllSlots} onClick={() => setShowAllSlots(false)}>
                     Show fewer
                   </Button>
                 )}
@@ -272,13 +278,13 @@ export default function Book() {
             )}
             {submitError && <p role="alert" className="mt-4 rounded-md bg-error-container p-3 text-sm font-medium text-error">{submitError}</p>}
             <div className="mt-7 flex justify-between gap-3 border-t border-outline pt-5">
-              <Button variant="outline" onClick={() => setStep((s) => Math.max(s - 1, 0))} disabled={step === 0}>
+              <Button type="button" variant="outline" onClick={() => setStep((s) => Math.max(s - 1, 0))} disabled={step === 0}>
                 <ArrowLeft size={15} aria-hidden="true" /> Back
               </Button>
               {step < 3 ? (
-                <Button onClick={next} disabled={submitting} aria-busy={submitting}>Continue <ArrowRight size={15} aria-hidden="true" /></Button>
+                <Button type="button" onClick={next} disabled={submitting} aria-busy={submitting}>Continue <ArrowRight size={15} aria-hidden="true" /></Button>
               ) : (
-                <Button onClick={submit} disabled={submitting} aria-busy={submitting}>{submitting ? "Booking…" : "Confirm booking"}</Button>
+                <Button type="button" onClick={submit} disabled={submitting} aria-busy={submitting}>{submitting ? "Booking…" : "Confirm booking"}</Button>
               )}
             </div>
           </Card>

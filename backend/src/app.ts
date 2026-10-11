@@ -15,6 +15,7 @@ import workerRoutes from "./modules/worker.routes.js";
 import adminRoutes from "./modules/admin.routes.js";
 import paymentRoutes from "./modules/payments.routes.js";
 import pushRoutes from "./modules/push.routes.js";
+import assistantRoutes from "./modules/assistant.routes.js";
 
 export function createApp() {
   const app = express();
@@ -69,6 +70,11 @@ export function createApp() {
   app.use("/api/auth/login", loginLimiter);
   app.use("/api/push/test", rateLimit({ windowMs: 60_000, max: 5 }));
   app.use("/api/admin/notifications/broadcast", rateLimit({ windowMs: 3_600_000, max: 10 }));
+  // OTP issue/verify and payment callbacks are unauth-enumerable targets —
+  // per-IP buckets on top of the app-level 5-attempt / 60s throttles.
+  app.use("/api/bookings", rateLimit({ windowMs: 60_000, max: 60 }));
+  app.use("/api/payments/esewa/callback", rateLimit({ windowMs: 60_000, max: 30 }));
+  app.use("/api/payments/khalti/verify", rateLimit({ windowMs: 60_000, max: 30 }));
   app.use(
     "/api/auth",
     rateLimit({ windowMs: 60_000, max: 60 }),
@@ -83,6 +89,7 @@ export function createApp() {
   app.use("/api", publicRoutes);
   app.use("/api", paymentRoutes);
   app.use("/api", pushRoutes);
+  app.use("/api", assistantRoutes);
   app.use("/api", accountRoutes);
   app.use("/api", bookingRoutes);
   app.use("/api", otpRoutes);
@@ -91,6 +98,20 @@ export function createApp() {
   app.use("/api", adminRoutes);
 
   app.get("/health", (_req, res) => res.json({ ok: true, zone: "Damak" }));
+
+  // Readiness probe for prod monitors/orchestrators: 200 only when Postgres
+  // answers. /health stays lightweight (process alive); /ready means
+  // "can serve traffic". Alert on /ready failing — that is the early
+  // warning before users see "Couldn't reach the server".
+  app.get("/ready", async (_req, res) => {
+    try {
+      const { pool } = await import("./db/pool.js");
+      await pool.query("SELECT 1");
+      res.json({ ok: true, db: true });
+    } catch {
+      res.status(503).json({ ok: false, db: false });
+    }
+  });
 
   app.use(notFound);
   app.use(errorHandler);

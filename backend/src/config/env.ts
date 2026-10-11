@@ -26,6 +26,11 @@ const envSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().default(""),
   VAPID_PRIVATE_KEY: z.string().default(""),
   VAPID_SUBJECT: z.string().default("mailto:support@sajilodamak.com"),
+  // Assistant: empty key = rules-only bot (free forever). Set a Gemini key
+  // to enable the AI fallback for questions the rules can't answer.
+  GEMINI_API_KEY: z.string().default(""),
+  ASSISTANT_DAILY_USER_CAP: z.coerce.number().int().min(1).max(500).default(20),
+  ASSISTANT_DAILY_GLOBAL_CAP: z.coerce.number().int().min(10).max(10000).default(200),
 });
 
 export const env = envSchema.parse(process.env);

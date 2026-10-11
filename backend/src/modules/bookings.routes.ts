@@ -319,28 +319,28 @@ router.post(
       if (byRole === "worker") {
         // Pro asks → admins review, customer is told a request is in flight.
         await client.query(
-          `INSERT INTO notifications(user_id, title, body)
-           SELECT u.id, 'Reschedule requested', 'Your pro proposed a new time — the admin confirms it shortly.'
-           FROM users u WHERE u.id = $1`, [b.customer_id]);
+          `INSERT INTO notifications(user_id, title, body, link)
+           SELECT u.id, 'Reschedule requested', 'Your pro proposed a new time — the admin confirms it shortly.', $2
+           FROM users u WHERE u.id = $1`, [b.customer_id, `/track/${b.id}`]);
         await client.query(
-          `INSERT INTO notifications(user_id, title, body)
-           SELECT u.id, $1, $2 FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
+          `INSERT INTO notifications(user_id, title, body, link)
+           SELECT u.id, $1, $2, $3 FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
            WHERE r.name = 'ADMIN' AND u.is_active = true
            UNION
-           SELECT up.user_id, $1, $2 FROM user_permissions up JOIN permissions p ON p.id = up.permission_id
+           SELECT up.user_id, $1, $2, $3 FROM user_permissions up JOIN permissions p ON p.id = up.permission_id
            JOIN users u ON u.id = up.user_id WHERE p.name = 'bookings.assign' AND u.is_active = true`,
-          [title, body]);
+          [title, body, "/admin"]);
       } else {
         // Customer (or admin on their behalf) asks → assigned pro + admins.
-        if (b.worker_id) await notify(client, b.worker_id, title, "The customer proposed a new time — the admin confirms it shortly.");
+        if (b.worker_id) await notify(client, b.worker_id, title, "The customer proposed a new time — the admin confirms it shortly.", "/worker");
         await client.query(
-          `INSERT INTO notifications(user_id, title, body)
-           SELECT u.id, $1, $2 FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
+          `INSERT INTO notifications(user_id, title, body, link)
+           SELECT u.id, $1, $2, $3 FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
            WHERE r.name = 'ADMIN' AND u.is_active = true
            UNION
-           SELECT up.user_id, $1, $2 FROM user_permissions up JOIN permissions p ON p.id = up.permission_id
+           SELECT up.user_id, $1, $2, $3 FROM user_permissions up JOIN permissions p ON p.id = up.permission_id
            JOIN users u ON u.id = up.user_id WHERE p.name = 'bookings.assign' AND u.is_active = true`,
-          [title, body]);
+          [title, body, "/admin"]);
       }
       await client.query("COMMIT");
       void pushToStaff("bookings.assign", { title, body, url: "/admin" });
@@ -462,16 +462,16 @@ router.post(
          VALUES ($1, $2, 'admin', $3, $4)`,
         [booking.id, nextStatus, req.user!.id,
           `Assigned to pro${booking.worker_id ? " (reassigned)" : ""}${advanced ? " — opened for confirmation" : ""}`]);
-      await notify(client, f.workerId, "New assignment", "A booking was assigned to you.");
+      await notify(client, f.workerId, "New assignment", "A booking was assigned to you.", "/worker");
       if (booking.worker_id && booking.worker_id !== f.workerId) {
-        await notify(client, booking.worker_id, "Assignment changed", "A booking was reassigned away from you.");
+        await notify(client, booking.worker_id, "Assignment changed", "A booking was reassigned away from you.", "/worker");
       }
       const cust = await client.query<{ customer_id: string }>(
         `SELECT customer_id FROM bookings WHERE id = $1`, [booking.id]);
       const customerId = (cust.rowCount ?? 0) > 0 ? cust.rows[0].customer_id : null;
       if (customerId) {
         await notify(client, customerId, "Pro assigned",
-          `A verified pro was assigned to your booking — they confirm shortly.`);
+          `A verified pro was assigned to your booking — they confirm shortly.`, `/track/${booking.id}`);
       }
       await client.query("COMMIT");
       try {
@@ -576,7 +576,7 @@ router.post("/bookings/:id/transition", requireAuth, validate(transitionSchema),
       await client.query(
         `INSERT INTO assignments(booking_id, worker_user_id, assigned_by, reason) VALUES ($1, $2, $3, $4)`,
         [b.id, f.workerId, uid, f.note || "admin assignment"]);
-      await notify(client, f.workerId, "New assignment", "A booking was assigned to you.");
+      await notify(client, f.workerId, "New assignment", "A booking was assigned to you.", "/worker");
     } else if (byRole === "worker" && !b.worker_id && to === "confirmed") {
       // Self-accept enforces the same eligibility as admin assignment.
       const elig = await client.query(
@@ -659,17 +659,17 @@ router.post("/bookings/:id/transition", requireAuth, validate(transitionSchema),
           [b.customer_id, mileBonus, b.id]);
       }
       await maybeRewardReferral(client, b.customer_id);
-      await notify(client, b.customer_id, "Job completed", "Your booking is complete — please rate the job.");
-      if (b.worker_id) await notify(client, b.worker_id, "Job completed", "Booking marked complete. Earnings updated.");
+      await notify(client, b.customer_id, "Job completed", "Your booking is complete — please rate the job.", `/track/${b.id}`);
+      if (b.worker_id) await notify(client, b.worker_id, "Job completed", "Booking marked complete. Earnings updated.", "/worker");
     }
     if (to === "awaiting-worker" && !f.workerId) {
       await client.query(
-        `INSERT INTO notifications(user_id, title, body)
-         SELECT u.id, 'New booking needs a pro', 'An unassigned booking is waiting.'
+        `INSERT INTO notifications(user_id, title, body, link)
+         SELECT u.id, 'New booking needs a pro', 'An unassigned booking is waiting.', '/admin'
          FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
          WHERE r.name = 'ADMIN' AND u.is_active = true
          UNION
-         SELECT up.user_id, 'New booking needs a pro', 'An unassigned booking is waiting.'
+         SELECT up.user_id, 'New booking needs a pro', 'An unassigned booking is waiting.', '/admin'
          FROM user_permissions up JOIN permissions p ON p.id = up.permission_id
          JOIN users u ON u.id = up.user_id
          WHERE p.name = 'bookings.assign' AND u.is_active = true`,

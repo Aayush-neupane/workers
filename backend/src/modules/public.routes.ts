@@ -146,6 +146,8 @@ router.get("/settings", ah(async (_req, res) => {
     milestoneBonus: v.milestoneBonus ?? 100,
     onlinePayments: false, // flipped per-provider by /api/payments/providers
     cookiePolicyVersion: v.cookiePolicyVersion ?? "v1",
+    announcementText: typeof v.announcementText === "string" ? v.announcementText : "",
+    announcementUrl: typeof v.announcementUrl === "string" ? v.announcementUrl : "",
   });
 }));
 

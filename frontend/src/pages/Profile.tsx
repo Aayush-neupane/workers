@@ -21,6 +21,48 @@ const addressSchema = z.object({
   phone: z.string().trim().min(10, "Enter a valid phone").max(20),
 });
 
+const passwordSchema = z.object({
+  current: z.string().min(1, "Enter your current password"),
+  next: z.string().min(8, "New password must be at least 8 characters").max(128),
+  confirm: z.string().min(1, "Repeat the new password"),
+}).refine((f) => f.next === f.confirm, { message: "New passwords don't match", path: ["confirm"] });
+
+function ChangePasswordForm() {
+  const form = useForm<z.infer<typeof passwordSchema>>({
+    resolver: zodResolver(passwordSchema),
+    defaultValues: { current: "", next: "", confirm: "" },
+  });
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  async function submit(f: z.infer<typeof passwordSchema>) {
+    setMsg("");
+    setErr("");
+    try {
+      await post("/api/auth/change-password", { current: f.current, next: f.next });
+      form.reset();
+      setMsg("Password changed — other devices are signed out.");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not change password");
+    }
+  }
+  return (
+    <form className="mt-4 space-y-4" onSubmit={form.handleSubmit(submit)}>
+      <Field label="Current password" error={form.formState.errors.current?.message}>
+        <TextField {...form.register("current")} type="password" autoComplete="current-password" />
+      </Field>
+      <Field label="New password" error={form.formState.errors.next?.message}>
+        <TextField {...form.register("next")} type="password" autoComplete="new-password" placeholder="Minimum 8 characters" />
+      </Field>
+      <Field label="Repeat new password" error={form.formState.errors.confirm?.message}>
+        <TextField {...form.register("confirm")} type="password" autoComplete="new-password" />
+      </Field>
+      {err && <p role="alert" className="text-sm font-medium text-error">{err}</p>}
+      {msg && <p role="status" className="text-sm font-medium text-success">{msg}</p>}
+      <Button type="submit">Change password</Button>
+    </form>
+  );
+}
+
 export default function Profile() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -170,6 +212,11 @@ export default function Profile() {
           </Button>
         </Card>
         <Card className="h-fit p-6">
+          <h2 className="font-bold">Change password</h2>
+          <p className="mt-1 text-sm text-on-surface-variant">Changing it signs out your other devices. You stay signed in here.</p>
+          <ChangePasswordForm />
+        </Card>
+        <Card className="h-fit p-6">
           <h2 className="font-bold">Saved addresses ({addresses.length}/5)</h2>
           {loadError && (
             <p role="alert" className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-error-container p-3 text-sm font-medium text-error">
@@ -178,6 +225,12 @@ export default function Profile() {
             </p>
           )}
           <ul className="mt-3 space-y-2 text-sm">
+            {addresses.length === 0 && !loadError && (
+              <li className="rounded-md border border-dashed border-outline bg-surface-container/50 p-4 text-center">
+                <p className="font-bold">No saved addresses</p>
+                <p className="mt-0.5 text-xs text-on-surface-variant">Add your Damak address below — ward, street and phone.</p>
+              </li>
+            )}
             {addresses.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-2 rounded-md bg-surface-container p-3">
                 <span><strong>{a.label}</strong> — {a.line}, {a.city}{a.ward ? ` (Ward ${a.ward})` : ""}</span>

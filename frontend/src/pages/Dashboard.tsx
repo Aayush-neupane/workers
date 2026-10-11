@@ -1,10 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BadgeCheck } from "lucide-react";
-import { Badge, Button, Card, EmptyState, PageHero, Price } from "../components/ui";
+import { Badge, Button, Card, EmptyState, PageHero, Price, safeAppLink } from "../components/ui";
 import { api, post } from "../lib/api";
 import { formatDate, formatSlot } from "../lib/format";
 import type { Booking, QuoteRequest } from "../lib/types";
+
+function statusTone(status: string): "info" | "success" | "warning" | "error" {
+  if (status === "completed") return "success";
+  if (status === "cancelled") return "warning";
+  if (status === "disputed") return "error";
+  if (status === "confirmed" || status === "in_progress") return "success";
+  return "info";
+}
 
 interface Invite {
   id: string;
@@ -20,7 +28,7 @@ export default function Dashboard() {
   const [quotes, setQuotes] = useState<QuoteRequest[]>([]);
   const [balance, setBalance] = useState(0);
   const [rules, setRules] = useState({ redeemPoints: 100, redeemDiscountPaisa: 5000 });
-  const [notes, setNotes] = useState<{ id: string; title: string; body: string; is_read: boolean }[]>([]);
+  const [notes, setNotes] = useState<{ id: string; title: string; body: string; link?: string | null; is_read: boolean }[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -68,6 +76,18 @@ export default function Dashboard() {
   const done = bookings.filter((b) => ["completed", "cancelled"].includes(b.status));
   const activeQuotes = quotes.filter((q) => q.status !== "accepted" && q.status !== "cancelled");
   const pastQuotes = quotes.filter((q) => q.status === "accepted" || q.status === "cancelled");
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyShown, setHistoryShown] = useState(5);
+  const [upcomingShown, setUpcomingShown] = useState(5);
+  const q = historyQuery.trim().toLowerCase();
+  const matches = (service: string | undefined, no: string, status: string) =>
+    (service ?? "").toLowerCase().includes(q) || no.toLowerCase().includes(q) || status.includes(q);
+  const filteredUpcoming = q
+    ? upcoming.filter((b) => matches(b.service_name, b.booking_no, b.status))
+    : upcoming;
+  const filteredDone = q
+    ? done.filter((b) => matches(b.service_name, b.booking_no, b.status))
+    : done;
 
   return (
     <div className="fade-up">
@@ -104,24 +124,43 @@ export default function Dashboard() {
             </section>
           )}
           <section>
-            <h2 className="font-display text-xl font-semibold">Upcoming ({upcoming.length})</h2>
-            {upcoming.length === 0 ? (
-              <div className="mt-3"><EmptyState title="Nothing scheduled" body="Book a fixed service or request a quote for complex work." /></div>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <h2 className="font-display text-xl font-semibold">Upcoming ({filteredUpcoming.length})</h2>
+              {(upcoming.length > 3 || done.length > 3) && (
+                <label className="text-xs font-semibold text-on-surface-variant">
+                  Filter bookings
+                  <input
+                    value={historyQuery}
+                    onChange={(e) => { setHistoryQuery(e.target.value); setHistoryShown(5); setUpcomingShown(5); }}
+                    placeholder="Booking no, service, status…"
+                    aria-label="Filter bookings"
+                    className="ml-2 rounded-md border border-outline bg-white px-2.5 py-1.5 text-xs text-on-surface outline-none placeholder:text-on-surface-variant/70 focus:border-primary"
+                  />
+                </label>
+              )}
+            </div>
+            {filteredUpcoming.length === 0 ? (
+              <div className="mt-3"><EmptyState title={upcoming.length === 0 ? "Nothing scheduled" : "No matches"} body={upcoming.length === 0 ? "Book a fixed service or request a quote for complex work." : "Try a different booking number, service or status."} /></div>
             ) : (
               <div className="mt-3 space-y-3">
-                {upcoming.map((b) => (
+                {filteredUpcoming.slice(0, upcomingShown).map((b) => (
                   <Card key={b.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                     <div>
                       <p className="font-bold">{b.service_name} · <span className="font-mono text-sm">{b.booking_no}</span></p>
                       <p className="text-sm text-on-surface-variant">{formatSlot(b.slot)} · {b.worker_name ?? "Assigning a pro…"}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge tone={b.status === "disputed" ? "error" : "info"}>{b.status}</Badge>
-                      <Link to={`/track/${b.booking_no}`}><Button variant="outline">Track</Button></Link>
+                      <Badge tone={statusTone(b.status)}>{b.status}</Badge>
+                      <Link to={`/track/${b.booking_no}`} className="inline-flex items-center justify-center gap-1.5 rounded-md border border-outline bg-white px-4 py-2.5 text-sm font-bold transition hover:border-pine-800">Track</Link>
                     </div>
                   </Card>
                 ))}
               </div>
+            )}
+            {filteredUpcoming.length > upcomingShown && (
+              <Button type="button" variant="ghost" className="mt-3" onClick={() => setUpcomingShown((n) => n + 5)}>
+                Show more ({filteredUpcoming.length - upcomingShown} remaining)
+              </Button>
             )}
           </section>
           {activeQuotes.length > 0 && (
@@ -168,20 +207,25 @@ export default function Dashboard() {
               </div>
             </details>
           )}
-          {done.length > 0 && (
+          {filteredDone.length > 0 && (
           <section>
-            <h2 className="font-display text-xl font-semibold">History ({done.length})</h2>
+            <h2 className="font-display text-xl font-semibold">History ({filteredDone.length})</h2>
             <div className="mt-3 space-y-3">
-              {done.map((b) => (
+                {filteredDone.slice(0, historyShown).map((b) => (
                 <Card key={b.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <p className="font-bold">{b.service_name} · <span className="font-mono text-sm">{b.booking_no}</span></p>
                   <div className="flex items-center gap-2">
-                    <Badge tone={b.status === "completed" ? "success" : "warning"}>{b.status}</Badge>
-                    <Link to={`/track/${b.booking_no}`}><Button variant="outline">Receipt</Button></Link>
+                    <Badge tone={statusTone(b.status)}>{b.status}</Badge>
+                    <Link to={`/track/${b.booking_no}`} className="inline-flex items-center justify-center gap-1.5 rounded-md border border-outline bg-white px-4 py-2.5 text-sm font-bold transition hover:border-pine-800">Receipt</Link>
                   </div>
                 </Card>
               ))}
             </div>
+            {filteredDone.length > historyShown && (
+              <Button type="button" variant="ghost" className="mt-3" onClick={() => setHistoryShown((n) => n + 5)}>
+                Show more ({filteredDone.length - historyShown} remaining)
+              </Button>
+            )}
           </section>
           )}
         </div>
@@ -190,21 +234,28 @@ export default function Dashboard() {
             <p className="text-xs font-extrabold tracking-widest text-marigold-300 uppercase">Loyalty</p>
             <p className="font-display mt-1 text-4xl font-semibold">{balance} <span className="text-lg">pts</span></p>
             <p className="mt-1 text-xs text-white/70">{rules.redeemPoints} pts = Rs {rules.redeemDiscountPaisa / 100} off at checkout. Earned only on completed jobs.</p>
-            <Link to="/rewards" className="mt-3 inline-block rounded-md bg-marigold-300 px-3 py-1.5 text-xs font-extrabold text-pine-950">View rewards</Link>
+            <Link to="/rewards" className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-md bg-marigold-300 px-3 py-1.5 text-xs font-extrabold text-pine-950 transition hover:brightness-105 active:scale-[0.98]">View rewards</Link>
           </div>
           <Card className="p-5">
             <p className="font-bold">Notifications</p>
             <ul className="mt-2 space-y-2 text-sm">
               {notes.length === 0 && <li className="text-on-surface-variant">All caught up.</li>}
-              {notes.slice(0, 8).map((n) => (
-                <li key={n.id} className="rounded-md bg-surface-container p-2.5">
-                  <p className="font-bold">{n.title}</p>
-                  <p className="text-xs text-on-surface-variant">{n.body}</p>
-                </li>
-              ))}
+              {notes.slice(0, 8).map((n) => {
+                const to = safeAppLink(n.link);
+                return (
+                  <li key={n.id} className="rounded-md bg-surface-container p-2.5">
+                    <p className="font-bold">{n.title}</p>
+                    <p className="text-xs text-on-surface-variant">{n.body}</p>
+                    {to && <Link to={to} className="mt-1 inline-block text-xs font-bold text-primary hover:underline">Open →</Link>}
+                  </li>
+                );
+              })}
             </ul>
+            {notes.length > 0 && (
+              <Link to="/notifications" className="mt-2 inline-block text-sm font-bold text-primary hover:underline">View all notifications</Link>
+            )}
           </Card>
-          <Link to="/profile"><Button variant="outline" className="w-full">Addresses & profile</Button></Link>
+          <Link to="/profile" className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-outline bg-white px-4 py-2.5 text-sm font-bold transition hover:border-pine-800">Addresses &amp; profile</Link>
         </aside>
       </div>
     </div>

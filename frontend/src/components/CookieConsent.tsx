@@ -32,6 +32,15 @@ export function CookieConsent() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!customizing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCustomizing(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [customizing]);
+
   async function persist(c: Consent) {
     setCurrent(c);
     setCustomizing(false);
@@ -71,9 +80,9 @@ export function CookieConsent() {
   return (
     <>
       {!current && !customizing && (
-        <div role="dialog" aria-label="Cookie consent" aria-live="polite"
-          className="elev-2 fixed inset-x-3 bottom-3 z-50 rounded-lg border border-outline bg-white p-5 md:inset-x-auto md:right-6 md:bottom-6 md:max-w-md">
-          <p className="flex items-center gap-2 font-bold"><Cookie size={18} aria-hidden="true" /> Cookies, your call</p>
+        <div role="dialog" aria-modal="false" aria-labelledby="cookie-title" aria-live="polite"
+          className="elev-2 fixed inset-x-3 bottom-20 z-50 rounded-lg border border-outline bg-white p-5 md:inset-x-auto md:right-6 md:bottom-6 md:max-w-md">
+          <p id="cookie-title" className="flex items-center gap-2 font-bold"><Cookie size={18} aria-hidden="true" /> Cookies, your call</p>
           <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">
             Sign-in and security cookies are strictly necessary. Everything else — preferences,
             analytics, marketing — runs only with your permission.{" "}
@@ -89,12 +98,12 @@ export function CookieConsent() {
         </div>
       )}
       {customizing && (
-        <div role="dialog" aria-label="Cookie preferences" aria-modal="true"
+        <div role="dialog" aria-modal="true" aria-labelledby="cookie-prefs-title"
           className="fixed inset-0 z-50 grid place-items-center bg-pine-950/60 p-4">
           <div className="w-full max-w-md rounded-lg bg-white p-6">
             <div className="flex items-center justify-between">
-              <p className="font-bold">Cookie preferences</p>
-              <button onClick={() => setCustomizing(false)} aria-label="Close preferences"><X size={20} /></button>
+              <h2 id="cookie-prefs-title" className="font-bold">Cookie preferences</h2>
+              <button type="button" onClick={() => setCustomizing(false)} aria-label="Close preferences" autoFocus><X size={20} /></button>
             </div>
             <div className="mt-4 space-y-3 text-sm">
               <div className="rounded-md bg-surface-container p-3">

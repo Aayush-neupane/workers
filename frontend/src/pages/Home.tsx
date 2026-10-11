@@ -62,7 +62,7 @@ function SectionHead({ eyebrow, title, linkTo, linkLabel, light }: {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <p className={`text-xs font-extrabold tracking-[0.16em] uppercase ${light ? "text-marigold-300" : "text-secondary"}`}>{eyebrow}</p>
+        <p className={`text-xs font-extrabold tracking-[0.16em] uppercase ${light ? "text-marigold-300" : "text-pine-800"}`}>{eyebrow}</p>
         <h2 className={`font-display mt-1 text-2xl font-semibold md:text-3xl ${light ? "text-white" : ""}`}>{title}</h2>
       </div>
       {linkTo && (
@@ -83,14 +83,23 @@ export default function Home() {
   const [openWards, setOpenWards] = useState<number | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loadError, setLoadError] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    api<{ categories: Category[] }>("/api/categories").then((d) => { setCats(d.categories); setLoadError(""); }).catch(() => setLoadError("server"));
-    api<{ services: Service[] }>("/api/services?sort=popular").then((d) => { setPopular(d.services.slice(0, 6)); setLoadError(""); }).catch(() => setLoadError("server"));
-    api<{ reviews: Review[] }>("/api/reviews?limit=3").then((d) => setReviews(d.reviews)).catch(() => {});
+    let alive = true;
+    Promise.allSettled([
+      api<{ categories: Category[] }>("/api/categories").then((d) => { setCats(d.categories); setLoadError(""); }),
+      api<{ services: Service[] }>("/api/services?sort=popular").then((d) => { setPopular(d.services.slice(0, 6)); setLoadError(""); }),
+    ]).then((results) => {
+      if (!alive) return;
+      setLoaded(true);
+      if (results.every((r) => r.status === "rejected")) setLoadError("server");
+    });
+    api<{ reviews: Review[] }>("/api/reviews?limit=3").then((d) => { if (alive) setReviews(d.reviews); }).catch(() => {});
     api<{ wards: { ward: number; is_open: boolean }[] }>("/api/wards")
-      .then((d) => setOpenWards(d.wards.filter((w) => w.is_open).length)).catch(() => {});
-    api<Stats>("/api/stats").then(setStats).catch(() => {});
+      .then((d) => { if (alive) setOpenWards(d.wards.filter((w) => w.is_open).length); }).catch(() => {});
+    api<Stats>("/api/stats").then((d) => { if (alive) setStats(d); }).catch(() => {});
+    return () => { alive = false; };
   }, []);
 
   const heroService = popular[0] ?? null;
@@ -103,7 +112,7 @@ export default function Home() {
           className="font-display pointer-events-none absolute -right-6 -bottom-10 hidden text-[11rem] leading-none font-semibold text-white/[0.05] select-none lg:block">
           सजिलो
         </span>
-        <div className="wrap relative grid items-center gap-10 py-14 md:grid-cols-[1.05fr_0.95fr] md:py-20">
+        <div className="wrap relative grid items-center gap-10 py-14 lg:grid-cols-[1.05fr_0.95fr] md:py-20">
           <div>
             <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-marigold-300">
               <ShieldCheck size={14} aria-hidden="true" /> 100% invite-verified professionals · Damak only
@@ -120,7 +129,7 @@ export default function Home() {
               pros with upfront pricing and live job tracking across Damak wards 1–10.
             </p>
             <form
-              className="elev-2 mt-7 flex max-w-lg gap-2 rounded-xl bg-white p-2"
+              className="elev-2 mt-7 flex max-w-lg gap-2 rounded-lg bg-white p-2"
               role="search"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -135,7 +144,7 @@ export default function Home() {
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="What needs fixing? e.g. tap repair…"
-                  className="w-full bg-transparent py-2.5 text-sm text-on-surface outline-none"
+                  className="w-full bg-transparent py-2.5 text-sm text-on-surface outline-none placeholder:text-on-surface-variant"
                 />
               </div>
               <Button type="submit" className="px-6 py-3">Search</Button>
@@ -156,9 +165,9 @@ export default function Home() {
                   [`${stats.completedJobs}`, "Jobs done"],
                   [`${stats.openWards}/10`, "Wards open"],
                 ].map(([v, l]) => (
-                  <div key={l}>
-                    <dd className="font-display text-2xl font-semibold text-white md:text-3xl">{v}</dd>
-                    <dt className="mt-0.5 text-[11px] font-bold tracking-wide text-white/70 uppercase">{l}</dt>
+                  <div key={l} className="flex flex-col">
+                    <dt className="order-2 mt-0.5 text-[11px] font-bold tracking-wide text-white/70 uppercase">{l}</dt>
+                    <dd className="font-display order-1 text-2xl font-semibold text-white md:text-3xl">{v}</dd>
                   </div>
                 ))}
               </dl>
@@ -169,7 +178,7 @@ export default function Home() {
           <div className="relative mx-auto w-full max-w-md" aria-hidden="true">
             <Card className="elev-2 relative z-10 p-5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-extrabold tracking-[0.14em] text-on-surface-variant uppercase">
+                <p className="text-[11px] font-bold text-on-surface-variant">
                   Coverage · Damak Municipality
                 </p>
                 <Badge tone="success"><MapPin size={12} /> {openWards ?? 10}/10 wards</Badge>
@@ -193,7 +202,7 @@ export default function Home() {
               </p>
             </Card>
             <Card className="elev-2 relative z-10 mx-6 -mt-3 border-t-2 border-marigold-500 p-5">
-              <p className="text-[11px] font-extrabold tracking-[0.14em] text-on-surface-variant uppercase">
+              <p className="text-[11px] font-bold text-on-surface-variant">
                 How jobs close here
               </p>
               <div className="mt-3 flex gap-1.5">
@@ -237,15 +246,23 @@ export default function Home() {
 
         {/* ===== CATEGORIES ===== */}
         <SectionHead eyebrow="Trades" title="What do you need today?" linkTo="/services" linkLabel="All services" />
+        {!loaded ? (
+          <div role="status" aria-label="Loading categories" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="skeleton h-32 rounded-lg" aria-hidden="true" />
+            ))}
+            <span className="sr-only">Loading categories…</span>
+          </div>
+        ) : (
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {cats.map((c) => {
             const Icon = categoryIcon(c.slug);
             const hue = categoryHue(c.slug);
             return (
-              <Link key={c.id} to={`/services?category=${c.slug}`} className="group">
+                <Link key={c.id} to={`/services?category=${c.slug}`} className="group rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                 <Card className="elev-lift h-full p-4">
                   <span
-                    className="grid size-11 place-items-center rounded-xl"
+                    className="grid size-11 place-items-center rounded-md"
                     style={{ backgroundColor: `hsl(${hue} 55% 88%)`, color: `hsl(${hue} 55% 26%)` }}
                     aria-hidden="true"
                   >
@@ -253,7 +270,7 @@ export default function Home() {
                   </span>
                   <p className="mt-3 font-extrabold">{c.name}</p>
                   <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-on-surface-variant">{c.tagline}</p>
-                  <p className="mt-2 inline-flex items-center gap-1 text-xs font-extrabold text-primary opacity-0 transition group-hover:opacity-100">
+                  <p className="mt-2 inline-flex items-center gap-1 text-xs font-extrabold text-primary opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100">
                     Explore <ArrowUpRight size={13} aria-hidden="true" />
                   </p>
                 </Card>
@@ -261,17 +278,26 @@ export default function Home() {
             );
           })}
         </div>
+        )}
 
         {/* ===== POPULAR ===== */}
         <div className="mt-12">
           <SectionHead eyebrow="Booked most" title="Popular in Damak" linkTo="/services" linkLabel="All services" />
+          {!loaded ? (
+            <div role="status" aria-label="Loading popular services" className="mt-5 grid gap-4 md:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="skeleton h-52 rounded-lg" aria-hidden="true" />
+              ))}
+              <span className="sr-only">Loading popular services…</span>
+            </div>
+          ) : (
           <div className="mt-5 grid gap-4 md:grid-cols-3">
             {popular.map((s) => {
               const Icon = categoryIcon(s.category_slug ?? "");
               const hue = categoryHue(s.category_slug ?? "");
               const isQuote = s.pricing_model === "custom-quote" || s.pricing_model === "inspection-quote";
               return (
-                <Link key={s.id} to={`/services/${s.id}`} className="group">
+                <Link key={s.id} to={`/services/${s.id}`} className="group rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                   <Card className="elev-lift flex h-full flex-col p-5">
                     <div className="flex items-center justify-between gap-2">
                       <span
@@ -291,7 +317,7 @@ export default function Home() {
                     <p className="mt-1 line-clamp-2 flex-1 text-sm text-on-surface-variant">{s.description}</p>
                     <div className="mt-4 flex items-center justify-between border-t border-outline/60 pt-3.5">
                       {isQuote
-                        ? <span className="text-sm font-extrabold text-secondary">Custom quote</span>
+                        ? <span className="text-sm font-extrabold text-pine-800">Custom quote</span>
                         : <Price paisa={s.base_price_paisa} />}
                       <span className="inline-flex items-center gap-1 rounded-md bg-pine-950 px-3 py-1.5 text-xs font-extrabold text-white transition group-hover:bg-pine-800">
                         {isQuote ? "Get quote" : "Book"} <ArrowUpRight size={13} aria-hidden="true" />
@@ -302,10 +328,11 @@ export default function Home() {
               );
             })}
           </div>
+          )}
         </div>
 
         {/* ===== HOW IT WORKS ===== */}
-        <section className="ring-band dotgrid-light mt-12 rounded-2xl p-7 md:p-10" aria-label="How it works">
+        <section className="ring-band dotgrid-light mt-12 rounded-lg p-7 md:p-10" aria-label="How it works">
           <SectionHead light eyebrow="Process" title="From problem to booked in minutes" />
           <div className="mt-6 grid gap-6 md:grid-cols-3">
             {STEPS.map(([t, b], i) => (
@@ -346,7 +373,7 @@ export default function Home() {
           </div>
           <div className="space-y-4 lg:sticky lg:top-24">
             <div className="ring-band dotgrid-light rounded-lg p-6 text-white md:p-8">
-              <p className="text-xs font-extrabold tracking-[0.14em] text-marigold-300 uppercase">Are you a skilled pro?</p>
+              <p className="text-xs font-bold text-marigold-300">Are you a skilled pro?</p>
               <p className="font-display mt-2 text-2xl font-semibold">Good work deserves good work.</p>
               <p className="mt-2 text-sm leading-relaxed text-white/80">
                 Steady Damak jobs, transparent per-job earnings, weekly settlements, no platform games.
@@ -401,7 +428,7 @@ export default function Home() {
         </div>
 
         {/* ===== FINAL CTA ===== */}
-        <section className="mt-12 overflow-hidden rounded-2xl border border-pine-900 bg-pine-950 text-white" aria-label="Get started">
+        <section className="mt-12 overflow-hidden rounded-lg border border-pine-900 bg-pine-950 text-white" aria-label="Get started">
           <div className="dotgrid-light grid items-center gap-6 p-7 md:grid-cols-[1fr_auto] md:p-10">
             <div>
               <p className="text-xs font-extrabold tracking-[0.16em] text-marigold-300 uppercase">Damak wards 1–10 · Free cancellation before confirmation</p>

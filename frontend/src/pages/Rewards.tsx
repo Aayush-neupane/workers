@@ -101,7 +101,7 @@ export default function Rewards() {
             <p className="mt-1 text-sm text-on-surface-variant">Your friend enters your code at signup. When their first job completes, you both get bonus points. Self-referrals are rejected.</p>
             {referral && (
               <>
-                <button onClick={copyCode}
+                <button type="button" onClick={copyCode} aria-label="Copy your referral code"
                   className="mt-3 flex w-full items-center justify-between gap-2 rounded-md border-2 border-dashed border-primary/50 bg-primary-container/50 px-4 py-3 font-mono text-lg font-extrabold tracking-widest transition active:scale-[0.99]">
                   {referral.code}
                   <span className="inline-flex items-center gap-1 font-sans text-xs font-bold text-primary">

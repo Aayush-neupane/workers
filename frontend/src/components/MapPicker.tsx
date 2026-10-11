@@ -53,6 +53,15 @@ export function MapPicker({ initial, onConfirm, onClose }: {
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState("");
   const [pinError, setPinError] = useState("");
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const coords = `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`;
   const mounted = useRef(true);
   useEffect(() => {
@@ -132,14 +141,14 @@ export function MapPicker({ initial, onConfirm, onClose }: {
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-pine-950/60 p-3 sm:p-4" role="dialog" aria-label="Pick location on map" aria-modal="true">
-      <div className="flex max-h-[92vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-pine-950/60 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="mappicker-title">
+      <div className="flex max-h-[92vh] w-full max-w-[560px] flex-col overflow-hidden rounded-lg bg-white shadow-2xl">
         <div className="flex items-center justify-between gap-3 border-b border-outline/60 px-5 py-3.5">
           <div>
-            <p className="font-display text-xl font-semibold">Pin the job spot</p>
+            <h2 id="mappicker-title" className="font-display text-xl font-semibold">Pin the job spot</h2>
             <p className="text-xs text-on-surface-variant">Search, tap, or drag — Damak wards 1–10.</p>
           </div>
-          <button onClick={onClose} aria-label="Close map" className="rounded-md p-1.5 text-xl leading-none hover:bg-surface-container">×</button>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close map" className="rounded-md p-1.5 text-xl leading-none hover:bg-surface-container">×</button>
         </div>
 
         <div className="flex flex-wrap gap-2 border-b border-outline/60 px-5 py-2.5">
@@ -154,16 +163,16 @@ export function MapPicker({ initial, onConfirm, onClose }: {
             />
           </div>
           <div className="flex shrink-0 rounded-md border border-outline p-0.5 text-xs font-bold" role="group" aria-label="Map layer">
-            <button onClick={() => setLayer("streets")}
+            <button type="button" onClick={() => setLayer("streets")} aria-pressed={layer === "streets"}
               className={`flex items-center gap-1 rounded px-2.5 py-1.5 ${layer === "streets" ? "bg-pine-950 text-white" : "text-on-surface-variant"}`}>
               <MapIcon size={13} aria-hidden="true" /> Map
             </button>
-            <button onClick={() => setLayer("satellite")}
+            <button type="button" onClick={() => setLayer("satellite")} aria-pressed={layer === "satellite"}
               className={`flex items-center gap-1 rounded px-2.5 py-1.5 ${layer === "satellite" ? "bg-pine-950 text-white" : "text-on-surface-variant"}`}>
               <Satellite size={13} aria-hidden="true" /> Satellite
             </button>
           </div>
-          <button onClick={locateMe} disabled={locating}
+          <button type="button" onClick={locateMe} disabled={locating}
             className="flex shrink-0 items-center gap-1.5 rounded-md border border-outline px-3 py-2 text-xs font-extrabold transition hover:border-primary disabled:opacity-50">
             <Crosshair size={14} aria-hidden="true" /> {locating ? "Locating…" : "Locate me"}
           </button>
@@ -177,6 +186,7 @@ export function MapPicker({ initial, onConfirm, onClose }: {
             {hits.map((h) => (
               <li key={h.place_id}>
                 <button
+                  type="button"
                   onClick={() => {
                     setPos(roundPin({ lat: Number(h.lat), lng: Number(h.lon) }));
                     setHits([]);

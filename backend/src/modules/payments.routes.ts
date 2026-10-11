@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { pool, query } from "../db/pool.js";
 import { validate } from "../middleware/validate.js";
@@ -8,6 +9,11 @@ import { env } from "../config/env.js";
 import { resolveBookingId } from "../utils/booking.js";
 
 const router = Router();
+
+function newProviderRef(prefix: string, bookingId: string): string {
+  // Unpredictable ref: prefix + CSPRNG + time — never enumerable.
+  return `${prefix}-${bookingId.slice(0, 8)}-${randomBytes(9).toString("hex")}-${Date.now().toString(36)}`.toUpperCase();
+}
 
 router.get("/payments/providers", ah(async (_req, res) => {
   return res.json({
@@ -88,7 +94,7 @@ router.post(
     if ((b.rowCount ?? 0) === 0) return res.status(404).json({ error: "Not found" });
     const mine = b.rows[0].customer_id === req.user!.id || req.user!.roles.includes("ADMIN");
     if (!mine) return res.status(403).json({ error: "Forbidden" });
-    const ref = `ESEWA-${bookingId.slice(0, 8)}-${Date.now().toString(36)}`.toUpperCase();
+    const ref = newProviderRef("ESEWA", bookingId);
     // Record the ref up front so the callback can only transition a payment
     // this server created — never a client-invented one.
     await query(
@@ -146,7 +152,7 @@ router.post(
     if ((b.rowCount ?? 0) === 0) return res.status(404).json({ error: "Not found" });
     const mine = b.rows[0].customer_id === req.user!.id || req.user!.roles.includes("ADMIN");
     if (!mine) return res.status(403).json({ error: "Forbidden" });
-    const ref = `KHALTI-${bookingId.slice(0, 8)}-${Date.now().toString(36)}`.toUpperCase();
+    const ref = newProviderRef("KHALTI", bookingId);
     await query(
       `UPDATE payments SET provider_ref = $1 WHERE booking_id = $2 AND provider = 'khalti' AND status = 'pending'`,
       [ref, bookingId]);

@@ -97,12 +97,53 @@ body {
   animation: ticker 30s linear infinite;
   will-change: transform;
 }
+.ticker:hover .ticker-track { animation-play-state: paused; }
+.ticker:focus-within .ticker-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
+}
 @keyframes ticker {
   to { transform: translateX(-50%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .fade-up { animation: none; }
-  .ticker-track { animation: none; }
-  * { transition-duration: 0.01ms !important; }
+  .ticker-track { animation: none !important; }
+  .elev-lift { transition: none; }
+  .elev-lift:hover { transform: none; }
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Skeleton shimmer for loading states (transform/opacity only, reduced-motion safe) */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-surface-container);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+  animation: skeleton-shimmer 1.4s ease infinite;
+}
+@keyframes skeleton-shimmer {
+  to { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+}
+
+/* Visually hidden but screen-reader accessible */
+.sr-only-list {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

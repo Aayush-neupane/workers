@@ -212,7 +212,7 @@ export default function Onboarding() {
               <div className="mt-4 rounded-lg bg-surface-container/60 p-4"><PushToggle /></div>
               {code && (
                 <>
-                  <button onClick={() => {
+                  <button type="button" onClick={() => {
                     try { void navigator.clipboard.writeText(code); } catch { /* ignore */ }
                     setCopied(true);
                     if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);

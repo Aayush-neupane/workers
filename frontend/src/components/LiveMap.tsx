@@ -72,10 +72,10 @@ export function LiveMap({ stops, me, route, height = 300, interactive = false }:
   ];
   return (
     <figure className="isolate overflow-hidden rounded-lg border border-outline/60">
-      <div style={{ height }}>
+      <div style={{ height }} aria-hidden={interactive ? undefined : "true"}>
         <MapContainer center={center} zoom={14} style={{ height: "100%", width: "100%", zIndex: 0 }}
           scrollWheelZoom={interactive} dragging={interactive} zoomControl={interactive}
-          doubleClickZoom={interactive} attributionControl={false} keyboard={false}>
+          doubleClickZoom={interactive} attributionControl={false} keyboard={interactive ? true : false}>
           <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
           {me && (
             <Marker position={[me.lat, me.lng]} icon={ME}>
@@ -93,10 +93,18 @@ export function LiveMap({ stops, me, route, height = 300, interactive = false }:
           <FitTo points={fit} />
         </MapContainer>
       </div>
-      <figcaption className="bg-white px-2 py-1 text-right text-[10px] text-on-surface-variant">
+      <figcaption className="bg-white px-2 py-1 text-right text-[11px] text-on-surface-variant">
         © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="hover:underline">OpenStreetMap</a> contributors
         {route ? " · route © OSRM" : ""}
       </figcaption>
+      {!interactive && (
+        <ul className="sr-only-list" aria-label="Job stops">
+          {stops.map((s) => (
+            <li key={s.id}>{s.label} — {s.sub}</li>
+          ))}
+          {me && <li>Your location: {me.lat.toFixed(5)}, {me.lng.toFixed(5)}</li>}
+        </ul>
+      )}
     </figure>
   );
 }

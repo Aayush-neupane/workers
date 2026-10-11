@@ -119,9 +119,9 @@ export default function Worker() {
           </Card>
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Pro sections">
+        <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Pro sections">
           {(["today", "requests", "quotes", "earnings", "reviews", "availability", "documents"] as const).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+            <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}
               className={`rounded-md px-4 py-2 text-sm font-bold capitalize ${tab === t ? "bg-pine-950 text-white" : "bg-white border border-outline/60"}`}>
               {t}{t === "today" && jobs.length > 0 ? ` (${jobs.length})` : ""}{t === "requests" && requests.length > 0 ? ` (${requests.length})` : ""}
             </button>
@@ -340,7 +340,7 @@ function JobCard({ job, onDone, onMsg }: {
 
   return (
     <Card className="overflow-hidden">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open}
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
         className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left">
         <div>
           <p className="font-bold">{job.service_name} · <span className="font-mono text-sm font-normal">{job.booking_no}</span></p>
@@ -435,7 +435,7 @@ function EarningsView({ earnings }: { earnings: Earnings }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <Card className="p-5"><p className="text-xs font-bold text-on-surface-variant uppercase">Net earnings</p><p className="font-display text-2xl font-semibold"><Price paisa={earnings.netPaisa} /></p></Card>
         <Card className="p-5"><p className="text-xs font-bold text-on-surface-variant uppercase">Commission owed</p><p className="font-display text-2xl font-semibold"><Price paisa={earnings.owedPaisa} /></p>
-          <p className="text-xs text-on-surface-variant">Settled periodically by admin — never silently deducted.</p></Card>
+          <p className="text-xs text-on-surface-variant">Settled weekly by admin to your registered payout method — contact support to update bank/eSewa details.</p></Card>
         <Card className="p-5"><p className="text-xs font-bold text-on-surface-variant uppercase">Settlements</p><p className="font-display text-2xl font-semibold">{earnings.settlements.length}</p></Card>
       </div>
       <div className="overflow-x-auto rounded-lg border border-outline/60 bg-white">

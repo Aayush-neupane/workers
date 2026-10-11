@@ -62,7 +62,8 @@ router.post("/bookings/:id/otp/issue", requireAuth, ah(async (req, res) => {
     // Delivery channel today: in-app notification. SMS attaches here later.
     // The code is never returned to the issuer — only the customer sees it.
     await notify(client, b.customer_id, "Completion code",
-      `Share this code with your pro only when the work is done: ${code}. Valid 10 minutes. (Demo delivery — SMS when configured.)`);
+      `Share this code with your pro only when the work is done: ${code}. Valid 10 minutes. (Demo delivery — SMS when configured.)`,
+      `/track/${b.id}`);
     await client.query("COMMIT");
     // The code itself stays in-app (lock-screen safe) — push only nudges.
     void pushToUser(b.customer_id, {
@@ -172,8 +173,8 @@ router.post(
           [b.customer_id, mileBonus, b.id]);
       }
       await maybeRewardReferral(client, b.customer_id);
-      await notify(client, b.customer_id, "Job completed", "Verified complete — please rate the job.");
-      if (b.worker_id) await notify(client, b.worker_id, "Job completed", "Code accepted. Earnings updated.");
+      await notify(client, b.customer_id, "Job completed", "Verified complete — please rate the job.", `/track/${b.id}`);
+      if (b.worker_id) await notify(client, b.worker_id, "Job completed", "Code accepted. Earnings updated.", "/worker");
       await client.query("COMMIT");
       void pushToUser(b.customer_id, {
         title: "Job completed",

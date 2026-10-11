@@ -202,8 +202,8 @@ router.post("/worker/invites/:id/accept", ah(async (req, res) => {
        ON CONFLICT (user_id) DO NOTHING`, [req.user!.id]);
     await client.query(`UPDATE worker_invites SET accepted_at = now() WHERE id = $1`, [invite.id]);
     await client.query(
-      `INSERT INTO notifications(user_id, title, body) VALUES ($1, 'Welcome aboard',
-       'Invitation accepted. Submit any remaining documents — verification decides activation.')`,
+      `INSERT INTO notifications(user_id, title, body, link) VALUES ($1, 'Welcome aboard',
+       'Invitation accepted. Submit any remaining documents — verification decides activation.', '/worker')`,
       [req.user!.id]);
     await client.query("COMMIT");
     const { audit } = await import("../services/notify.js");

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Button, Card, EmptyState, PageHero } from "../components/ui";
+import { Link } from "react-router-dom";
+import { ArrowUpRight } from "lucide-react";
+import { Button, Card, EmptyState, PageHero, safeAppLink } from "../components/ui";
 import { PushToggle } from "../components/PushToggle";
 import { api, post } from "../lib/api";
 import { formatDateTime } from "../lib/format";
@@ -8,6 +10,7 @@ interface Note {
   id: string;
   title: string;
   body: string;
+  link?: string | null;
   is_read: boolean;
   created_at: string;
 }
@@ -71,19 +74,36 @@ export default function Notifications() {
             <p role="alert" className="rounded-md bg-error-container p-3.5 text-sm font-medium text-error">{actionError}</p>
           )}
           {notes.length === 0 && !loadError && <EmptyState title="No notifications" body="Assignment updates, codes and rewards land here." />}
-          {notes.map((n) => (
-            <button key={n.id} onClick={() => markOne(n.id)}
-              className={`block w-full rounded-lg border p-4 text-left transition hover:border-pine-800 ${
-                n.is_read ? "border-outline/60 bg-white" : "border-primary/50 bg-primary-container/40"
-              }`}>
-              <span className="flex items-center justify-between gap-2">
-                <span className="font-bold">{n.title}</span>
-                {!n.is_read && <span aria-label="Unread" className="size-2.5 shrink-0 rounded-full bg-primary" />}
-              </span>
-              <span className="mt-0.5 block text-sm leading-relaxed">{n.body}</span>
-              <span className="mt-1.5 block text-xs text-on-surface-variant">{formatDateTime(n.created_at)}</span>
-            </button>
-          ))}
+          {notes.map((n) => {
+            const to = safeAppLink(n.link);
+            const inner = (
+              <>
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-bold">{n.title}</span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {!n.is_read && <span aria-label="Unread" className="size-2.5 rounded-full bg-primary" />}
+                    {to && <ArrowUpRight size={15} aria-hidden="true" className="text-primary" />}
+                  </span>
+                </span>
+                <span className="mt-0.5 block text-sm leading-relaxed">{n.body}</span>
+                <span className="mt-1.5 block text-xs text-on-surface-variant">
+                  {formatDateTime(n.created_at)}{to ? " · tap to open" : ""}
+                </span>
+              </>
+            );
+            const cls = `block w-full rounded-lg border p-4 text-left transition hover:border-pine-800 ${
+              n.is_read ? "border-outline/60 bg-white" : "border-primary/50 bg-primary-container/40"
+            }`;
+            return to ? (
+              <Link key={n.id} to={to} onClick={() => markOne(n.id)} aria-label={`${n.title} (unread: ${!n.is_read})`} className={cls}>
+                {inner}
+              </Link>
+            ) : (
+              <button key={n.id} type="button" onClick={() => markOne(n.id)} aria-label={n.is_read ? n.title : `${n.title} (unread, activate to mark read)`} className={cls}>
+                {inner}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

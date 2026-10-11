@@ -66,12 +66,19 @@ export default function Track() {
   useEffect(reload, [id]);
 
   // Keep live bookings fresh: poll while active + refetch on focus.
+  // Offline-safe: skip polling when the device is offline.
   const status = booking?.status;
   useEffect(() => {
     if (!status || ["completed", "cancelled"].includes(status)) return;
-    const t = window.setInterval(reload, 20000);
-    const onFocus = () => reload();
-    const onVisible = () => { if (document.visibilityState === "visible") reload(); };
+    const t = window.setInterval(() => {
+      if (typeof navigator !== "undefined" && "onLine" in navigator && !navigator.onLine) return;
+      if (document.visibilityState === "visible") reload();
+    }, 20000);
+    const onFocus = () => {
+      if (typeof navigator !== "undefined" && "onLine" in navigator && !navigator.onLine) return;
+      reload();
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") onFocus(); };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -165,7 +172,13 @@ export default function Track() {
   if (error && !booking) {
     return <div className="wrap py-12"><EmptyState title="Booking not found" body={error} /></div>;
   }
-  if (!booking) return <p role="status" className="wrap py-12 text-center text-on-surface-variant">Loading…</p>;
+  if (!booking) return (
+    <div role="status" aria-label="Loading booking" className="wrap space-y-3 py-12">
+      <div className="skeleton h-8 w-1/2 rounded-md" aria-hidden="true" />
+      <div className="skeleton h-48 rounded-lg" aria-hidden="true" />
+      <span className="sr-only">Loading…</span>
+    </div>
+  );
 
   // Actions mirror the backend gates: direct moves for the owner/dispatch,
   // requests for owner + assigned pro + dispatch, cancel/dispute for owner.
@@ -186,7 +199,7 @@ export default function Track() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-display text-2xl font-semibold md:text-3xl">{booking.service_name}</h1>
-              <Badge tone={booking.status === "completed" ? "success" : booking.status === "disputed" || booking.status === "cancelled" ? "error" : "info"}>
+              <Badge tone={booking.status === "completed" ? "success" : booking.status === "cancelled" ? "warning" : booking.status === "disputed" ? "error" : "info"}>
                 {isPro && booking.status === "awaiting-worker" ? "Open for pros" : (LABELS[booking.status] ?? booking.status)}
               </Badge>
             </div>
@@ -220,7 +233,7 @@ export default function Track() {
                 <Button variant="outline" onClick={() => { if (window.confirm("Report a problem with this booking?")) transition("disputed", { note: "raised by customer" }); }}>Report a problem</Button>
               )}
               {["completed", "cancelled"].includes(booking.status) && (
-                <Link to={`/book/${booking.service_id}`}><Button>Book again</Button></Link>
+                <Link to={`/book/${booking.service_id}`} className="inline-flex items-center justify-center gap-1.5 rounded-md bg-pine-950 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-pine-800 active:scale-[0.98]">Book again</Link>
               )}
             </div>
             {rescheduling && canMove && (
@@ -260,8 +273,8 @@ export default function Track() {
                 <p className="font-bold">Rate this job</p>
                 <div className="mt-2 flex gap-1" role="radiogroup" aria-label="Rating">
                   {[1, 2, 3, 4, 5].map((s) => (
-                    <button key={s} onClick={() => setRating(s)} aria-label={`${s} stars`}
-                      className={`rounded-md px-2.5 py-1.5 text-sm font-bold ${rating === s ? "bg-pine-950 text-white" : "bg-surface-container"}`}>
+                    <button key={s} type="button" onClick={() => setRating(s)} aria-label={`${s} stars`} aria-pressed={rating === s}
+                      className={`rounded-md px-2.5 py-1.5 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${rating === s ? "bg-pine-950 text-white" : "bg-surface-container"}`}>
                       {s}
                     </button>
                   ))}

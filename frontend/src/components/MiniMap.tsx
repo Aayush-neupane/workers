@@ -28,7 +28,7 @@ export function MiniMap({ pin, center, zoom, height = 180, marker = true }: {
   // preview can never paint over dialogs (e.g. the pin picker).
   return (
     <figure className="isolate overflow-hidden rounded-lg border border-outline/60">
-      <div style={{ height }}>
+      <div style={{ height }} aria-hidden="true">
         <MapContainer key={`${at.lat.toFixed(5)},${at.lng.toFixed(5)}`} center={[at.lat, at.lng]} zoom={zoom ?? 16} style={{ height: "100%", width: "100%" }}
           dragging={false} scrollWheelZoom={false} doubleClickZoom={false}
           zoomControl={false} attributionControl={false} keyboard={false}>
@@ -36,7 +36,7 @@ export function MiniMap({ pin, center, zoom, height = 180, marker = true }: {
           {marker && <Marker position={[pin.lat, pin.lng]} icon={ICON} interactive={false} />}
         </MapContainer>
       </div>
-      <figcaption className="bg-white px-2 py-1 text-right text-[10px] text-on-surface-variant">
+      <figcaption className="bg-white px-2 py-1 text-right text-[11px] text-on-surface-variant">
         © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="hover:underline">OpenStreetMap</a> contributors
       </figcaption>
     </figure>

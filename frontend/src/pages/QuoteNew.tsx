@@ -133,12 +133,12 @@ export default function QuoteNew() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Field label="Preferred window start" error={form.formState.errors.windowStart?.message} hint="yyyy/mm/dd HH:MM">
-                  <TextField {...form.register("windowStart")} placeholder="2030/07/01 10:00" inputMode="numeric" className="font-mono" />
+                  <TextField {...form.register("windowStart")} placeholder="2026/12/01 10:00" inputMode="numeric" className="font-mono" />
                 </Field>
               </div>
               <div>
                 <Field label="Preferred window end" error={form.formState.errors.windowEnd?.message} hint="yyyy/mm/dd HH:MM">
-                  <TextField {...form.register("windowEnd")} placeholder="2030/07/05 18:00" inputMode="numeric" className="font-mono" />
+                  <TextField {...form.register("windowEnd")} placeholder="2026/12/05 18:00" inputMode="numeric" className="font-mono" />
                 </Field>
               </div>
             </div>

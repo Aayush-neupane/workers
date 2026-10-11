@@ -61,12 +61,12 @@ router.post(
       [req.user!.id, f.categoryId ?? null, f.title, f.description, f.photos,
         f.windowStart, f.windowEnd, ward, f.landmark, f.lat ?? null, f.lng ?? null]);
     await query(
-      `INSERT INTO notifications(user_id, title, body)
-       SELECT u.id, 'New quote request', 'A complex job needs proposals.'
+      `INSERT INTO notifications(user_id, title, body, link)
+       SELECT u.id, 'New quote request', 'A complex job needs proposals.', '/admin'
        FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
        WHERE r.name = 'ADMIN' AND u.is_active = true
        UNION
-       SELECT up.user_id, 'New quote request', 'A complex job needs proposals.'
+       SELECT up.user_id, 'New quote request', 'A complex job needs proposals.', '/admin'
        FROM user_permissions up JOIN permissions p ON p.id = up.permission_id
        JOIN users u ON u.id = up.user_id
        WHERE p.name = 'quotes.view' AND u.is_active = true`,
@@ -322,7 +322,7 @@ router.post("/quotes/proposals/:id/accept", requireAuth, ah(async (req, res) => 
       `INSERT INTO payments(booking_id, provider, amount_paisa, status) VALUES ($1, 'cash', $2, 'pending')`,
       [bookingId, prop.price_paisa]);
     await client.query(`UPDATE quote_requests SET booking_id = $1 WHERE id = $2`, [bookingId, prop.request_id]);
-    await notify(client, prop.worker_user_id, "Quote accepted", "A customer accepted your proposal.");
+    await notify(client, prop.worker_user_id, "Quote accepted", "A customer accepted your proposal.", "/worker");
     await client.query("COMMIT");
     void pushToUser(prop.worker_user_id, {
       title: "Quote accepted",

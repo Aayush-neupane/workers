@@ -8,15 +8,22 @@ import { calcCommission, earnPoints } from "../utils/money.js";
  *   npm run db:seed-demo
  * Re-runnable: skips when demo users already exist.
  * Demo password for every demo account: Demo1234! (local only, never prod).
+ * NEVER run against production — refuses when NODE_ENV=production.
  */
+
+if (process.env.NODE_ENV === "production") {
+  console.log("refusing to seed demo data in production");
+  await pool.end();
+  process.exit(1);
+}
 
 const DEMO_PASSWORD = "Demo1234!";
 
 async function userId(email: string, name: string, phone: string, role: string): Promise<string> {
   const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
   const u = await query<{ id: string }>(
-    `INSERT INTO users(email, password_hash, name, phone) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
+    `INSERT INTO users(email, password_hash, name, phone, onboarded) VALUES ($1, $2, $3, $4, true)
+     ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, onboarded = true RETURNING id`,
     [email, hash, name, phone],
   );
   const id = u.rows[0].id;
@@ -250,12 +257,15 @@ await query(
    ($1, 'admin', 'Noted — punctuality flagged on the pro record. Rs 100 loyalty credit added.')`,
   [t.rows[0].id],
 );
+const bkId = async (no: string): Promise<string> =>
+  (await query<{ id: string }>(`SELECT id FROM bookings WHERE booking_no = $1`, [no])).rows[0]?.id ?? "";
 await query(
-  `INSERT INTO notifications(user_id, title, body) VALUES
-   ($1, 'Job completed', 'BK-2001 is complete — please rate the job.'),
-   ($2, 'New assignment', 'BK-2003 was assigned to you.'),
-   ($3, 'New booking needs a pro', 'BK-2005 is waiting for dispatch.')`,
-  [gita, bijay, (await query<{ id: string }>(`SELECT id FROM users WHERE email = 'admin@sajilo.local'`)).rows[0]?.id ?? gita],
+  `INSERT INTO notifications(user_id, title, body, link) VALUES
+   ($1, 'Job completed', 'BK-2001 is complete — please rate the job.', '/track/' || $4),
+   ($2, 'New assignment', 'BK-2003 was assigned to you.', '/worker'),
+   ($3, 'New booking needs a pro', 'BK-2005 is waiting for dispatch.', '/admin')`,
+  [gita, bijay, (await query<{ id: string }>(`SELECT id FROM users WHERE email = 'admin@sajilo.local'`)).rows[0]?.id ?? gita,
+   await bkId("BK-2001")],
 );
 for (const [uid, analytics] of [[gita, true], [ram, false]] as const) {
   await query(

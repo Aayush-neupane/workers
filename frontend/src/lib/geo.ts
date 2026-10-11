@@ -57,6 +57,21 @@ export interface SearchHit {
   lon: string;
 }
 
+function withTimeout(signal: AbortSignal | undefined, ms = 10000): AbortSignal | undefined {
+  if (typeof AbortSignal === "undefined" || !("timeout" in AbortSignal)) return signal;
+  const timeout = AbortSignal.timeout(ms);
+  if (!signal) return timeout;
+  if (signal.aborted) return signal;
+  const ctrl = new AbortController();
+  const onAbort = () => ctrl.abort(signal.reason);
+  signal.addEventListener("abort", onAbort, { once: true });
+  timeout.addEventListener("abort", () => {
+    signal.removeEventListener("abort", onAbort);
+    ctrl.abort(timeout.reason);
+  }, { once: true });
+  return ctrl.signal;
+}
+
 interface PhotonFeature {
   properties: { name?: string; district?: string; city?: string; countrycode?: string };
   geometry: { coordinates: [number, number] };
@@ -66,7 +81,7 @@ interface PhotonFeature {
 async function photonSearch(text: string, signal?: AbortSignal): Promise<SearchHit[]> {
   const r = await fetch(
     `https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&lat=${DAMAK_CENTER.lat}&lon=${DAMAK_CENTER.lng}&limit=5`,
-    { headers: { Accept: "application/json" }, signal },
+    { headers: { Accept: "application/json" }, signal: withTimeout(signal) },
   );
   if (!r.ok) throw new Error("Search unavailable");
   const j = (await r.json()) as { features?: PhotonFeature[] };
@@ -98,7 +113,7 @@ export async function searchPlaces(term: string, signal?: AbortSignal): Promise<
   }
   const r = await fetch(
     `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=np&viewbox=${VIEWBOX}&limit=5&q=${encodeURIComponent(term)}`,
-    { headers: { Accept: "application/json" }, signal },
+    { headers: { Accept: "application/json" }, signal: withTimeout(signal) },
   );
   if (!r.ok) throw new Error("Search unavailable");
   const j = (await r.json()) as SearchHit[];
@@ -110,30 +125,11 @@ export async function searchPlaces(term: string, signal?: AbortSignal): Promise<
   });
 }
 
-/** Best-guess area for a free-text address line (checkout preview). */
-export async function geocodeArea(line: string, signal?: AbortSignal): Promise<Pin | null> {
-  const queries = [
-    `${line}, Damak, Nepal`,
-    line.split(",").slice(-2).join(",") + ", Damak, Nepal",
-    "Damak, Jhapa, Nepal",
-  ];
-  for (const q of queries) {
-    try {
-      const hits = await searchPlaces(q, signal);
-      const h = hits[0];
-      if (h) return { lat: Number(h.lat), lng: Number(h.lon) };
-    } catch {
-      /* try the next, broader query */
-    }
-  }
-  return null;
-}
-
 /** Human label for a pin (reverse geocode, English). */
 export async function reverseLabel(p: Pin, signal?: AbortSignal): Promise<string> {
   const r = await fetch(
     `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${p.lat}&lon=${p.lng}&zoom=18&accept-language=en`,
-    { headers: { Accept: "application/json" }, signal },
+    { headers: { Accept: "application/json" }, signal: withTimeout(signal) },
   );
   if (!r.ok) throw new Error("Lookup unavailable");
   const j = (await r.json()) as { display_name?: string };
@@ -150,7 +146,7 @@ export interface RouteInfo {
 export async function fetchRoute(from: Pin, to: Pin, signal?: AbortSignal): Promise<RouteInfo> {
   const r = await fetch(
     `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`,
-    { signal },
+    { signal: withTimeout(signal) },
   );
   if (!r.ok) throw new Error("Routing unavailable");
   const j = (await r.json()) as {

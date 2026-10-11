@@ -73,6 +73,7 @@ function Stat({ label, value, sub, onClick }: { label: string; value: string; su
   }
   return (
     <button
+      type="button"
       onClick={onClick}
       className="elev-lift cursor-pointer rounded-lg border border-outline/60 bg-white p-4 text-left transition"
     >
@@ -122,12 +123,12 @@ function Drawer({ title, onClose, children }: { title: string; onClose: () => vo
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-label={title} aria-modal="true">
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="admin-drawer-title">
       <div className="absolute inset-0 bg-pine-950/60" onClick={onClose} />
       <div className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col bg-surface shadow-2xl">
         <div className="flex items-center justify-between border-b border-outline bg-white px-5 py-4">
-          <p className="font-bold">{title}</p>
-          <button ref={closeRef} onClick={onClose} aria-label="Close panel" className="rounded-md p-1.5 hover:bg-surface-container">
+          <h2 id="admin-drawer-title" className="font-bold">{title}</h2>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close panel" className="rounded-md p-1.5 hover:bg-surface-container">
             <X size={20} />
           </button>
         </div>
@@ -196,6 +197,7 @@ export default function Admin() {
                   </p>
                 )}
                 <button
+                  type="button"
                   onClick={() => setTab(t.id)}
                   aria-current={tab === t.id ? "page" : undefined}
                   className={`shrink-0 rounded-md px-4 py-2.5 text-left text-sm font-bold transition active:scale-[0.98] ${
@@ -416,9 +418,9 @@ function Dispatch({ onMsg }: { onMsg: (m: string) => void }) {
           </ul>
         </div>
       )}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Booking status filter">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Booking status filter">
         {STATUSES.map((s) => (
-          <button key={s || "all"} onClick={() => setStatus(s)}
+          <button key={s || "all"} type="button" onClick={() => setStatus(s)} aria-pressed={status === s}
             className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${status === s ? "bg-pine-950 text-white" : "bg-white border border-outline/60"}`}>
             {s || "All"}
           </button>
@@ -688,9 +690,9 @@ function Workers({ onMsg }: { onMsg: (m: string) => void }) {
           </ul>
         )}
       </Card>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Pro verification filter">
         {["", "under-review", "verified", "rejected", "suspended", "awaiting-documents", "draft"].map((s) => (
-          <button key={s || "all"} onClick={() => setState(s)}
+          <button key={s || "all"} type="button" onClick={() => setState(s)} aria-pressed={state === s}
             className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${state === s ? "bg-pine-950 text-white" : "bg-white border border-outline/60"}`}>
             {s || "All"}
           </button>
@@ -1231,9 +1233,9 @@ function Finance({ onMsg }: { onMsg: (m: string) => void }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex gap-2">
+      <div className="flex gap-2" role="group" aria-label="Settlement filter">
         {[["", "All entries"], ["open", "Unsettled"], ["settled", "Settled"]].map(([v, l]) => (
-          <button key={v || "all"} onClick={() => setFilter(v)}
+          <button key={v || "all"} type="button" onClick={() => setFilter(v)} aria-pressed={filter === v}
             className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${filter === v ? "bg-pine-950 text-white" : "bg-white border border-outline/60"}`}>
             {l}
           </button>
@@ -1335,7 +1337,7 @@ function RewardsAdmin({ onMsg }: { onMsg: (m: string) => void }) {
   async function save() {
     try {
       const parsed = JSON.parse(draft) as Record<string, unknown>;
-      const KEYS = ["zone", "rewardPerNpr100", "redeemPoints", "redeemDiscountPaisa", "milestoneBookings", "milestoneBonus", "referralBonus", "quotesRequireAdminApproval", "quotesApprovalThresholdPaisa", "cookiePolicyVersion", "consentVersion"] as const;
+      const KEYS = ["zone", "rewardPerNpr100", "redeemPoints", "redeemDiscountPaisa", "milestoneBookings", "milestoneBonus", "referralBonus", "quotesRequireAdminApproval", "quotesApprovalThresholdPaisa", "cookiePolicyVersion", "consentVersion", "announcementText", "announcementUrl"] as const;
       const value: Record<string, unknown> = {};
       for (const k of KEYS) {
         if (parsed[k] !== undefined) value[k] = parsed[k];
@@ -1569,7 +1571,7 @@ function Reports() {
       </form>
       {!d ? <p className="text-sm text-on-surface-variant">Loading…</p> : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Bookings" value={String(d.totals.bookings)} />
             <Stat label="Completed" value={String(d.totals.completed)} sub={`${d.totals.cancelled} cancelled · ${d.totals.disputed} disputed`} />
             <Stat label="Gross value" value={formatNPR(Number(d.grossPaisa))} />
@@ -1692,7 +1694,64 @@ function Settings({ onMsg }: { onMsg: (m: string) => void }) {
         <p className="text-sm text-on-surface-variant">Edit earn rates, redemption, milestones and quote-approval policy in the Rewards tab.</p>
         <p className="mt-2 text-sm">Admin roles & permissions live in the database (<code className="rounded bg-surface-container px-1 font-mono text-xs">roles / permissions / role_permissions</code>) — grant capabilities, not blanket admin.</p>
       </Card>
+      <AnnouncementBar onMsg={onMsg} />
     </div>
+  );
+}
+
+/** Top announcement bar under the navbar — admin-editable, site-wide.
+ *  Empty text hides the bar everywhere. Link must be an app path. */
+function AnnouncementBar({ onMsg }: { onMsg: (m: string) => void }) {
+  const { can } = useAuth();
+  const canEdit = can("settings.edit");
+  const [text, setText] = useState("");
+  const [url, setUrl] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    api<Record<string, unknown>>("/api/admin/settings")
+      .then((s) => {
+        if (typeof s.announcementText === "string") setText(s.announcementText);
+        if (typeof s.announcementUrl === "string") setUrl(s.announcementUrl);
+        setLoaded(true);
+      })
+      .catch(() => setLoaded(true));
+  }, []);
+  async function save() {
+    const t = text.trim().slice(0, 120);
+    const u = url.trim();
+    if (u !== "" && (!u.startsWith("/") || u.startsWith("//"))) {
+      onMsg("Link must be an app path like /services.");
+      return;
+    }
+    try {
+      await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ value: { announcementText: t, announcementUrl: u } }) });
+      onMsg(t ? "Announcement bar is live site-wide." : "Announcement bar hidden everywhere.");
+    } catch (e) {
+      onMsg(e instanceof Error ? e.message : "Save failed.");
+    }
+  }
+  return (
+    <Card className="p-5">
+      <p className="font-bold">Top announcement bar</p>
+      <p className="mt-1 text-sm text-on-surface-variant">Shows under the navbar on every page — ward reopenings, festival offers, maintenance notes. Clear the text to hide it.</p>
+      <div className="mt-3 space-y-3">
+        <div>
+          <label htmlFor="ann-text" className="mb-1.5 block text-sm font-semibold">Message (max 120)</label>
+          <TextField id="ann-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={120} placeholder="e.g. Ward 7 reopened — bookings open again" disabled={!loaded} />
+        </div>
+        <div>
+          <label htmlFor="ann-url" className="mb-1.5 block text-sm font-semibold">Link (optional)</label>
+          <TextField id="ann-url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={200} placeholder="/services" disabled={!loaded} />
+        </div>
+        {text.trim() && (
+          <div className="rounded-md bg-marigold-300 px-3 py-2 text-xs font-bold text-pine-950">
+            Preview: {text.trim()}{url.trim() ? ` → ${url.trim()}` : ""}
+          </div>
+        )}
+        <Button onClick={save} disabled={!canEdit || !loaded}>Save announcement</Button>
+        {!canEdit && <p className="text-xs text-on-surface-variant">Needs settings.edit permission.</p>}
+      </div>
+    </Card>
   );
 }
 
@@ -1819,7 +1878,7 @@ function Staff({ onMsg }: { onMsg: (m: string) => void }) {
         <p className="mt-3 text-xs font-extrabold tracking-wider text-on-surface-variant uppercase">Quick presets</p>
         <div className="mt-1.5 flex flex-wrap gap-2">
           {STAFF_PRESETS.map((p) => (
-            <button key={p.label} onClick={() => setPicked(p.perms)} title={p.hint}
+            <button key={p.label} type="button" onClick={() => setPicked(p.perms)} title={p.hint}
               className="rounded-full border border-outline bg-surface-container/60 px-3.5 py-1.5 text-xs font-bold hover:border-primary">
               {p.label}
             </button>

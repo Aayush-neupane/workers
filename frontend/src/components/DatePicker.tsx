@@ -91,11 +91,11 @@ function Calendar({ value, onPick, disablePast }: {
           <ChevronRight size={17} aria-hidden="true" />
         </button>
       </div>
-      <div className="mt-2 grid grid-cols-7 gap-0.5" role="grid" aria-label={`${MONTHS[m]} ${y}`}>
+      <div className="mt-2 grid grid-cols-7 gap-0.5" role="group" aria-label={`${MONTHS[m]} ${y} — pick a day`}>
         {WEEK.map((w) => (
-          <span key={w} className="grid size-8 place-items-center text-[11px] font-extrabold text-on-surface-variant">{w}</span>
+          <span key={w} aria-hidden="true" className="grid size-8 place-items-center text-[11px] font-extrabold text-on-surface-variant">{w}</span>
         ))}
-        {Array.from({ length: firstDow }).map((_, i) => <span key={`b${i}`} />)}
+        {Array.from({ length: firstDow }).map((_, i) => <span key={`b${i}`} aria-hidden="true" />)}
         {Array.from({ length: total }).map((_, i) => {
           const day = new Date(y, m, i + 1);
           const t = day.getTime();
@@ -106,8 +106,8 @@ function Calendar({ value, onPick, disablePast }: {
             <button
               key={i + 1}
               type="button"
-              role="gridcell"
-              aria-selected={selected}
+              aria-pressed={selected}
+              aria-current={isToday ? "date" : undefined}
               aria-label={`${y}/${pad(m + 1)}/${pad(i + 1)}`}
               disabled={disabled}
               onClick={() => onPick(day)}
@@ -167,6 +167,25 @@ function Drum({ label, values, value, onChange }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function scrollToIndex(i: number) {
+    const clamped = Math.min(values.length - 1, Math.max(0, i));
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    listRef.current?.scrollTo({ top: clamped * ITEM_H, behavior: reduce ? "auto" : "smooth" });
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      scrollToIndex(sel + (e.key === "ArrowUp" ? -1 : 1));
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      scrollToIndex(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      scrollToIndex(values.length - 1);
+    }
+  }
+
   function handleScroll() {
     const el = listRef.current;
     if (!el) return;
@@ -179,13 +198,15 @@ function Drum({ label, values, value, onChange }: {
 
   return (
     <div className="flex flex-col items-center">
-      <span className="mb-1 text-[10px] font-extrabold tracking-widest text-on-surface-variant uppercase">{label}</span>
+      <span className="mb-1 text-[11px] font-extrabold tracking-widest text-on-surface-variant uppercase">{label}</span>
       <div className="relative" style={{ perspective: "320px" }}>
         <div
           ref={listRef}
           onScroll={handleScroll}
+          onKeyDown={onKeyDown}
           role="listbox"
           aria-label={label}
+          aria-activedescendant={`${label}-${sel}`}
           tabIndex={0}
           className="drum-scroll w-14 overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden"
           style={{ height: ITEM_H * DRUM_VISIBLE, scrollSnapType: "y mandatory", scrollbarWidth: "none" }}
@@ -197,11 +218,12 @@ function Drum({ label, values, value, onChange }: {
             return (
               <button
                 key={v}
+                id={`${label}-${i}`}
                 type="button"
                 role="option"
                 aria-selected={i === sel}
                 tabIndex={-1}
-                onClick={() => listRef.current?.scrollTo({ top: i * ITEM_H, behavior: "smooth" })}
+                onClick={() => scrollToIndex(i)}
                 style={{
                   height: ITEM_H,
                   scrollSnapAlign: "center",

@@ -134,6 +134,35 @@ router.post("/logout-all", requireAuth, ah(async (req, res) => {
   return res.json({ ok: true });
 }));
 
+/**
+ * Change password: verifies the current password, then rotates the hash.
+ * Bumps password_changed_at so other devices are signed out; the caller
+ * gets a fresh session cookie so they stay signed in here.
+ */
+router.post(
+  "/change-password",
+  requireAuth,
+  validate(z.object({ current: z.string().min(1).max(128), next: z.string().min(8).max(128) })),
+  ah(async (req, res) => {
+    const f = req.body as { current: string; next: string };
+    if (f.current === f.next) return res.status(400).json({ error: "New password must differ" });
+    const r = await query<{ password_hash: string | null }>(
+      `SELECT password_hash FROM users WHERE id = $1`, [req.user!.id]);
+    const hash = r.rows[0]?.password_hash;
+    if (!hash || !(await bcrypt.compare(f.current, hash))) {
+      return res.status(401).json({ error: "Current password is wrong" });
+    }
+    const nextHash = await bcrypt.hash(f.next, 12);
+    const ver = await query<{ v: number }>(
+      `UPDATE users SET password_hash = $1, password_changed_at = now(), updated_at = now() WHERE id = $2
+       RETURNING (EXTRACT(EPOCH FROM password_changed_at) * 1000)::bigint AS v`,
+      [nextHash, req.user!.id]);
+    await audit(req.user!.id, req.user!.roles[0] ?? "", "change-password", req.user!.email);
+    setSession(res, await signSession(req.user!.id, Number(ver.rows[0].v)));
+    return res.json({ ok: true });
+  }),
+);
+
 router.get("/me", requireAuth, ah(async (req, res) => {
   const permissions = await effectivePermissions(req.user!.id);
   return res.json({

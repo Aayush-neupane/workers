@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Card, Field, PageHero, TextArea, TextField } from "../components/ui";
+import { Button, Card, EmptyState, Field, PageHero, TextArea, TextField } from "../components/ui";
 import { api, post } from "../lib/api";
 import { formatDateTime } from "../lib/format";
 import { useAuth } from "../lib/auth";
@@ -95,6 +95,9 @@ export default function Support() {
               {loadError}
               <Button variant="outline" onClick={reload}>Retry</Button>
             </p>
+          )}
+          {tickets.length === 0 && !loadError && (
+            <EmptyState title="No tickets yet" body="Open a ticket for booking issues, payments or refunds — replies appear here." />
           )}
           {tickets.map((t) => (
             <Card key={t.id} className="p-5">

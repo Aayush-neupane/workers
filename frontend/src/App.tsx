@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Shell } from "./components/layout";
 import { Protected } from "./components/Protected";
 import { CookieConsent } from "./components/CookieConsent";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AuthProvider } from "./lib/auth";
 import Home from "./pages/Home";
 
@@ -30,8 +31,17 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Shell>
-          <Suspense fallback={<p role="status" className="wrap py-16 text-center text-on-surface-variant">Loading…</p>}>
+        <ErrorBoundary>
+          <Shell>
+            <Suspense
+              fallback={
+                <div role="status" aria-label="Loading page" className="wrap space-y-3 py-16">
+                  <div className="skeleton h-8 w-1/3 rounded-md" aria-hidden="true" />
+                  <div className="skeleton h-48 rounded-lg" aria-hidden="true" />
+                  <span className="sr-only">Loading…</span>
+                </div>
+              }
+            >
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/services" element={<Services />} />
@@ -56,7 +66,8 @@ export default function App() {
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
-        </Shell>
+          </Shell>
+        </ErrorBoundary>
         <CookieConsent />
       </AuthProvider>
     </BrowserRouter>

@@ -110,6 +110,40 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
+/** Best-effort user attach for public-but-personalized endpoints (e.g. the
+ *  assistant: guests get FAQ answers, signed-in users also get their own
+ *  bookings). Never rejects — req.user stays undefined without a valid
+ *  session. */
+export async function optionalAuth(req: Request, _res: Response, next: NextFunction) {
+  const token = req.cookies?.[SESSION_COOKIE] as string | undefined;
+  if (!token) return next();
+  try {
+    const { payload } = await jwtVerify(token, secret);
+    const sub = payload.sub as string;
+    const r = await query<{ id: string; email: string; name: string }>(
+      `SELECT id, email, name FROM users WHERE id = $1 AND is_active = true`,
+      [sub],
+    );
+    if ((r.rowCount ?? 0) === 0) return next();
+    const roles = await query<{ name: string }>(
+      `SELECT r.name FROM roles r JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = $1`,
+      [sub],
+    );
+    req.user = {
+      id: r.rows[0].id,
+      email: r.rows[0].email,
+      name: r.rows[0].name,
+      phone: "",
+      roles: roles.rows.map((x) => x.name),
+      onboarded: true,
+      isSuperAdmin: isSuperAdmin(roles.rows.map((x) => x.name)),
+    };
+    next();
+  } catch {
+    next();
+  }
+}
+
 /** Role gate — use after requireAuth. */
 export function requireRole(...allowed: string[]) {
   return (req: Request, res: Response, next: NextFunction) => {
