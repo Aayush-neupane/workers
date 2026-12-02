@@ -1,0 +1,190 @@
+"use client";
+
+import { useId, useState } from "react";
+import { useRouter } from "next/navigation";
+import { postJson } from "@/lib/client-api";
+import { en } from "@/i18n/en";
+
+const WARDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+const emptyForm = {
+  label: "",
+  contactName: "",
+  contactPhone: "",
+  ward: "",
+  street: "",
+  landmark: "",
+  isDefault: false,
+};
+
+export function AddressForm() {
+  const router = useRouter();
+  const prefix = useId();
+  const [form, setForm] = useState(emptyForm);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+
+  function update<K extends keyof typeof emptyForm>(key: K, value: (typeof emptyForm)[K]) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function submit() {
+    setError(null);
+    setFieldErrors({});
+    setBusy(true);
+
+    const result = await postJson("/api/v1/addresses", {
+      label: form.label,
+      contactName: form.contactName,
+      contactPhone: form.contactPhone,
+      ward: Number(form.ward),
+      street: form.street,
+      landmark: form.landmark || undefined,
+      isDefault: form.isDefault,
+    });
+
+    setBusy(false);
+
+    if (!result.ok) {
+      setError(result.message);
+      if (result.fieldErrors) setFieldErrors(result.fieldErrors);
+      return;
+    }
+
+    setForm(emptyForm);
+    router.refresh();
+  }
+
+  const id = (name: string) => `${prefix}-${name}`;
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field id={id("label")} label={en.address.label} error={fieldErrors.label?.[0]}>
+          <input
+            id={id("label")}
+            value={form.label}
+            onChange={(event) => update("label", event.target.value)}
+            placeholder={en.address.labelPlaceholder}
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          />
+        </Field>
+
+        <Field id={id("contactName")} label={en.address.contactName} error={fieldErrors.contactName?.[0]}>
+          <input
+            id={id("contactName")}
+            value={form.contactName}
+            onChange={(event) => update("contactName", event.target.value)}
+            autoComplete="name"
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          />
+        </Field>
+
+        <Field id={id("contactPhone")} label={en.address.contactPhone} error={fieldErrors.contactPhone?.[0]}>
+          <input
+            id={id("contactPhone")}
+            value={form.contactPhone}
+            onChange={(event) => update("contactPhone", event.target.value)}
+            inputMode="numeric"
+            autoComplete="tel"
+            placeholder={en.auth.phonePlaceholder}
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          />
+        </Field>
+
+        <Field id={id("ward")} label={en.address.ward} error={fieldErrors.ward?.[0]}>
+          <select
+            id={id("ward")}
+            value={form.ward}
+            onChange={(event) => update("ward", event.target.value)}
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          >
+            <option value="">{en.address.wardPlaceholder}</option>
+            {WARDS.map((ward) => (
+              <option key={ward} value={ward}>
+                Ward {ward}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field id={id("street")} label={en.address.street} error={fieldErrors.street?.[0]}>
+          <input
+            id={id("street")}
+            value={form.street}
+            onChange={(event) => update("street", event.target.value)}
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          />
+        </Field>
+
+        <Field id={id("landmark")} label={en.address.landmark} error={fieldErrors.landmark?.[0]}>
+          <input
+            id={id("landmark")}
+            value={form.landmark}
+            onChange={(event) => update("landmark", event.target.value)}
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          />
+        </Field>
+      </div>
+
+      <p className="text-caption text-muted">{en.address.serviceAreaNote}</p>
+
+      <label className="flex min-h-11 items-center gap-3 text-body-sm text-ink">
+        <input
+          type="checkbox"
+          checked={form.isDefault}
+          onChange={(event) => update("isDefault", event.target.checked)}
+          className="size-6 accent-[var(--brand-700)]"
+        />
+        {en.address.makeDefault}
+      </label>
+
+      {error ? (
+        <p role="alert" className="text-body-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="min-h-12 self-start rounded-control bg-brand-700 px-6 text-body font-medium text-white disabled:opacity-60"
+      >
+        {busy ? en.address.saving : en.address.save}
+      </button>
+    </form>
+  );
+}
+
+function Field({
+  id,
+  label,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-body-sm font-medium text-ink">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="text-body-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

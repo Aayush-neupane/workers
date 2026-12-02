@@ -1,0 +1,61 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { deleteJson } from "@/lib/client-api";
+import { en } from "@/i18n/en";
+
+export function DeleteAddressButton({ id }: { id: string }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!confirming) {
+    return (
+      <button
+        type="button"
+        onClick={() => setConfirming(true)}
+        className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4"
+      >
+        {en.account.deleteAddress}
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          setError(null);
+          void deleteJson(`/api/v1/addresses/${id}`).then((result) => {
+            setBusy(false);
+            if (!result.ok) {
+              setError(result.message);
+              return;
+            }
+            router.refresh();
+          });
+        }}
+        className="min-h-11 rounded-control bg-danger px-3 text-body-sm text-white disabled:opacity-60"
+      >
+        {busy ? "Deleting…" : "Confirm delete"}
+      </button>
+      <button
+        type="button"
+        onClick={() => setConfirming(false)}
+        className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4"
+      >
+        Cancel
+      </button>
+      {error ? (
+        <span role="alert" className="text-body-sm text-danger">
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}

@@ -84,6 +84,15 @@
     outline-offset: 2px;
   }
 
+  /* Keep focused or targeted controls clear of the fixed bottom nav. */
+  input,
+  select,
+  textarea,
+  button,
+  a {
+    scroll-margin-bottom: calc(var(--layout-bottom-nav-height) + 1rem);
+  }
+
   ::selection {
     background: var(--brick-100);
     color: var(--ink);

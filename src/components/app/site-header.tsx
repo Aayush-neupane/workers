@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AccountLink } from "@/components/app/account-link";
 import { brand, navigation } from "@/config/brand";
 
 export function SiteHeader() {
@@ -7,7 +8,7 @@ export function SiteHeader() {
       <div className="container-page flex min-h-16 items-center justify-between gap-4 py-3">
         <Link
           href="/"
-          className="font-display text-[20px] font-semibold tracking-tight text-ink"
+          className="flex min-h-11 items-center font-display text-[20px] font-semibold tracking-tight text-ink"
         >
           {brand.name}
         </Link>
@@ -24,12 +25,7 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <Link
-          href="/account"
-          className="flex min-h-11 items-center rounded-control border border-control-line px-4 text-body-sm font-medium text-ink"
-        >
-          Sign in
-        </Link>
+        <AccountLink />
       </div>
     </header>
   );

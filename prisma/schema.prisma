@@ -30,6 +30,134 @@ enum PricingModel {
   CUSTOM_QUOTE
 }
 
+enum Role {
+  CUSTOMER
+  WORKER
+  SUPPORT
+  VERIFICATION
+  ADMIN
+  SUPERADMIN
+}
+
+enum SessionKind {
+  WEB
+  MOBILE_REFRESH
+}
+
+enum OtpPurpose {
+  LOGIN
+  WORKER_INVITE
+  PHONE_CHANGE
+}
+
+enum ConsentKind {
+  TERMS
+  PRIVACY
+  MARKETING
+}
+
+/// One row per person. Phone is the identity; email is optional.
+model User {
+  id              String          @id @default(uuid())
+  phone           String          @unique
+  email           String?         @unique
+  name            String          @default("")
+  isActive        Boolean         @default(true)
+  phoneVerifiedAt DateTime?
+  mfaSecret       String?
+  mfaEnabledAt    DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  roles           UserRole[]
+  sessions        Session[]
+  otpCodes        OtpCode[]
+  addresses       Address[]
+  consents        ConsentRecord[]
+
+  @@map("users")
+}
+
+model UserRole {
+  id     String @id @default(uuid())
+  userId String
+  role   Role
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@map("user_roles")
+}
+
+/// Web cookies and mobile refresh tokens. Opaque tokens are stored hashed.
+model Session {
+  id         String      @id @default(uuid())
+  userId     String
+  kind       SessionKind @default(WEB)
+  tokenHash  String      @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  lastUsedAt DateTime    @default(now())
+  userAgent  String?
+  ipHash     String?
+  createdAt  DateTime    @default(now())
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("sessions")
+}
+
+/// Hashed one-time codes. Never stores plaintext.
+model OtpCode {
+  id          String     @id @default(uuid())
+  phone       String
+  purpose     OtpPurpose @default(LOGIN)
+  codeHash    String
+  attempts    Int        @default(0)
+  maxAttempts Int        @default(5)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  ipHash      String?
+  createdAt   DateTime   @default(now())
+  user        User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String?
+
+  @@index([phone, createdAt])
+  @@index([ipHash, createdAt])
+  @@map("otp_codes")
+}
+
+model Address {
+  id           String   @id @default(uuid())
+  userId       String
+  label        String
+  contactName  String
+  contactPhone String
+  ward         Int
+  street       String
+  landmark     String?
+  lat          Float?
+  lng          Float?
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isDefault])
+  @@map("addresses")
+}
+
+model ConsentRecord {
+  id        String      @id @default(uuid())
+  userId    String
+  kind      ConsentKind
+  version   String
+  grantedAt DateTime    @default(now())
+  ipHash    String?
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, version])
+  @@map("consent_records")
+}
+
 /// Six launch categories. Commission can be overridden per category.
 model Category {
   id            String    @id @default(uuid())
