@@ -1,0 +1,41 @@
+import { z } from "zod";
+
+/**
+ * Environment contract. Parsed lazily so a build without runtime secrets
+ * still compiles, but a misconfigured server fails fast on first use.
+ */
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  APP_ORIGIN: z.string().url().default("http://localhost:3001"),
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  DATABASE_URL_DIRECT: z.string().min(1).optional(),
+  AUTH_SECRET: z.string().min(32).optional(),
+  SMS_DRIVER: z.enum(["console", "sparrow"]).default("console"),
+  EMAIL_DRIVER: z.enum(["console", "resend"]).default("console"),
+  STORAGE_DRIVER: z.enum(["local", "r2"]).default("local"),
+  SENTRY_DSN: z.string().url().optional().or(z.literal("")),
+  APP_VERSION: z.string().default("0.1.0"),
+});
+
+export type Env = z.infer<typeof schema>;
+
+let cached: Env | null = null;
+
+export function getEnv(): Env {
+  if (cached) return cached;
+
+  const parsed = schema.safeParse(process.env);
+  if (!parsed.success) {
+    const fields = parsed.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid environment: ${fields}`);
+  }
+
+  cached = parsed.data;
+  return cached;
+}
+
+export function isProduction(): boolean {
+  return getEnv().NODE_ENV === "production";
+}

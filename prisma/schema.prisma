@@ -1,0 +1,23 @@
+// Sajilo Damak — data model.
+// Money is integer paisa. Financial rows are append-only.
+// M0 keeps this to the minimum needed for a live connection, a health
+// check and platform settings. Product tables land in M1+.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_DIRECT")
+}
+
+/// Platform settings and feature flags. Server-side only.
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}

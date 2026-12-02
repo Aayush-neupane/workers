@@ -1,0 +1,117 @@
+/* Generated from src/design/tokens.ts — do not edit by hand. */
+/* Run: npm run tokens:gen */
+
+:root {
+  /* Colour */
+  --paper: #F6F1E7;
+  --surface: #FFFCF6;
+  --surface-2: #EDE4D4;
+  --ink: #1B1A17;
+  --ink-2: #4A463F;
+  --muted: #6B6459;
+  --line: #DDD3C2;
+  --line-strong: #BFB3A0;
+  --control-line: #8C8272;
+  --brand-900: #14130F;
+  --brand-700: #211F1A;
+  --brick-500: #B4452A;
+  --brick-300: #D98E77;
+  --brick-100: #F7E3DA;
+  --success: #2E6B4E;
+  --success-100: #DDEBE2;
+  --danger: #B42318;
+  --danger-100: #FEE4E2;
+  --info: #1D4ED8;
+  --info-100: #E0EAFF;
+  --white: #FFFFFF;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  /* Type */
+  --type-display-xl-size: 32px;
+  --type-display-xl-line: 36px;
+  --type-display-xl-desktop-size: 56px;
+  --type-display-xl-desktop-line: 60px;
+  --type-display-lg-size: 28px;
+  --type-display-lg-line: 32px;
+  --type-display-lg-desktop-size: 44px;
+  --type-display-lg-desktop-line: 48px;
+  --type-title-size: 22px;
+  --type-title-line: 28px;
+  --type-title-desktop-size: 28px;
+  --type-title-desktop-line: 34px;
+  --type-heading-size: 18px;
+  --type-heading-line: 24px;
+  --type-heading-desktop-size: 22px;
+  --type-heading-desktop-line: 28px;
+  --type-body-size: 16px;
+  --type-body-line: 24px;
+  --type-body-desktop-size: 16px;
+  --type-body-desktop-line: 26px;
+  --type-body-sm-size: 14px;
+  --type-body-sm-line: 20px;
+  --type-body-sm-desktop-size: 14px;
+  --type-body-sm-desktop-line: 22px;
+  --type-caption-size: 12px;
+  --type-caption-line: 16px;
+  --type-caption-desktop-size: 12px;
+  --type-caption-desktop-line: 18px;
+  --type-price-lg-size: 24px;
+  --type-price-lg-line: 28px;
+  --type-price-lg-desktop-size: 28px;
+  --type-price-lg-desktop-line: 32px;
+  --type-price-size: 18px;
+  --type-price-line: 22px;
+  --type-price-desktop-size: 20px;
+  --type-price-desktop-line: 24px;
+  --type-mono-label-size: 11px;
+  --type-mono-label-line: 14px;
+  --type-mono-label-desktop-size: 11px;
+  --type-mono-label-desktop-line: 14px;
+
+  /* Motion */
+  --motion-fast: 160ms;
+  --motion-base: 220ms;
+  --motion-sheet: 260ms;
+  --motion-ease: 0.22, 1, 0.36, 1;
+
+  /* Layout */
+  --layout-gutter-mobile: 16px;
+  --layout-gutter-tablet: 24px;
+  --layout-gutter-desktop: 32px;
+  --layout-section-mobile: 40px;
+  --layout-section-desktop: 80px;
+  --layout-card-padding-mobile: 16px;
+  --layout-card-padding-desktop: 20px;
+  --layout-field-gap: 16px;
+  --layout-bottom-nav-height: 64px;
+  --layout-touch-target: 44px;
+  --layout-primary-touch: 48px;
+  --layout-max-width: 1200px;
+  --layout-admin-max-width: 1440px;
+  --layout-reading-width: 720px;
+
+  /* Breakpoint */
+  --breakpoint-small: 360px;
+  --breakpoint-mobile: 390px;
+  --breakpoint-tablet: 768px;
+  --breakpoint-desktop: 1024px;
+  --breakpoint-wide: 1440px;
+}
