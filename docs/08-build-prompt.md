@@ -9,7 +9,7 @@
 ## 1. How to use
 
 1. Start a fresh agent session.
-2. Paste the **Master prompt**.
+2. Paste the **Master prompt** — it carries the read order, hard rules and skill policy.
 3. Paste **one milestone prompt**.
 4. Let the agent read the docs and work.
 5. Review the diff, screenshots and tests.
@@ -52,6 +52,38 @@ NON-NEGOTIABLE:
 - Do not touch frontend/ or backend/ (legacy) until the cutover milestone.
 - No production access, no production secrets, no live SMS or payments.
 - Read node_modules/next/dist/docs/ before using unfamiliar Next.js 16 APIs.
+
+SKILLS (docs/09-skills.md):
+Core now — load the ones the task needs:
+- sajilo-design — any page, component or visual change.
+- frontend-ui-engineering — accessible, responsive implementation.
+- mobile-native — mobile shell, touch targets, safe areas, input zoom.
+- break-ui — worst-case data before calling a screen done.
+- web-design-guidelines — pre-merge UI audit.
+- a11y-audit — keyboard, labels, contrast, zoom, touch targets.
+- design-taste-frontend — marketing home and new page patterns only.
+
+Reference only — do not treat as rules:
+- emil-design-eng — product polish: press states, sheets, component feel.
+- ui-ux-pro-max — palette and UX reference when a screen is stuck.
+- impeccable — broader critique after the product review.
+- animate — bottom sheet or stepper motion, CSS only.
+
+Later — do not load for this build:
+- apple-design, apple-design-web, animate-expo — native app phase.
+- banner-design, canvas-design, slides — launch marketing.
+- brandkit — launch brand board and identity assets.
+- imagegen-frontend-web, imagegen-frontend-mobile — concept imagery only;
+  never fake pros or reviews.
+- improve-animations, remove-animations, animation-performance — after
+  real motion exists.
+
+Do not load style-specific skills (design-taste-frontend-v1,
+high-end-visual-design, minimalist-ui, industrial-brutalist-ui, gpt-taste,
+stitch-design-taste), component replacements (ui-styling, design-system,
+design), port/mockup skills (redesign-existing-projects, image-to-code), or
+artifact skills (artifacts-builder, theme-factory, brand, brand-guidelines,
+animation-vocabulary, find-animation-opportunities).
 
 WORKFLOW:
 1. Restate the task in 3 lines.
@@ -368,7 +400,9 @@ DO NOT
 Implement the screen <name> from docs/02-design.md.
 
 Read §2 (references), §10 (components), §11 (page patterns) and §12 (mobile rules).
-Load `sajilo-design` and `frontend-ui-engineering` first.
+Load `sajilo-design`, `frontend-ui-engineering` and `mobile-native` first.
+Use `design-taste-frontend` only for the marketing home or a new page pattern.
+`emil-design-eng` is a polish reference; `animate` only for sheet/stepper, CSS only.
 
 RULES
 - 390px first, then 768 and 1440.
@@ -382,7 +416,7 @@ RULES
 - Longest string and Nepali sample test.
 - Keyboard and screen-reader labels.
 - Price uses the Price component; money is paisa.
-- Run `break-ui` and `a11y-audit` before calling it done.
+- Run `break-ui`, `a11y-audit` and `web-design-guidelines` before calling it done.
 
 DELIVER
 - Component code.
@@ -410,6 +444,10 @@ CHECK
 - PII in logs, errors or analytics.
 - N+1 queries and missing indexes.
 - Secrets and dependency changes.
+
+UI DIFFS
+- Run `web-design-guidelines`, `a11y-audit` and `break-ui` on changed screens.
+- Flag any style skill or component library that would replace Warm Utility.
 
 RETURN
 Severity (P0–P3), file:line, problem, fix. Do not rewrite the code.
@@ -448,6 +486,9 @@ PARITY FEATURE: <name>
 
 Read the old implementation in frontend/ or backend/ ONLY as a reference.
 Do not copy its architecture, styling or auth assumptions.
+
+Load `sajilo-design`, `frontend-ui-engineering` and `mobile-native`.
+Run `break-ui`, `a11y-audit` and `web-design-guidelines` on the result.
 
 1. Write the user story and acceptance criteria.
 2. Map it to the new state machine, API and data model.
