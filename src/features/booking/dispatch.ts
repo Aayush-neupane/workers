@@ -3,6 +3,7 @@ import type { BookingStatus, Prisma } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { nepalDateKey, nepalInstant } from "@/lib/time";
+import { coversSlot } from "../worker/availability";
 import { rankCandidates, type WorkerCandidate } from "./ranking";
 
 export { rankCandidates, type WorkerCandidate } from "./ranking";
@@ -38,6 +39,7 @@ async function eligibleWorkers(
       completedJobs: true,
       lastAssignedAt: true,
       dailyCap: true,
+      availability: { select: { weekday: true, startMinute: true, endMinute: true } },
       bookings: {
         where: {
           OR: [
@@ -59,6 +61,8 @@ async function eligibleWorkers(
 
   return workers
     .filter((worker) => {
+      if (!coversSlot(worker.availability, booking.slotStart, booking.slotEnd)) return false;
+
       const overlapping = worker.bookings.some(
         (row) =>
           BLOCKING_STATUSES.includes(row.status) &&

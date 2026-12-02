@@ -257,25 +257,103 @@ enum BookingEventType {
 
 /// A worker’s public profile. Onboarding UI lands in M4; M3 seeds them.
 model WorkerProfile {
-  id                String            @id @default(uuid())
-  userId            String            @unique
+  id                String               @id @default(uuid())
+  userId            String               @unique
   displayName       String
-  verificationState VerificationState @default(VERIFIED)
-  isActive          Boolean           @default(true)
-  dailyCap          Int               @default(4)
+  verificationState VerificationState    @default(VERIFIED)
+  isActive          Boolean              @default(true)
+  dailyCap          Int                  @default(4)
   ratingAvg         Float?
-  ratingCount       Int               @default(0)
-  completedJobs     Int               @default(0)
+  ratingCount       Int                  @default(0)
+  completedJobs     Int                  @default(0)
   lastAssignedAt    DateTime?
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
-  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payoutMethod      String?
+  payoutAccountName String?
+  payoutAccountNo   String?
+  submittedAt       DateTime?
+  verifiedAt        DateTime?
+  reviewNote        String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   services          WorkerService[]
   bookings          Booking[]
   offers            BookingOffer[]
+  documents         WorkerDocument[]
+  availability      WorkerAvailability[]
+  ledger            CommissionLedger[]
+  invites           WorkerInvite[]
 
   @@index([verificationState, isActive])
   @@map("worker_profiles")
+}
+
+enum DocumentKind {
+  CITIZENSHIP
+  PAN
+  TRADE_CERTIFICATE
+  PROFILE_PHOTO
+}
+
+model WorkerDocument {
+  id          String        @id @default(uuid())
+  workerId    String
+  kind        DocumentKind
+  storageKey  String
+  contentType String
+  sizeBytes   Int
+  uploadedAt  DateTime      @default(now())
+  worker      WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@index([workerId, kind])
+  @@map("worker_documents")
+}
+
+/// Weekly availability in minutes from midnight, Nepal time.
+model WorkerAvailability {
+  id          String        @id @default(uuid())
+  workerId    String
+  weekday     Int
+  startMinute Int
+  endMinute   Int
+  worker      WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([workerId, weekday])
+  @@map("worker_availability")
+}
+
+/// One invite per phone. The token is stored hashed and expires in 7 days.
+model WorkerInvite {
+  id              String         @id @default(uuid())
+  phone           String
+  name            String
+  serviceId       String
+  tokenHash       String         @unique
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  createdByUserId String?
+  createdAt       DateTime       @default(now())
+  worker          WorkerProfile? @relation(fields: [workerId], references: [id])
+  workerId        String?
+
+  @@index([phone, createdAt])
+  @@map("worker_invites")
+}
+
+/// Append-only commission rows. Written in the completion transaction.
+model CommissionLedger {
+  id              String        @id @default(uuid())
+  bookingId       String        @unique
+  workerId        String
+  grossPaisa      Int
+  commissionPaisa Int
+  isSettled       Boolean       @default(false)
+  settledAt       DateTime?
+  createdAt       DateTime      @default(now())
+  worker          WorkerProfile @relation(fields: [workerId], references: [id])
+
+  @@index([workerId, isSettled])
+  @@map("commission_ledger")
 }
 
 model WorkerService {

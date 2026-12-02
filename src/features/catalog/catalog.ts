@@ -120,3 +120,12 @@ export async function getServiceBySlug(slug: string): Promise<CatalogService | n
 export async function listServicesByCategory(categorySlug: string): Promise<CatalogService[]> {
   return searchServices({ categorySlug });
 }
+
+/** Slug and name only, for admin pickers. */
+export async function listServicesForPicker(): Promise<{ slug: string; name: string }[]> {
+  return getPrisma().service.findMany({
+    where: { isActive: true },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: { slug: true, name: true },
+  });
+}

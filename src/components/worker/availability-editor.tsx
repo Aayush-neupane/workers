@@ -1,0 +1,144 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { en } from "@/i18n/en";
+import type { AvailabilityRow } from "@/features/worker/availability";
+
+const DAYS = [
+  en.worker.daySunday,
+  en.worker.dayMonday,
+  en.worker.dayTuesday,
+  en.worker.dayWednesday,
+  en.worker.dayThursday,
+  en.worker.dayFriday,
+  en.worker.daySaturday,
+];
+
+const HOURS = [8, 10, 12, 14, 16, 18];
+
+type Row = { enabled: boolean; startMinute: number; endMinute: number };
+
+export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) {
+  const router = useRouter();
+  const [rows, setRows] = useState<Row[]>(
+    DAYS.map((_, weekday) => {
+      const found = initial.find((row) => row.weekday === weekday);
+      return {
+        enabled: Boolean(found),
+        startMinute: found?.startMinute ?? 8 * 60,
+        endMinute: found?.endMinute ?? 18 * 60,
+      };
+    }),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  function update(weekday: number, patch: Partial<Row>) {
+    setSaved(false);
+    setRows((current) =>
+      current.map((row, index) => (index === weekday ? { ...row, ...patch } : row)),
+    );
+  }
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+
+    const payload = rows
+      .map((row, weekday) => ({ ...row, weekday }))
+      .filter((row) => row.enabled)
+      .map((row) => ({
+        weekday: row.weekday,
+        startMinute: row.startMinute,
+        endMinute: Math.max(row.endMinute, row.startMinute + 60),
+      }));
+
+    const result = await fetch("/api/v1/worker/availability", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ rows: payload }),
+    });
+    setBusy(false);
+
+    if (!result.ok) {
+      const body: unknown = await result.json().catch(() => null);
+      setError((body as { error?: { message?: string } })?.error?.message ?? en.auth.errorGeneric);
+      return;
+    }
+
+    setSaved(true);
+    router.refresh();
+  }
+
+  return (
+    <Card className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-display text-heading text-ink">{en.worker.availabilityCard}</h2>
+        <p className="text-body-sm text-ink-2">{en.worker.availabilityIntro}</p>
+      </div>
+
+      <ul className="flex flex-col gap-2">
+        {rows.map((row, weekday) => (
+          <li key={DAYS[weekday]} className="flex flex-wrap items-center gap-2 rounded-control border border-line p-2">
+            <label className="flex min-h-11 flex-1 items-center gap-2 text-body-sm text-ink">
+              <input
+                type="checkbox"
+                checked={row.enabled}
+                onChange={(event) => update(weekday, { enabled: event.target.checked })}
+                className="size-5"
+              />
+              {DAYS[weekday]}
+            </label>
+
+            {row.enabled ? (
+              <div className="flex items-center gap-1">
+                <label className="sr-only" htmlFor={`start-${weekday}`}>
+                  {en.worker.from}
+                </label>
+                <select
+                  id={`start-${weekday}`}
+                  value={row.startMinute}
+                  onChange={(event) => update(weekday, { startMinute: Number(event.target.value) })}
+                  className="min-h-11 rounded-control border border-control-line bg-surface px-2 text-body-sm text-ink"
+                >
+                  {HOURS.slice(0, -1).map((hour) => (
+                    <option key={hour} value={hour * 60}>
+                      {hour}:00
+                    </option>
+                  ))}
+                </select>
+                <span className="text-caption text-muted">{en.worker.to}</span>
+                <select
+                  value={row.endMinute}
+                  onChange={(event) => update(weekday, { endMinute: Number(event.target.value) })}
+                  className="min-h-11 rounded-control border border-control-line bg-surface px-2 text-body-sm text-ink"
+                >
+                  {HOURS.slice(1).map((hour) => (
+                    <option key={hour} value={hour * 60}>
+                      {hour}:00
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+
+      {error ? (
+        <p role="alert" className="text-body-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+      {saved ? <p className="text-body-sm text-success">{en.worker.availabilitySaved}</p> : null}
+
+      <Button size="sm" disabled={busy} onClick={() => void save()}>
+        {en.worker.saveAvailability}
+      </Button>
+    </Card>
+  );
+}

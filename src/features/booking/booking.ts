@@ -463,6 +463,8 @@ export async function completeBooking(input: {
         bookingNo: true,
         status: true,
         completionCodeHash: true,
+        estimatePaisa: true,
+        commissionBps: true,
         customer: { select: { phone: true } },
       },
     });
@@ -496,6 +498,16 @@ export async function completeBooking(input: {
     await tx.workerProfile.update({
       where: { id: worker.id },
       data: { completedJobs: { increment: 1 } },
+    });
+
+    // The commission row is written in the same transaction as COMPLETED.
+    await tx.commissionLedger.create({
+      data: {
+        bookingId: booking.id,
+        workerId: worker.id,
+        grossPaisa: booking.estimatePaisa,
+        commissionPaisa: Math.round((booking.estimatePaisa * booking.commissionBps) / 10_000),
+      },
     });
 
     return { bookingNo: booking.bookingNo, customerPhone: booking.customer.phone };

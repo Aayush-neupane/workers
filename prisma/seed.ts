@@ -126,6 +126,15 @@ async function main() {
       },
     });
 
+    // Monday to Saturday, 8 AM to 6 PM, matching the published slots.
+    for (const weekday of [1, 2, 3, 4, 5, 6]) {
+      await prisma.workerAvailability.upsert({
+        where: { workerId_weekday: { workerId: profile.id, weekday } },
+        update: { startMinute: 8 * 60, endMinute: 18 * 60 },
+        create: { workerId: profile.id, weekday, startMinute: 8 * 60, endMinute: 18 * 60 },
+      });
+    }
+
     for (const slug of worker.services) {
       const serviceId = serviceIdBySlug.get(slug);
       if (!serviceId) throw new Error(`Seed worker references unknown service ${slug}`);

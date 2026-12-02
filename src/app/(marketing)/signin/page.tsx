@@ -11,9 +11,20 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function SignInPage() {
+/** Only same-site paths are accepted, so `next` cannot become an open redirect. */
+function safeNext(value: string | undefined): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/account";
+  return value;
+}
+
+type Search = Promise<{ next?: string }>;
+
+export default async function SignInPage({ searchParams }: { searchParams: Search }) {
+  const { next } = await searchParams;
+  const target = safeNext(next);
+
   const actor = await getActor();
-  if (actor) redirect("/account");
+  if (actor) redirect(target as never);
 
   return (
     <div className="container-page flex max-w-[30rem] flex-col gap-6 py-10 md:py-16">
@@ -22,7 +33,7 @@ export default async function SignInPage() {
         <p className="text-body text-ink-2">{en.auth.signInIntro}</p>
       </div>
 
-      <SignInForm />
+      <SignInForm next={target} />
 
       <p className="text-caption text-muted">{en.auth.consentNote}</p>
     </div>

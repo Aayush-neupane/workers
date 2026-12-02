@@ -2,7 +2,7 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-02 (M4 implementation written, M4 verification in progress).
+Last updated: 2026-12-02 (M4 built and verified; next up is M5).
 
 ---
 
@@ -22,14 +22,14 @@ Read `AGENTS.md` and `docs/` before coding. `frontend/` and `backend/` are the l
 | M1 catalog | Done | `8bd1a01` |
 | M2 auth / account / addresses | Done | `43a4948` |
 | M3 booking + dispatch | Done | `8222dbe` |
-| M4 worker experience | **Built, not committed, verification incomplete** | — |
+| M4 worker experience | Done | `feat: M4 worker` |
 | M5 admin console | Not started | — |
 | M6 payments / notifications / PWA | Not started | — |
 | M7 polish / cutover | Not started | — |
 
 ---
 
-## 3. M4 — what exists in the working tree (uncommitted)
+## 3. M4 — worker experience (committed)
 
 Schema + migration `20261202040631_worker`:
 - `WorkerProfile` extra fields: `payoutMethod`, `payoutAccountName`, `payoutAccountNo`, `submittedAt`, `verifiedAt`, `reviewNote`.
@@ -47,23 +47,19 @@ Server code:
 - UI: `/worker/profile`, `/worker/availability`, `/worker/earnings`, `/worker/join/[token]`, worker bottom nav; `/admin/verification`, `/admin/workers` (invite form); sign-in now supports a safe `?next=` target.
 - Tests: `tests/unit/availability.test.ts`. Whole suite: **53 tests, 53 pass**. Typecheck, lint and build all pass on the current tree.
 
-### M4 verified so far
-- Typecheck 0, lint 0, tests 53/53, build 0 (run before the runtime checks).
-- Migration applied, seed applied (4 pros + office account + availability).
+### M4 verification (done)
+- Typecheck 0, lint 0, tests 53/53, build 0.
+- API e2e (`.data/m4-flow.sh`): admin invite `201` → invitee sign-in → accept `200` → invite reuse `409` → payout PATCH `200` → non-image upload `422` → document ticket `201` → upload `204` → availability `200` → submit `200` → queue lists `UNDER_REVIEW` → approve `200` → profile `VERIFIED`, active, 1 document.
+- KYC signed link access control: owner `200`, office `200`, unrelated customer `404`, anonymous `401`.
+- Commission: fresh booking `SD-2026-0006` completed through the worker API wrote one `commission_ledger` row (50000 gross / 7500 commission / unsettled) in the same transaction, and `/api/v1/worker/earnings` returned the same figures (`.data/m4-ledger.sh`).
+- Office UI: verification card with masked payout, availability days and document link; approve-with-note via the button flips the pro to VERIFIED; empty queue state. Worker UI at 390px: profile (verified), availability editor, earnings. Screenshots in `.data/screens/m4-*.png`.
+- UI polish from that pass: card headings no longer repeat the page heading, state badges are capitalised, payout method shows as eSewa/Khalti/Bank transfer, earnings shows a clear "next payout" line.
 
-### M4 not yet verified (blocker)
-End-to-end invite → upload → submit → approve → earnings flow is **not** verified yet.
-Blocker: local OTP rate limits. `requestOtp` counts `otp_codes` rows in the last hour (DB-backed, survives restart) and has a 20/hour per-IP in-memory cap. Repeated test logins exhausted both, so every `/auth/otp/request` now returns `429 RATE_LIMITED` and the flow script finds no code.
+### Local test data worth knowing
+- `9800000105` (Nabin K.) was onboarded through the flow and is VERIFIED with Mon–Sat availability; booking `SD-2026-0006` is completed with a ledger row. `9800000101`–`9800000104` remain seeded pros.
 
-To finish M4 verification:
-1. Clear only dev OTP rows (not financial data): `psql -d sajilo_dev -c 'delete from otp_codes;'`
-2. Restart the dev server to reset in-memory IP counters (see §6 for how).
-3. Run `.data/m4-flow.sh` (it logs in as admin, creates an invite, accepts it, uploads a 1×1 PNG, sets availability, submits, approves, then checks KYC access control and earnings).
-4. Check the worker/admin screens at 390px, then update this file and commit `feat: M4 worker`.
+### Deliberate M4 deviations
 
-Known script detail: login helpers must read the SMS line written *after* their own request (`sed -n "${before}p"`), because masked phones cannot be distinguished in the log.
-
-### Deliberate M4 deviations to report
 - No R2 driver yet: storage is local-disk behind signed URLs (production storage lands with deploy work). KYC files are never public and never logged.
 - Verification decisions write `WorkerProfile.reviewNote`; the audit-log table is M5.
 - No re-apply gate after rejection yet (spec says 30 days) — rejection currently lets the pro upload again immediately.
@@ -87,9 +83,9 @@ Verified M3 runtime: create + idempotent replay (same booking), offer → accept
 
 ## 5. Next step (in order)
 
-1. Finish M4 verification (§3), then commit with a ≤3-word message, e.g. `feat: M4 worker`.
-2. Start M5 (admin console) from `docs/07-method.md` and `docs/08-build-prompt.md`.
-3. Keep `AGENTS.md` "Current state" and this file in sync at each commit.
+1. Start M5 (admin console) from `docs/07-method.md` and `docs/08-build-prompt.md`: office queue already exists, M5 adds the audit log, worker/settlement admin views and admin TOTP-gated actions.
+2. Keep `AGENTS.md` "Current state" and this file in sync at each commit.
+3. Money-moving work needs explicit approval before starting (payments are M6).
 
 ---
 
@@ -104,7 +100,9 @@ Verified M3 runtime: create + idempotent replay (same booking), offer → accept
 - SMS in development: console driver writes `sms.console` JSON lines to the dev-server stdout. OTPs and booking completion codes appear there only.
 - Screens: `.data/screens/*.png` (gitignored).
 - Test scripts: `.data/m3-flow.sh`, `.data/m3-dispatch.sh`, `.data/m3-dispatch2.sh`, `.data/m4-flow.sh`, `.data/lockout-test.sh` (gitignored; they document the verified flows).
-- Test accounts: office `9800000000` (seeded ADMIN); pros `9800000101`–`9800000104` (seeded VERIFIED, availability Mon–Sat); test customers created on the fly. A temporary admin `9800000109` was inserted via psql for M4 testing — **remove it** (`delete from user_roles` + `delete from users` for that phone) before the M4 commit.
+- Test accounts: office `9800000000` (seeded ADMIN); pros `9800000101`–`9800000104` (seeded VERIFIED, availability Mon–Sat); `9800000105` (Nabin K., onboarded through the M4 flow, VERIFIED); test customers created on the fly.
+- OTP limits bite fast: per phone 1/60s and 5/hour (DB-backed), 20/hour per IP (in memory). For a flow run: `psql -d sajilo_dev -c 'delete from otp_codes;'` and restart the dev server, then run the script once.
+- SMS codes are matched by log line count taken *before* the request (`sed -n "${before}p"`), never `tail -1` — masked phones are indistinguishable in the log.
 - ESLint is flat config and rejects: non-null assertions, parameter properties (Node type-stripping), `setState` inside effects, `Date.now()` during render, refs during render. Keep pure helpers in their own module when a test or a React component needs them.
 - Commits: one per milestone, message ≤3 words, footer `Co-Authored-By: Codebuff <noreply@codebuff.com>`. Never stage `frontend/`, `backend/`, `.data/`, `.agents/`, `.claude/`, `.opencode/`, `netlify.toml`.
 

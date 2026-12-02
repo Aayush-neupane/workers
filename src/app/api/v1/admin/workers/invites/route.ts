@@ -1,0 +1,31 @@
+import { inviteSchema } from "@/contracts/worker";
+import { requireRole } from "@/features/auth/session";
+import { createWorkerInvite } from "@/features/worker/onboarding";
+import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  try {
+    assertSameOrigin(request);
+    const actor = await requireRole("ADMIN", request);
+    const parsed = inviteSchema.safeParse(await readJson(request));
+    if (!parsed.success) {
+      return fail(422, "VALIDATION", "Check the invite details.", parsed.error.flatten().fieldErrors);
+    }
+
+    const invite = await createWorkerInvite({
+      adminUserId: actor.userId,
+      name: parsed.data.name,
+      phone: parsed.data.phone,
+      serviceSlug: parsed.data.serviceSlug,
+    });
+
+    return ok(
+      { path: invite.path, expiresAt: invite.expiresAt.toISOString() },
+      { status: 201 },
+    );
+  } catch (error) {
+    return handleRouteError(error, request);
+  }
+}

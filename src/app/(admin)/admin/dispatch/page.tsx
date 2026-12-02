@@ -45,7 +45,7 @@ export default async function DispatchPage() {
       </div>
 
       {bookings.length === 0 ? (
-        <EmptyState title={en.admin.dispatchTitle} body={en.admin.none} />
+        <EmptyState title={en.admin.allCaughtUp} body={en.admin.none} />
       ) : (
         <ul className="flex flex-col gap-3">
           {bookings.map((booking) => {

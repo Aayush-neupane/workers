@@ -11,7 +11,7 @@ const RESEND_SECONDS = 60;
 
 type Step = "phone" | "code";
 
-export function SignInForm() {
+export function SignInForm({ next = "/account" }: { next?: string }) {
   const router = useRouter();
   const phoneId = useId();
   const codeId = useId();
@@ -82,7 +82,7 @@ export function SignInForm() {
     await postJson("/api/v1/consent", { kind: "PRIVACY", version: CONSENT_VERSION, granted: true });
 
     setBusy(false);
-    router.replace("/account");
+    router.replace(next as never);
     router.refresh();
   }
 
