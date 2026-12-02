@@ -16,6 +16,14 @@ export function openBalancePaisa(rows: readonly LedgerRow[]): number {
   return rows.reduce((sum, row) => sum + row.commissionPaisa, 0);
 }
 
+/** A refund adjustment can reduce a ledger row to zero but never below it. */
+export function effectiveCommissionPaisa(
+  commissionPaisa: number,
+  adjustmentPaisa: number,
+): number {
+  return Math.max(0, commissionPaisa + adjustmentPaisa);
+}
+
 /**
  * FIFO settlement against whole ledger rows, oldest first. The amount may not
  * exceed the open balance and must land on a row boundary, so no ledger row is

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openBalancePaisa, selectFifoSettlement } from "../../src/features/admin/settlement.ts";
+import { openBalancePaisa, selectFifoSettlement, effectiveCommissionPaisa } from "../../src/features/admin/settlement.ts";
 
 const day = (offset: number) => new Date(Date.UTC(2026, 11, 1 + offset));
 
@@ -48,4 +48,26 @@ test("refuses zero, negative, or fractional amounts", () => {
 
 test("refuses to settle when nothing is open", () => {
   assert.throws(() => selectFifoSettlement([], 100), /no open commission/);
+});
+
+test("a refund reduces the effective row and never below zero", () => {
+  assert.equal(effectiveCommissionPaisa(22500, -11250), 11250);
+  assert.equal(effectiveCommissionPaisa(22500, -22500), 0);
+  assert.equal(effectiveCommissionPaisa(22500, -30000), 0);
+});
+
+test("FIFO settles refund-adjusted rows and skips zero rows", () => {
+  const adjusted = [
+    { id: "a", commissionPaisa: effectiveCommissionPaisa(1000, -1000), createdAt: day(0) },
+    { id: "b", commissionPaisa: effectiveCommissionPaisa(3000, -1000), createdAt: day(1) },
+    { id: "c", commissionPaisa: effectiveCommissionPaisa(500, 0), createdAt: day(2) },
+  ];
+  assert.equal(openBalancePaisa(adjusted), 2500);
+
+  const selection = selectFifoSettlement(adjusted, 2500);
+  assert.deepEqual(
+    selection.rows.map((row) => row.id),
+    ["a", "b", "c"],
+  );
+  assert.equal(selection.totalPaisa, 2500);
 });

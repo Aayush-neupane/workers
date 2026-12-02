@@ -1,0 +1,59 @@
+import { pushSubscribeSchema } from "@/contracts/payments";
+import { requireActor } from "@/features/auth/session";
+import { getAdminSettings } from "@/features/admin/settings";
+import { getPrisma } from "@/lib/db";
+import { AppError } from "@/lib/errors";
+import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  try {
+    assertSameOrigin(request);
+    const actor = await requireActor(request);
+    const settings = await getAdminSettings();
+    if (!settings.featureFlags.push) {
+      throw new AppError("FORBIDDEN", "Push notifications are not enabled.", 403);
+    }
+
+    const parsed = pushSubscribeSchema.safeParse(await readJson(request));
+    if (!parsed.success) {
+      return fail(422, "VALIDATION", "Invalid push subscription.", parsed.error.flatten().fieldErrors);
+    }
+
+    await getPrisma().pushSubscription.upsert({
+      where: { endpoint: parsed.data.endpoint },
+      update: {
+        userId: actor.userId,
+        p256dh: parsed.data.keys.p256dh,
+        auth: parsed.data.keys.auth,
+        revokedAt: null,
+      },
+      create: {
+        userId: actor.userId,
+        endpoint: parsed.data.endpoint,
+        p256dh: parsed.data.keys.p256dh,
+        auth: parsed.data.keys.auth,
+      },
+    });
+
+    return ok({ subscribed: true }, { status: 201 });
+  } catch (error) {
+    return handleRouteError(error, request);
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    assertSameOrigin(request);
+    const actor = await requireActor(request);
+
+    await getPrisma().pushSubscription.updateMany({
+      where: { userId: actor.userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return ok({ unsubscribed: true });
+  } catch (error) {
+    return handleRouteError(error, request);
+  }
+}

@@ -1,0 +1,106 @@
+import "server-only";
+import { getPrisma } from "@/lib/db";
+import { getEmailDriver } from "@/lib/email";
+import { getSmsDriver } from "@/lib/sms";
+import { createLogger } from "@/lib/logger";
+
+const logger = createLogger();
+
+const MAX_ATTEMPTS = 3;
+const BACKOFF_MINUTES = [1, 5, 15];
+
+export type OutboxChannel = "SMS" | "EMAIL";
+
+export async function enqueueOutbox(input: {
+  channel: OutboxChannel;
+  recipient: string;
+  body: string;
+  type: string;
+  dedupeKey: string;
+}): Promise<string> {
+  const row = await getPrisma().outbox.upsert({
+    where: { dedupeKey: input.dedupeKey },
+    update: {},
+    create: {
+      channel: input.channel,
+      recipient: input.recipient,
+      body: input.body,
+      type: input.type,
+      dedupeKey: input.dedupeKey,
+    },
+    select: { id: true },
+  });
+  return row.id;
+}
+
+function subjectFor(type: string): string {
+  if (type === "completed") return "Your Sajilo Damak receipt";
+  if (type === "support_reply") return "Sajilo Damak support replied";
+  return "Sajilo Damak update";
+}
+
+/** Sends one row now. Retries are left to the cron endpoint. */
+export async function attemptOutbox(id: string): Promise<boolean> {
+  const prisma = getPrisma();
+  const claimed = await prisma.outbox.updateMany({
+    where: { id, status: { in: ["PENDING", "FAILED"] }, attempts: { lt: MAX_ATTEMPTS } },
+    data: { status: "SENDING", attempts: { increment: 1 } },
+  });
+  if (claimed.count === 0) return false;
+
+  const row = await prisma.outbox.findUnique({
+    where: { id },
+    select: { channel: true, recipient: true, body: true, type: true, attempts: true },
+  });
+  if (!row) return false;
+
+  try {
+    if (row.channel === "EMAIL") {
+      await getEmailDriver().send({
+        to: row.recipient,
+        subject: subjectFor(row.type),
+        text: row.body,
+      });
+    } else {
+      await getSmsDriver().send({ to: row.recipient, body: row.body });
+    }
+    await prisma.outbox.update({
+      where: { id },
+      data: { status: "SENT", sentAt: new Date(), lastError: null },
+    });
+    return true;
+  } catch (error) {
+    const permanent = row.attempts >= MAX_ATTEMPTS;
+    const backoff = BACKOFF_MINUTES[Math.min(row.attempts - 1, BACKOFF_MINUTES.length - 1)] ?? 15;
+    await prisma.outbox.update({
+      where: { id },
+      data: {
+        status: permanent ? "FAILED" : "PENDING",
+        nextAttemptAt: new Date(Date.now() + backoff * 60_000),
+        lastError: error instanceof Error ? error.message.slice(0, 200) : "send failed",
+      },
+    });
+    logger.warn("outbox.send_failed", { channel: row.channel, attempts: row.attempts });
+    return false;
+  }
+}
+
+/** Cron entry point: retries due rows in small batches. */
+export async function sendDueOutbox(limit = 20): Promise<{ sent: number; attempted: number }> {
+  const rows = await getPrisma().outbox.findMany({
+    where: {
+      status: { in: ["PENDING", "FAILED"] },
+      attempts: { lt: MAX_ATTEMPTS },
+      nextAttemptAt: { lte: new Date() },
+    },
+    orderBy: { nextAttemptAt: "asc" },
+    take: Math.min(Math.max(limit, 1), 100),
+    select: { id: true },
+  });
+
+  let sent = 0;
+  for (const row of rows) {
+    if (await attemptOutbox(row.id)) sent += 1;
+  }
+  return { sent, attempted: rows.length };
+}

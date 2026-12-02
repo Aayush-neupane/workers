@@ -6,7 +6,7 @@ export const createBookingSchema = z.object({
   /** ISO instant that must sit on a published two-hour window. */
   slotStart: z.string().datetime({ offset: true }),
   customerNote: z.string().trim().max(300).optional(),
-  paymentMethod: z.literal("CASH").default("CASH"),
+  paymentMethod: z.enum(["CASH", "ESEWA", "KHALTI"]).default("CASH"),
 });
 
 export const cancelBookingSchema = z.object({

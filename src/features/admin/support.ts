@@ -3,6 +3,7 @@ import type { BookingStatus, SupportStatus } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
+import { notifyUser } from "@/features/notifications/notifications";
 
 export type SupportTicketListItem = {
   id: string;
@@ -123,10 +124,16 @@ export async function replyToTicket(input: {
   actorUserId: string;
   body: string;
 }): Promise<void> {
-  await getPrisma().$transaction(async (tx) => {
+  const result = await getPrisma().$transaction(async (tx) => {
     const ticket = await tx.supportTicket.findUnique({
       where: { id: input.ticketId },
-      select: { id: true, status: true },
+      select: {
+        id: true,
+        status: true,
+        customerId: true,
+        bookingId: true,
+        customer: { select: { phone: true } },
+      },
     });
     if (!ticket) throw new AppError("NOT_FOUND", "That ticket does not exist.", 404);
 
@@ -146,6 +153,22 @@ export async function replyToTicket(input: {
       entityType: "support_ticket",
       entityId: ticket.id,
     });
+
+    return ticket;
+  });
+
+  await notifyUser({
+    userId: result.customerId,
+    type: "support_reply",
+    title: "Support replied",
+    body: "The Sajilo Damak team replied to your ticket. Open Alerts to read it.",
+    href: "/alerts",
+    bookingId: result.bookingId,
+    sms: {
+      phone: result.customer.phone,
+      body: "Sajilo Damak: our team replied to your support ticket. Open your alerts to read it.",
+    },
+    email: true,
   });
 }
 

@@ -26,10 +26,15 @@ export async function POST(request: Request, { params }: Params) {
     if (next.kind === "escalated") {
       const booking = await getPrisma().booking.findUnique({
         where: { id: bookingId },
-        select: { bookingNo: true, customer: { select: { phone: true } } },
+        select: { id: true, bookingNo: true, customer: { select: { id: true, phone: true } } },
       });
       if (booking) {
-        await smsEscalated({ phone: booking.customer.phone, bookingNo: booking.bookingNo });
+        await smsEscalated({
+          userId: booking.customer.id,
+          phone: booking.customer.phone,
+          bookingId: booking.id,
+          bookingNo: booking.bookingNo,
+        });
       }
     }
 

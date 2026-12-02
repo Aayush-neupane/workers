@@ -1,5 +1,6 @@
 import { assignBookingSchema } from "@/contracts/booking";
 import { requirePermission } from "@/features/auth/session";
+import { notifyAssigned } from "@/features/booking/booking";
 import { assignWorker } from "@/features/booking/dispatch";
 import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
 
@@ -18,11 +19,19 @@ export async function POST(request: Request, { params }: Params) {
       return fail(422, "VALIDATION", "Choose a pro.", parsed.error.flatten().fieldErrors);
     }
 
-    await assignWorker({
+    const assigned = await assignWorker({
       bookingId: id,
       workerId: parsed.data.workerId,
       adminUserId: actor.userId,
       note: parsed.data.note,
+    });
+
+    await notifyAssigned({
+      customerId: assigned.customerId,
+      customerPhone: assigned.customerPhone,
+      bookingId: assigned.bookingId,
+      bookingNo: assigned.bookingNo,
+      workerName: assigned.workerName,
     });
 
     return ok({ assigned: true });

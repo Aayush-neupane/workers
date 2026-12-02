@@ -4,6 +4,7 @@ import type { CreateBookingInput } from "@/contracts/booking";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
+import { getAdminSettings } from "@/features/admin/settings";
 import { createLogger } from "@/lib/logger";
 import {
   isOnSlotGrid,
@@ -53,6 +54,7 @@ export type BookingView = {
   estimatePaisa: number;
   finalPaisa: number | null;
   paymentMethod: string;
+  paymentStatus: string;
   canCancel: boolean;
   worker: {
     id: string;
@@ -80,6 +82,7 @@ function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin"
     estimatePaisa: row.estimatePaisa,
     finalPaisa: row.finalPaisa,
     paymentMethod: row.paymentMethod,
+    paymentStatus: row.paymentStatus,
     canCancel: viewer.role === "customer" && customerMayCancel(row.status),
     worker: row.worker
       ? {
@@ -146,6 +149,13 @@ export async function createBooking(input: {
   payload: CreateBookingInput;
   idempotencyKey: string;
 }): Promise<CreatedBooking> {
+  if (input.payload.paymentMethod !== "CASH") {
+    const settings = await getAdminSettings();
+    if (!settings.featureFlags.online_payments) {
+      throw new AppError("CONFLICT", "Online payments are not available yet.", 503);
+    }
+  }
+
   const prisma = getPrisma();
   const fingerprint = requestFingerprint({
     serviceSlug: input.payload.serviceSlug,
@@ -283,7 +293,9 @@ export async function createBooking(input: {
   }
 
   await smsBookingRequested({
+    userId: input.actor.userId,
     phone: address.contactPhone,
+    bookingId: created.id,
     bookingNo: created.bookingNo,
     serviceName: service.name,
     slotStart,
@@ -401,7 +413,13 @@ export async function advanceWorkerStatus(input: {
   bookingId: string;
   workerUserId: string;
   action: WorkerStatusAction;
-}): Promise<{ customerPhone: string; bookingNo: string; workerName: string }> {
+}): Promise<{
+  bookingId: string;
+  customerId: string;
+  customerPhone: string;
+  bookingNo: string;
+  workerName: string;
+}> {
   const prisma = getPrisma();
   const action = WORKER_STATUS_ACTIONS[input.action];
 
@@ -419,7 +437,7 @@ export async function advanceWorkerStatus(input: {
         bookingNo: true,
         status: true,
         slotStart: true,
-        customer: { select: { phone: true } },
+        customer: { select: { id: true, phone: true } },
       },
     });
     if (!booking) throw new AppError("NOT_FOUND", "That job does not exist.", 404);
@@ -444,6 +462,8 @@ export async function advanceWorkerStatus(input: {
     });
 
     return {
+      bookingId: booking.id,
+      customerId: booking.customer.id,
       customerPhone: booking.customer.phone,
       bookingNo: booking.bookingNo,
       workerName: worker.displayName,
@@ -475,12 +495,17 @@ export async function completeBooking(input: {
         completionCodeHash: true,
         estimatePaisa: true,
         commissionBps: true,
-        customer: { select: { phone: true } },
+        paymentMethod: true,
+        paymentStatus: true,
+        customer: { select: { id: true, phone: true } },
       },
     });
     if (!booking) throw new AppError("NOT_FOUND", "That job does not exist.", 404);
     if (booking.status !== "AWAITING_CONFIRMATION") {
       throw new AppError("CONFLICT", "This job is not waiting for a code.", 409);
+    }
+    if (booking.paymentMethod !== "CASH" && booking.paymentStatus !== "PAID") {
+      throw new AppError("CONFLICT", "The online payment is not confirmed yet.", 409);
     }
 
     if (!verifyCompletionCode(input.code, booking.completionCodeHash)) {
@@ -520,25 +545,41 @@ export async function completeBooking(input: {
       },
     });
 
-    return { bookingNo: booking.bookingNo, customerPhone: booking.customer.phone };
+    return {
+      bookingNo: booking.bookingNo,
+      bookingId: booking.id,
+      customerId: booking.customer.id,
+      customerPhone: booking.customer.phone,
+      paymentMethod: booking.paymentMethod,
+    };
   });
 
-  await smsCompleted({ phone: result.customerPhone, bookingNo: result.bookingNo });
+  await smsCompleted({
+    userId: result.customerId,
+    phone: result.customerPhone,
+    bookingId: result.bookingId,
+    bookingNo: result.bookingNo,
+    paymentMethod: result.paymentMethod,
+  });
 }
 
 export async function notifyAssigned(input: {
+  customerId: string;
   customerPhone: string;
+  bookingId: string;
   bookingNo: string;
   workerName: string;
 }): Promise<void> {
-  await smsWorkerAssigned({ phone: input.customerPhone, ...input });
+  await smsWorkerAssigned({ userId: input.customerId, phone: input.customerPhone, ...input });
 }
 
 export async function notifyEnRoute(input: {
+  customerId: string;
   customerPhone: string;
+  bookingId: string;
   bookingNo: string;
   workerName: string;
 }): Promise<void> {
-  await smsEnRoute({ phone: input.customerPhone, ...input });
+  await smsEnRoute({ userId: input.customerId, phone: input.customerPhone, ...input });
 }
 

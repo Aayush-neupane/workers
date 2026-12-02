@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { nepalDateKey } from "@/lib/time";
-import { selectFifoSettlement } from "./settlement";
+import { effectiveCommissionPaisa, selectFifoSettlement } from "./settlement";
 
 export type WorkerBalance = {
   workerId: string;
@@ -15,29 +15,73 @@ export type WorkerBalance = {
 
 export async function listOpenBalances(): Promise<WorkerBalance[]> {
   const prisma = getPrisma();
-  const grouped = await prisma.commissionLedger.groupBy({
-    by: ["workerId"],
+  const open = await prisma.commissionLedger.findMany({
     where: { isSettled: false },
-    _sum: { commissionPaisa: true },
-    _count: { _all: true },
-    _min: { createdAt: true },
+    select: { id: true, workerId: true, bookingId: true, commissionPaisa: true, createdAt: true },
   });
+  const adjustments = await prisma.commissionAdjustment.findMany({
+    where: { bookingId: { in: open.map((row) => row.bookingId) } },
+    select: { bookingId: true, amountPaisa: true },
+  });
+  const adjusted = new Map<string, number>();
+  for (const row of adjustments) {
+    adjusted.set(row.bookingId, (adjusted.get(row.bookingId) ?? 0) + row.amountPaisa);
+  }
+
+  const balances = new Map<string, WorkerBalance>();
+  for (const row of open) {
+    const effective = effectiveCommissionPaisa(
+      row.commissionPaisa,
+      adjusted.get(row.bookingId) ?? 0,
+    );
+    if (effective === 0) continue;
+    const current = balances.get(row.workerId);
+    if (current) {
+      current.openPaisa += effective;
+      current.rows += 1;
+      if (!current.oldestAt || row.createdAt.toISOString() < current.oldestAt) {
+        current.oldestAt = row.createdAt.toISOString();
+      }
+    } else {
+      balances.set(row.workerId, {
+        workerId: row.workerId,
+        name: "Unknown pro",
+        openPaisa: effective,
+        rows: 1,
+        oldestAt: row.createdAt.toISOString(),
+      });
+    }
+  }
 
   const workers = await prisma.workerProfile.findMany({
-    where: { id: { in: grouped.map((row) => row.workerId) } },
+    where: { id: { in: [...balances.keys()] } },
     select: { id: true, displayName: true },
   });
   const names = new Map(workers.map((worker) => [worker.id, worker.displayName]));
+  for (const [id, balance] of balances) {
+    balance.name = names.get(id) ?? "Unknown pro";
+  }
 
-  return grouped
-    .map((row) => ({
-      workerId: row.workerId,
-      name: names.get(row.workerId) ?? "Unknown pro",
-      openPaisa: row._sum.commissionPaisa ?? 0,
-      rows: row._count._all,
-      oldestAt: row._min.createdAt?.toISOString() ?? null,
-    }))
-    .sort((left, right) => right.openPaisa - left.openPaisa);
+  return [...balances.values()].sort((left, right) => right.openPaisa - left.openPaisa);
+}
+
+/** Open commission after refund adjustments. */
+export async function openCommissionPaisa(): Promise<number> {
+  const prisma = getPrisma();
+  const [ledger, adjustments] = await Promise.all([
+    prisma.commissionLedger.aggregate({
+      where: { isSettled: false },
+      _sum: { commissionPaisa: true },
+    }),
+    prisma.commissionAdjustment.aggregate({
+      where: { booking: { ledger: { isSettled: false } } },
+      _sum: { amountPaisa: true },
+    }),
+  ]);
+  return Math.max(
+    0,
+    (ledger._sum.commissionPaisa ?? 0) + (adjustments._sum.amountPaisa ?? 0),
+  );
 }
 
 export type LedgerEntryView = {
@@ -47,6 +91,7 @@ export type LedgerEntryView = {
   workerName: string;
   grossPaisa: number;
   commissionPaisa: number;
+  adjustmentPaisa: number;
   isSettled: boolean;
   settledAt: string | null;
   createdAt: string;
@@ -65,6 +110,12 @@ export async function listLedger(limit = 100): Promise<LedgerEntryView[]> {
     select: { id: true, bookingNo: true },
   });
   const numbers = new Map(bookings.map((booking) => [booking.id, booking.bookingNo]));
+  const adjustments = await prisma.commissionAdjustment.groupBy({
+    by: ["bookingId"],
+    where: { bookingId: { in: rows.map((row) => row.bookingId) } },
+    _sum: { amountPaisa: true },
+  });
+  const adjusted = new Map(adjustments.map((row) => [row.bookingId, row._sum.amountPaisa ?? 0]));
 
   return rows.map((row) => ({
     id: row.id,
@@ -73,6 +124,7 @@ export async function listLedger(limit = 100): Promise<LedgerEntryView[]> {
     workerName: row.worker.displayName,
     grossPaisa: row.grossPaisa,
     commissionPaisa: row.commissionPaisa,
+    adjustmentPaisa: adjusted.get(row.bookingId) ?? 0,
     isSettled: row.isSettled,
     settledAt: row.settledAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
@@ -103,6 +155,63 @@ export async function listSettlements(limit = 50): Promise<SettlementView[]> {
     rows: row._count.lines,
     createdAt: row.createdAt.toISOString(),
   }));
+}
+
+export type WeeklyPayout = {
+  workerId: string;
+  name: string;
+  jobs: number;
+  grossPaisa: number;
+  commissionPaisa: number;
+  netPaisa: number;
+  onlineJobs: number;
+};
+
+/** Last seven Nepal days, grouped by pro. Read-only; payouts are M6. */
+export async function getWeeklyPayouts(days = 7): Promise<WeeklyPayout[]> {
+  const bounded = Math.min(Math.max(Math.trunc(days), 1), 31);
+  const since = new Date(Date.now() - (bounded - 1) * 24 * 60 * 60_000);
+
+  const rows = await getPrisma().booking.findMany({
+    where: { status: "COMPLETED", completedAt: { gte: since }, workerId: { not: null } },
+    select: {
+      workerId: true,
+      estimatePaisa: true,
+      commissionBps: true,
+      paymentMethod: true,
+      worker: { select: { displayName: true } },
+      ledger: { select: { commissionPaisa: true } },
+      adjustments: { select: { amountPaisa: true } },
+    },
+  });
+
+  const payouts = new Map<string, WeeklyPayout>();
+  for (const row of rows) {
+    if (!row.workerId) continue;
+    const adjustment = row.adjustments.reduce((sum, entry) => sum + entry.amountPaisa, 0);
+    const commission = effectiveCommissionPaisa(
+      row.ledger?.commissionPaisa ??
+        Math.round((row.estimatePaisa * row.commissionBps) / 10_000),
+      adjustment,
+    );
+    const current = payouts.get(row.workerId) ?? {
+      workerId: row.workerId,
+      name: row.worker?.displayName ?? "Unknown pro",
+      jobs: 0,
+      grossPaisa: 0,
+      commissionPaisa: 0,
+      netPaisa: 0,
+      onlineJobs: 0,
+    };
+    current.jobs += 1;
+    current.grossPaisa += row.estimatePaisa;
+    current.commissionPaisa += commission;
+    current.netPaisa += row.estimatePaisa - commission;
+    if (row.paymentMethod !== "CASH") current.onlineJobs += 1;
+    payouts.set(row.workerId, current);
+  }
+
+  return [...payouts.values()].sort((left, right) => right.netPaisa - left.netPaisa);
 }
 
 export type ReconciliationDay = {
@@ -166,16 +275,30 @@ export async function createSettlement(input: {
 
     // Lock the open rows so two settlements cannot claim the same commission.
     const open = await tx.$queryRaw<
-      { id: string; commissionPaisa: number; createdAt: Date }[]
+      { id: string; bookingId: string; commissionPaisa: number; createdAt: Date }[]
     >`
-      SELECT id, "commissionPaisa", "createdAt"
+      SELECT id, "bookingId", "commissionPaisa", "createdAt"
       FROM commission_ledger
       WHERE "workerId" = ${worker.id} AND "isSettled" = false
       ORDER BY "createdAt" ASC, id ASC
       FOR UPDATE
     `;
 
-    const selection = selectFifoSettlement(open, input.amountPaisa);
+    const adjustments = await tx.commissionAdjustment.groupBy({
+      by: ["bookingId"],
+      where: { bookingId: { in: open.map((row) => row.bookingId) } },
+      _sum: { amountPaisa: true },
+    });
+    const adjusted = new Map(adjustments.map((row) => [row.bookingId, row._sum.amountPaisa ?? 0]));
+    const effective = open.map((row) => ({
+      id: row.id,
+      commissionPaisa: effectiveCommissionPaisa(
+        row.commissionPaisa,
+        adjusted.get(row.bookingId) ?? 0,
+      ),
+      createdAt: row.createdAt,
+    }));
+    const selection = selectFifoSettlement(effective, input.amountPaisa);
     const now = new Date();
     const settlement = await tx.settlement.create({
       data: {
@@ -196,11 +319,15 @@ export async function createSettlement(input: {
       })),
     });
 
+    const settledIds = effective
+      .filter((row) => row.commissionPaisa === 0)
+      .map((row) => row.id)
+      .concat(selection.rows.map((row) => row.id));
     const updated = await tx.commissionLedger.updateMany({
-      where: { id: { in: selection.rows.map((row) => row.id) }, isSettled: false },
+      where: { id: { in: settledIds }, isSettled: false },
       data: { isSettled: true, settledAt: now },
     });
-    if (updated.count !== selection.rows.length) {
+    if (updated.count !== settledIds.length) {
       throw new AppError("CONFLICT", "A ledger row changed while settling. Try again.", 409);
     }
 

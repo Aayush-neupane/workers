@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { AdminForbidden } from "@/components/admin/admin-forbidden";
 import { AssignWorkerForm } from "@/components/admin/assign-worker-form";
 import { BookingOfficeActions } from "@/components/admin/booking-office-actions";
+import { RefundPaymentForm } from "@/components/admin/refund-payment-form";
 import { StatusBadge } from "@/components/admin/status-badge";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -49,6 +51,7 @@ export default async function AdminBookingDetailPage({
   const canCancel = can(actor.roles, "bookings.cancel") && canTransition(booking.status, "CANCELLED");
   const canOverride =
     can(actor.roles, "bookings.override") && canOverrideComplete(booking.status);
+  const canRefund = can(actor.roles, "refunds.create");
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,7 +90,21 @@ export default async function AdminBookingDetailPage({
                 {booking.addressText}
               </Row>
               <Row label={en.admin.detailNote}>{booking.customerNote || "—"}</Row>
-              <Row label={en.admin.detailPayment}>{booking.paymentMethod}</Row>
+              <Row label={en.admin.detailPayment}>
+                {booking.paymentMethod === "CASH"
+                  ? en.booking.paymentCash
+                  : `${
+                      booking.paymentMethod === "ESEWA"
+                        ? en.booking.paymentEsewa
+                        : booking.paymentMethod === "KHALTI"
+                          ? en.booking.paymentKhalti
+                          : booking.paymentMethod
+                    } · ${
+                      en.booking.paymentStatusLabels[
+                        booking.paymentStatus as keyof typeof en.booking.paymentStatusLabels
+                      ] ?? booking.paymentStatus
+                    }`}
+              </Row>
               <Row label={en.admin.detailAmount}>{formatNpr(booking.estimatePaisa)}</Row>
               <Row label={en.admin.detailCommission}>
                 {formatNpr(commissionPaisa)} ({booking.commissionBps / 100}%)
@@ -148,8 +165,14 @@ export default async function AdminBookingDetailPage({
               {booking.ledger ? (
                 <div className="flex flex-col gap-1">
                   <span className="font-mono tabular text-price text-ink">
-                    {formatNpr(booking.ledger.commissionPaisa)}
+                    {formatNpr(booking.ledger.commissionPaisa + booking.ledger.adjustmentPaisa)}
                   </span>
+                  {booking.ledger.adjustmentPaisa !== 0 ? (
+                    <span className="text-caption text-muted">
+                      {en.admin.paymentRefunded} {formatNpr(-booking.ledger.adjustmentPaisa)} ·{" "}
+                      {formatNpr(booking.ledger.commissionPaisa)}
+                    </span>
+                  ) : null}
                   <span className="text-caption text-muted">
                     {booking.ledger.isSettled ? en.admin.ledgerSettled : en.admin.ledgerOpen}
                     {booking.ledger.settledAt
@@ -162,6 +185,61 @@ export default async function AdminBookingDetailPage({
               )}
             </Card>
           </div>
+
+          <Card className="flex flex-col gap-3">
+            <h2 className="font-display text-heading text-ink">{en.admin.paymentsTitle}</h2>
+            {booking.payments.length === 0 ? (
+              <p className="text-body-sm text-muted">{en.admin.paymentsEmpty}</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-line">
+                {booking.payments.map((payment) => {
+                  const remaining = payment.amountPaisa - payment.refundedPaisa;
+                  const refundable =
+                    canRefund &&
+                    payment.method !== "CASH" &&
+                    ["PAID", "PARTIALLY_REFUNDED"].includes(payment.status) &&
+                    remaining > 0;
+                  return (
+                    <li key={payment.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-body-sm font-medium text-ink">
+                            {payment.method} · {formatNpr(payment.amountPaisa)}
+                          </span>
+                          <span className="font-mono text-caption text-muted">{payment.providerRef}</span>
+                        </div>
+                        <Badge
+                          tone={
+                            ["PAID"].includes(payment.status)
+                              ? "success"
+                              : ["REFUNDED", "PARTIALLY_REFUNDED"].includes(payment.status)
+                                ? "neutral"
+                                : "accent"
+                          }
+                        >
+                          {en.booking.paymentStatusLabels[
+                            payment.status as keyof typeof en.booking.paymentStatusLabels
+                          ] ?? payment.status}
+                        </Badge>
+                      </div>
+                      {payment.refunds.length > 0 ? (
+                        <ul className="flex flex-col gap-1">
+                          {payment.refunds.map((refund) => (
+                            <li key={refund.id} className="text-caption text-muted">
+                              {en.admin.paymentRefunded} {formatNpr(refund.amountPaisa)} · {refund.reason}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {refundable ? (
+                        <RefundPaymentForm paymentId={payment.id} remainingPaisa={remaining} />
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
         </div>
 
         <div className="flex flex-col gap-4">

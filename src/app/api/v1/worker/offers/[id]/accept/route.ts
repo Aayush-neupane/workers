@@ -16,7 +16,9 @@ export async function POST(request: Request, { params }: Params) {
     const accepted = await acceptOffer(id, actor.userId);
 
     await notifyAssigned({
+      customerId: accepted.customerId,
       customerPhone: accepted.customerPhone,
+      bookingId: accepted.bookingId,
       bookingNo: accepted.bookingNo,
       workerName: accepted.workerName,
     });

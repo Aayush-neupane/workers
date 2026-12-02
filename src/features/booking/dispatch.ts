@@ -199,6 +199,7 @@ export type AcceptedJob = {
   bookingId: string;
   bookingNo: string;
   workerPhone: string;
+  customerId: string;
   customerPhone: string;
   workerName: string;
 };
@@ -249,7 +250,7 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
         slotStart: true,
         slotEnd: true,
         service: { select: { name: true } },
-        customer: { select: { phone: true } },
+        customer: { select: { id: true, phone: true } },
       },
     });
 
@@ -297,6 +298,7 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
       bookingId: full.id,
       bookingNo: full.bookingNo,
       workerPhone: "",
+      customerId: full.customer.id,
       customerPhone: full.customer.phone,
       workerName: offer.worker.displayName,
     };
@@ -337,10 +339,16 @@ export async function assignWorker(input: {
   workerId: string;
   adminUserId: string;
   note?: string;
-}): Promise<void> {
+}): Promise<{
+  bookingId: string;
+  bookingNo: string;
+  customerId: string;
+  customerPhone: string;
+  workerName: string;
+}> {
   const prisma = getPrisma();
 
-  await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string; status: BookingStatus }[]>`
       SELECT id, status FROM bookings WHERE id = ${input.bookingId} FOR UPDATE
     `;
@@ -352,7 +360,15 @@ export async function assignWorker(input: {
 
     const full = await tx.booking.findUniqueOrThrow({
       where: { id: input.bookingId },
-      select: { id: true, serviceId: true, slotStart: true, slotEnd: true, ward: true },
+      select: {
+        id: true,
+        bookingNo: true,
+        serviceId: true,
+        slotStart: true,
+        slotEnd: true,
+        ward: true,
+        customer: { select: { id: true, phone: true } },
+      },
     });
 
     const worker = await tx.workerProfile.findFirst({
@@ -419,6 +435,14 @@ export async function assignWorker(input: {
       reason: input.note ?? null,
       metadata: { workerName: worker.displayName },
     });
+
+    return {
+      bookingId: full.id,
+      bookingNo: full.bookingNo,
+      customerId: full.customer.id,
+      customerPhone: full.customer.phone,
+      workerName: worker.displayName,
+    };
   });
 }
 

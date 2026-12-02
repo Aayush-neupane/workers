@@ -26,7 +26,9 @@ export async function POST(request: Request, { params }: Params) {
 
     if (parsed.data.action === "en_route") {
       await notifyEnRoute({
+        customerId: result.customerId,
         customerPhone: result.customerPhone,
+        bookingId: result.bookingId,
         bookingNo: result.bookingNo,
         workerName: result.workerName,
       });

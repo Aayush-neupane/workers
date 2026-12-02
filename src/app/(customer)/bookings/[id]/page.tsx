@@ -3,12 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { PushOptIn } from "@/components/app/push-opt-in";
 import { CancelBooking } from "@/components/booking/cancel-booking";
 import { LiveStatus } from "@/components/booking/live-status";
+import { PayOnline } from "@/components/booking/pay-online";
 import { getActor } from "@/features/auth/session";
+import { getAdminSettings } from "@/features/admin/settings";
 import { getBookingForViewer } from "@/features/booking/booking";
 import { STATUS_LABEL_KEYS } from "@/features/booking/state";
 import { en } from "@/i18n/en";
+import { getEnv } from "@/lib/env";
 import { formatNpr } from "@/lib/money";
 import { formatDateTime, formatSlotRange } from "@/lib/time";
 
@@ -38,6 +42,26 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
   const { booking, role } = found;
   const statusLabel =
     en.booking.status[STATUS_LABEL_KEYS[booking.status] as keyof typeof en.booking.status];
+  const settings = await getAdminSettings();
+  const env = getEnv();
+  const paymentStatusLabel =
+    en.booking.paymentStatusLabels[
+      booking.paymentStatus as keyof typeof en.booking.paymentStatusLabels
+    ] ?? booking.paymentStatus;
+  const canPayOnline =
+    role === "customer" &&
+    settings.featureFlags.online_payments &&
+    env.PAYMENT_DRIVER !== "disabled" &&
+    booking.paymentMethod !== "CASH" &&
+    ["UNPAID", "FAILED"].includes(booking.paymentStatus) &&
+    !["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW"].includes(booking.status);
+  const pushKey = settings.featureFlags.push ? env.VAPID_PUBLIC_KEY : undefined;
+  const paymentMethodLabel =
+    booking.paymentMethod === "ESEWA"
+      ? en.booking.paymentEsewa
+      : booking.paymentMethod === "KHALTI"
+        ? en.booking.paymentKhalti
+        : en.booking.paymentCash;
 
   return (
     <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
@@ -111,8 +135,18 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
           </div>
           <div className="flex items-start justify-between gap-4">
             <dt className="text-body-sm text-ink-2">{en.booking.paymentLabel}</dt>
-            <dd className="text-right text-body-sm font-medium text-ink">{en.booking.paymentCash}</dd>
+            <dd className="text-right text-body-sm font-medium text-ink">
+              {booking.paymentMethod === "CASH"
+                ? en.booking.paymentCash
+                : `${paymentMethodLabel} · ${paymentStatusLabel}`}
+            </dd>
           </div>
+          {booking.paymentMethod !== "CASH" ? (
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-body-sm text-ink-2">{en.booking.paymentStatus}</dt>
+              <dd className="text-right text-body-sm font-medium text-ink">{paymentStatusLabel}</dd>
+            </div>
+          ) : null}
           <div className="flex items-start justify-between gap-4 border-t border-line pt-2">
             <dt className="text-body font-medium text-ink">{en.booking.totalLabel}</dt>
             <dd className="font-mono tabular text-price text-ink">{formatNpr(booking.estimatePaisa)}</dd>
@@ -122,6 +156,20 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
           <p className="rounded-control bg-surface-2 p-3 text-body-sm text-ink-2">{booking.customerNote}</p>
         ) : null}
       </Card>
+
+      {canPayOnline ? (
+        <Card className="flex flex-col gap-2">
+          <h2 className="font-display text-heading text-ink">{en.booking.payOnlineTitle}</h2>
+          <PayOnline bookingId={booking.id} amountPaisa={booking.estimatePaisa} />
+        </Card>
+      ) : null}
+
+      {pushKey && role === "customer" ? (
+        <Card className="flex flex-col gap-2">
+          <h2 className="font-display text-heading text-ink">{en.alerts.pushTitle}</h2>
+          <PushOptIn publicKey={pushKey} />
+        </Card>
+      ) : null}
 
       <Card className="flex flex-col gap-3">
         <h2 className="font-display text-heading text-ink">{en.booking.timelineTitle}</h2>

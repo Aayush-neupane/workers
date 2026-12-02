@@ -57,4 +57,9 @@ export const LIMITS = {
   otpVerifyPerIpHour: { limit: 20, windowMs: 60 * 60_000 },
   loginPerIpHour: { limit: 20, windowMs: 60 * 60_000 },
   generalApi: { limit: 120, windowMs: 60_000 },
+  adminApi: { limit: 300, windowMs: 60_000 },
+  bookingCreate: { limit: 5, windowMs: 60 * 60_000 },
+  supportTicket: { limit: 5, windowMs: 60 * 60_000 },
+  paymentInitiate: { limit: 10, windowMs: 60 * 60_000 },
+  webhook: { limit: 120, windowMs: 60 * 60_000 },
 } as const;

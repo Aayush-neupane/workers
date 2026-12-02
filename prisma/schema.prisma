@@ -58,25 +58,27 @@ enum ConsentKind {
 
 /// One row per person. Phone is the identity; email is optional.
 model User {
-  id              String           @id @default(uuid())
-  phone           String           @unique
-  email           String?          @unique
-  name            String           @default("")
-  isActive        Boolean          @default(true)
-  phoneVerifiedAt DateTime?
-  mfaSecret       String?
-  mfaEnabledAt    DateTime?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  roles           UserRole[]
-  sessions        Session[]
-  otpCodes        OtpCode[]
-  addresses       Address[]
-  consents        ConsentRecord[]
-  bookings        Booking[]        @relation("CustomerBookings")
-  worker          WorkerProfile?
-  supportTickets  SupportTicket[]
-  supportMessages SupportMessage[]
+  id                String             @id @default(uuid())
+  phone             String             @unique
+  email             String?            @unique
+  name              String             @default("")
+  isActive          Boolean            @default(true)
+  phoneVerifiedAt   DateTime?
+  mfaSecret         String?
+  mfaEnabledAt      DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  roles             UserRole[]
+  sessions          Session[]
+  otpCodes          OtpCode[]
+  addresses         Address[]
+  consents          ConsentRecord[]
+  bookings          Booking[]          @relation("CustomerBookings")
+  worker            WorkerProfile?
+  supportTickets    SupportTicket[]
+  supportMessages   SupportMessage[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
 
   @@map("users")
 }
@@ -259,15 +261,15 @@ enum BookingEventType {
 
 /// A worker’s public profile. Onboarding UI lands in M4; M3 seeds them.
 model WorkerProfile {
-  id                String               @id @default(uuid())
-  userId            String               @unique
+  id                String                 @id @default(uuid())
+  userId            String                 @unique
   displayName       String
-  verificationState VerificationState    @default(VERIFIED)
-  isActive          Boolean              @default(true)
-  dailyCap          Int                  @default(4)
+  verificationState VerificationState      @default(VERIFIED)
+  isActive          Boolean                @default(true)
+  dailyCap          Int                    @default(4)
   ratingAvg         Float?
-  ratingCount       Int                  @default(0)
-  completedJobs     Int                  @default(0)
+  ratingCount       Int                    @default(0)
+  completedJobs     Int                    @default(0)
   lastAssignedAt    DateTime?
   payoutMethod      String?
   payoutAccountName String?
@@ -275,15 +277,16 @@ model WorkerProfile {
   submittedAt       DateTime?
   verifiedAt        DateTime?
   reviewNote        String?
-  createdAt         DateTime             @default(now())
-  updatedAt         DateTime             @updatedAt
-  user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  user              User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   services          WorkerService[]
   bookings          Booking[]
   offers            BookingOffer[]
   documents         WorkerDocument[]
   availability      WorkerAvailability[]
   ledger            CommissionLedger[]
+  adjustments       CommissionAdjustment[]
   settlements       Settlement[]
   invites           WorkerInvite[]
 
@@ -460,37 +463,42 @@ model WorkerService {
 
 /// One job. Amounts are integer paisa; status changes append events.
 model Booking {
-  id                 String            @id @default(uuid())
-  bookingNo          String            @unique
+  id                 String                 @id @default(uuid())
+  bookingNo          String                 @unique
   customerId         String
   serviceId          String
   workerId           String?
   addressId          String?
   addressText        String
   ward               Int
-  city               String            @default("damak")
+  city               String                 @default("damak")
   slotStart          DateTime
   slotEnd            DateTime
-  status             BookingStatus     @default(REQUESTED)
+  status             BookingStatus          @default(REQUESTED)
   estimatePaisa      Int
   finalPaisa         Int?
-  commissionBps      Int               @default(1500)
-  paymentMethod      String            @default("CASH")
+  commissionBps      Int                    @default(1500)
+  paymentMethod      String                 @default("CASH")
+  paymentStatus      String                 @default("UNPAID")
   completionCodeHash String?
-  customerNote       String            @default("")
+  customerNote       String                 @default("")
   cancelReason       String?
   assignedAt         DateTime?
   completedAt        DateTime?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
-  customer           User              @relation("CustomerBookings", fields: [customerId], references: [id])
-  service            Service           @relation(fields: [serviceId], references: [id])
-  worker             WorkerProfile?    @relation(fields: [workerId], references: [id])
-  address            Address?          @relation(fields: [addressId], references: [id])
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  customer           User                   @relation("CustomerBookings", fields: [customerId], references: [id])
+  service            Service                @relation(fields: [serviceId], references: [id])
+  worker             WorkerProfile?         @relation(fields: [workerId], references: [id])
+  address            Address?               @relation(fields: [addressId], references: [id])
   events             BookingEvent[]
   offers             BookingOffer[]
   ledger             CommissionLedger?
   supportTickets     SupportTicket[]
+  payments           Payment[]
+  refunds            Refund[]
+  adjustments        CommissionAdjustment[]
+  notifications      Notification[]
 
   @@index([customerId, slotStart])
   @@index([workerId, slotStart])
@@ -542,4 +550,112 @@ model IdempotencyKey {
 
   @@index([userId, createdAt])
   @@map("idempotency_keys")
+}
+
+/// One provider attempt. A payment is only PAID after a verified server event.
+model Payment {
+  id              String    @id @default(uuid())
+  bookingId       String
+  method          String
+  providerRef     String    @unique
+  amountPaisa     Int
+  status          String    @default("PENDING_VERIFICATION")
+  redirectUrl     String?
+  createdByUserId String?
+  paidAt          DateTime?
+  failedAt        DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  booking         Booking   @relation(fields: [bookingId], references: [id])
+  refunds         Refund[]
+
+  @@index([bookingId, createdAt])
+  @@map("payments")
+}
+
+/// Append-only refund record. Never edits the original payment or ledger.
+model Refund {
+  id                        String                @id @default(uuid())
+  paymentId                 String
+  bookingId                 String
+  amountPaisa               Int
+  commissionAdjustmentPaisa Int
+  reason                    String
+  actorUserId               String
+  createdAt                 DateTime              @default(now())
+  payment                   Payment               @relation(fields: [paymentId], references: [id])
+  booking                   Booking               @relation(fields: [bookingId], references: [id])
+  adjustment                CommissionAdjustment?
+
+  @@index([bookingId, createdAt])
+  @@map("refunds")
+}
+
+/// Negative commission adjustment caused by an online refund.
+model CommissionAdjustment {
+  id          String        @id @default(uuid())
+  workerId    String
+  bookingId   String
+  refundId    String?       @unique
+  amountPaisa Int
+  reason      String
+  createdAt   DateTime      @default(now())
+  worker      WorkerProfile @relation(fields: [workerId], references: [id])
+  booking     Booking       @relation(fields: [bookingId], references: [id])
+  refund      Refund?       @relation(fields: [refundId], references: [id])
+
+  @@index([workerId, createdAt])
+  @@map("commission_adjustments")
+}
+
+/// In-app inbox row. Created for every defined event.
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  href      String
+  bookingId String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  booking   Booking?  @relation(fields: [bookingId], references: [id])
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// Retried SMS/email. One row per channel, recipient and event.
+model Outbox {
+  id            String    @id @default(uuid())
+  channel       String
+  recipient     String
+  body          String
+  type          String
+  dedupeKey     String    @unique
+  status        String    @default("PENDING")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lastError     String?
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([status, nextAttemptAt])
+  @@map("outbox")
+}
+
+/// Browser push endpoint. Dead endpoints are revoked on 404/410.
+model PushSubscription {
+  id        String    @id @default(uuid())
+  userId    String
+  endpoint  String    @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("push_subscriptions")
 }

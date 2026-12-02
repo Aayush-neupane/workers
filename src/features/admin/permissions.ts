@@ -18,6 +18,7 @@ export const PERMISSIONS = [
   "catalog.edit",
   "finance.view",
   "finance.settle",
+  "refunds.create",
   "support.view",
   "support.reply",
   "support.resolve",

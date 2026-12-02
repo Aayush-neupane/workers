@@ -6,6 +6,7 @@ import {
   Mukta,
 } from "next/font/google";
 import { brand } from "@/config/brand";
+import { PwaManager } from "@/components/app/pwa-manager";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -43,6 +44,11 @@ export const metadata: Metadata = {
   },
   description: brand.shortDescription,
   applicationName: brand.name,
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: "/apple-touch-icon.png",
+  },
   formatDetection: { telephone: false },
 };
 
@@ -59,7 +65,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${bricolage.variable} ${instrument.variable} ${jetbrains.variable} ${mukta.variable}`}
     >
-      <body className="flex min-h-dvh flex-col">{children}</body>
+      <body className="flex min-h-dvh flex-col">
+        {children}
+        <PwaManager />
+      </body>
     </html>
   );
 }

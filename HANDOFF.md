@@ -2,7 +2,7 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-02 (M5 admin console built and verified; next up is M6).
+Last updated: 2026-12-02 (M6 payments, notifications and PWA built and verified; next up is M7).
 
 ---
 
@@ -24,10 +24,47 @@ Read `AGENTS.md` and `docs/` before coding. `frontend/` and `backend/` are the l
 | M3 booking + dispatch | Done | `8222dbe` |
 | M4 worker experience | Done | `feat: M4 worker` |
 | M5 admin console | Done | `M5 admin console` |
-| M6 payments / notifications / PWA | Not started | — |
+| M6 payments / notifications / PWA | Done (flagged) | `M6 payments notifications` |
 | M7 polish / cutover | Not started | — |
 
 ---
+
+## 3. M6 — payments, notifications and PWA (built and verified)
+
+Schema + migration `20261202073812_m6_payments_notifications`: `Payment` (append-only, unique provider ref), `Refund` (append-only, links payment + commission adjustment), `CommissionAdjustment` (negative only), `Notification` (inbox), `Outbox` (SMS/email retry queue), `PushSubscription`; `Booking.paymentStatus` (`UNPAID|PENDING_VERIFICATION|PAID|FAILED|PARTIALLY_REFUNDED|REFUNDED`). `refunds.create` added to the admin permission matrix.
+
+Server code:
+- `src/features/payments/provider.ts` — provider-neutral driver. `PAYMENT_DRIVER=disabled|hmac`; `hmac` is a deterministic test driver that signs checkout callbacks with `PAYMENT_WEBHOOK_SECRET`. Live eSewa/Khalti adapters are deliberately M7.
+- `src/features/payments/{payments,webhook,refund}.ts` — initiate (feature flag + `Idempotency-Key`), webhook confirm (HMAC, amount check, replay-safe), viewer lookup, refund transaction. A refund writes only `Refund` + negative `CommissionAdjustment`; if the adjustment fully offsets the ledger row, the row is marked settled. Refunds are rejected once the ledger row is settled or the amount exceeds the unrefunded balance.
+- `src/features/admin/finance.ts` — open balances and FIFO settlements use refund-adjusted effective amounts; `openCommissionPaisa()` feeds the dashboard; `getWeeklyPayouts(7)` shows gross, commission, net and online job count per pro. Weekly payouts intentionally keep the pro's gross at the original price: the PRD says refunds are handled from platform balance.
+- `src/features/notifications/{notifications,outbox}.ts` — every notification writes an inbox row and a durable SMS/email outbox row with 3 retry attempts; `POST /api/v1/jobs/outbox` (bearer `CRON_SECRET`, timing-safe) drains due retries. Push is best-effort when the `push` flag is on.
+- `src/lib/{email,push,push-crypto}.ts` — console/Resend email drivers; in-house RFC 8291 `aes128gcm` Web Push plus VAPID ES256 (no `web-push` dependency).
+- Booking completion now blocks online-unpaid jobs. Booking creation accepts `ESEWA|KHALTI` only when `online_payments` is on. Support replies notify the customer (inbox + SMS + email). Completion SMS now says whether the online payment is confirmed or cash is due.
+- Routes: `POST /api/v1/payments/initiate`, `POST /api/v1/payments/webhook/[provider]`, `GET /api/v1/payments/[id]`, `POST /api/v1/admin/payments/[id]/refund`, `GET|PATCH /api/v1/notifications`, `POST|DELETE /api/v1/push/subscribe`, `POST /api/v1/jobs/outbox`.
+- Rate limits: general API 120/min per user and admin 300/min on top of existing per-action limits; payment initiate 10/hour, webhook 120/hour, booking create 5/hour, support 5/hour.
+- UI: customer booking detail shows payment method/status, receipt-style online payment card and push opt-in; `/alerts` is a real inbox with mark-all-read and push opt-in; admin booking detail lists payments/refunds and a refund form; admin finance adds weekly payouts and refund-adjusted ledger figures.
+- PWA: `src/app/manifest.ts`, generated 192/512/apple icons, `public/sw.js` (precached public catalog, navigation network-first with offline fallback, never caches `/account`, `/bookings`, `/admin` or `/api`), `/offline`, and `PwaManager` (registers SW, shows an offline banner). `/sw.js` is served no-cache with `Service-Worker-Allowed: /`.
+- Security: CSP is enforced in `src/proxy.ts` with `script-src 'self' 'unsafe-inline'` (nonce would force every page dynamic; noted in code). `default-src 'self'`, no third-party origins; dev adds `'unsafe-eval'`/`ws:`.
+- Ops: `scripts/backup-db.sh` (custom-format dump, direct URL when present) and `scripts/restore-drill.sh` (scratch DB, restore, row counts, drop). Ignore `.data/backups`.
+- Tests: `payment-webhook`, `refund`, `push`, `rate-limit`, extended `settlement`; whole suite **84 tests, 84 pass**. Typecheck, lint and build pass.
+
+### M6 verification (done)
+- Typecheck 0, lint 0, tests 84/84, build 0.
+- Payment flow on `SD-2026-0007`: initiate `201`; idempotent replay returned the same payment; first signed webhook `{alreadyPaid:false}`, replay `{alreadyPaid:true}`, tampered signature `401`; booking `paymentStatus=PAID`; exactly one ledger row (22500 paisa commission) for the completed booking.
+- Completion through worker API wrote one `commission_ledger` row and sent the "online payment is confirmed" SMS.
+- Refunds: 75000 paisa refund produced `11250` negative adjustment; second 75000 made it `REFUNDED` with `-22500` total and marked the ledger row settled; over-refund and refund after settlement return `409`; refund audit rows present.
+- Notifications: booking/payment/assignment/en-route/completion/refund all wrote inbox rows; outbox SMS rows show `SENT` with one attempt; completion copy matches payment method.
+- Offline: with the service worker active, `/services` reloaded from cache while offline and showed the cached catalog; console only had expected offline network errors.
+- Screens at 390 and 1440 for booking detail, alerts, admin booking detail and admin finance: no horizontal overflow; refund card and weekly payouts render.
+- Restore drill: dump + restore into `sajilo_restore_check` passed in 1s with bookings 6, commission_ledger 2, payments 0, notifications 0 (run before M6 e2e data existed).
+- Feature flags used for the run were `online_payments` and `push`; local driver secrets stayed in the shell environment and were not written to the repo.
+
+### Deliberate M6 deviations
+- No live/sandbox eSewa or Khalti adapter and no live payment test: credentials and live payments are prohibited until M7. `PAYMENT_DRIVER=hmac` is explicitly a test driver.
+- Push delivery is unit-tested (encryption + VAPID) and wired, but no real push service round-trip happened because there was no browser push subscription endpoint to target.
+- PWA install is manifest + service worker only; there is no custom install prompt UI. Installability still depends on HTTPS in production.
+- CSP allows inline scripts to keep catalog pages statically cacheable. Revisit if a CDN or strict nonce policy is added.
+- Rate limits are in-process, which matches the single PM2 instance; multi-instance deploys need a shared store.
 
 ## 3. M5 — admin console (built and verified)
 
@@ -113,9 +150,10 @@ Verified M3 runtime: create + idempotent replay (same booking), offer → accept
 
 ## 6. Next step (in order)
 
-1. Start M6 (payments, notifications, PWA) from `docs/07-method.md` and `docs/08-build-prompt.md`. Money-moving work needs explicit approval before starting.
-2. Keep `AGENTS.md` "Current state" and this file in sync at each commit.
-3. M7 cutover deletes the legacy `frontend/` + `backend/`; do not touch them before then.
+1. Start M7 from `docs/07-method.md` and `docs/08-build-prompt.md`: parity features, accessibility/performance/SEO, load tests, legal/content pages, then cutover.
+2. Implement real eSewa/Khalti drivers behind the existing provider interface only when sandbox credentials exist, and run the full refund test before enabling `online_payments`.
+3. Keep `AGENTS.md` "Current state" and this file in sync at each commit.
+4. M7 cutover deletes the legacy `frontend/` + `backend/`; do not touch them before then.
 
 ---
 
@@ -136,6 +174,7 @@ Verified M3 runtime: create + idempotent replay (same booking), offer → accept
 - Playwright for UI screenshots is global: `/Users/bhaktidhungel/.npm-global/lib/node_modules/@playwright/test/node_modules/playwright/index.mjs`.
 - OTP limits bite fast: per phone 1/60s and 5/hour (DB-backed), 20/hour per IP (in memory). For a flow run: `psql -d sajilo_dev -c 'delete from otp_codes;'` and restart the dev server, then run the script once.
 - SMS codes are matched by log line count taken *before* the request (`sed -n "${before}p"`), never `tail -1` — masked phones are indistinguishable in the log.
+- M6 local env (never commit): `PAYMENT_DRIVER=hmac`, `PAYMENT_WEBHOOK_SECRET`, `CRON_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Optional `RESEND_API_KEY`/`RESEND_FROM`; default email driver is console. Backups: `scripts/backup-db.sh` then `scripts/restore-drill.sh` with `PG_DUMP`/`PG_BIN` pointing at the Homebrew Postgres.
 - ESLint is flat config and rejects: non-null assertions, parameter properties (Node type-stripping), `setState` inside effects, `Date.now()` during render, refs during render. Keep pure helpers in their own module when a test or a React component needs them.
 - Commits: one per milestone, message ≤3 words, footer `Co-Authored-By: Codebuff <noreply@codebuff.com>`. Never stage `frontend/`, `backend/`, `.data/`, `.agents/`, `.claude/`, `.opencode/`, `netlify.toml`.
 

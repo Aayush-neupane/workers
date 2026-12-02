@@ -3,6 +3,7 @@ import { createBooking, listCustomerBookings } from "@/features/booking/booking"
 import { requireActor } from "@/features/auth/session";
 import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
 import { AppError } from "@/lib/errors";
+import { LIMITS, limiter } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,15 @@ export async function POST(request: Request) {
   try {
     assertSameOrigin(request);
     const actor = await requireActor(request);
+
+    const limited = limiter.check(
+      `booking:${actor.userId}`,
+      LIMITS.bookingCreate.limit,
+      LIMITS.bookingCreate.windowMs,
+    );
+    if (!limited.allowed) {
+      throw new AppError("RATE_LIMITED", "Too many bookings. Try again later.", 429);
+    }
 
     const key = request.headers.get("idempotency-key")?.trim() ?? "";
     if (key.length < 8 || key.length > 128) {

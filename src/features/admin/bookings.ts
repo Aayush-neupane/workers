@@ -5,6 +5,7 @@ import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { nepalInstant, nepalDateKey } from "@/lib/time";
 import { smsCompleted } from "@/features/booking/notify";
+import { openCommissionPaisa } from "./finance";
 import { assertTransition } from "@/features/booking/state";
 
 export const BOOKING_STATUSES: BookingStatus[] = [
@@ -160,6 +161,7 @@ export type AdminBookingDetail = {
   finalPaisa: number | null;
   commissionBps: number;
   paymentMethod: string;
+  paymentStatus: string;
   cancelReason: string | null;
   completionCodeSet: boolean;
   createdAt: string;
@@ -167,7 +169,22 @@ export type AdminBookingDetail = {
   completedAt: string | null;
   events: AdminBookingEvent[];
   offers: { id: string; workerName: string; status: string; expiresAt: string; reason: string | null }[];
-  ledger: { commissionPaisa: number; isSettled: boolean; settledAt: string | null } | null;
+  payments: {
+    id: string;
+    method: string;
+    status: string;
+    amountPaisa: number;
+    providerRef: string;
+    createdAt: string;
+    refundedPaisa: number;
+    refunds: { id: string; amountPaisa: number; reason: string; createdAt: string }[];
+  }[];
+  ledger: {
+    commissionPaisa: number;
+    adjustmentPaisa: number;
+    isSettled: boolean;
+    settledAt: string | null;
+  } | null;
 };
 
 export async function getAdminBooking(bookingId: string): Promise<AdminBookingDetail | null> {
@@ -187,6 +204,7 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
       finalPaisa: true,
       commissionBps: true,
       paymentMethod: true,
+      paymentStatus: true,
       cancelReason: true,
       completionCodeHash: true,
       createdAt: true,
@@ -206,7 +224,29 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
           worker: { select: { displayName: true } },
         },
       },
-      ledger: { select: { commissionPaisa: true, isSettled: true, settledAt: true } },
+      ledger: {
+        select: {
+          commissionPaisa: true,
+          isSettled: true,
+          settledAt: true,
+        },
+      },
+      adjustments: { select: { amountPaisa: true } },
+      payments: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          method: true,
+          status: true,
+          amountPaisa: true,
+          providerRef: true,
+          createdAt: true,
+          refunds: {
+            orderBy: { createdAt: "asc" },
+            select: { id: true, amountPaisa: true, reason: true, createdAt: true },
+          },
+        },
+      },
     },
   });
   if (!row) return null;
@@ -237,6 +277,7 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
     finalPaisa: row.finalPaisa,
     commissionBps: row.commissionBps,
     paymentMethod: row.paymentMethod,
+    paymentStatus: row.paymentStatus,
     cancelReason: row.cancelReason,
     completionCodeSet: Boolean(row.completionCodeHash),
     createdAt: row.createdAt.toISOString(),
@@ -256,9 +297,28 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
       expiresAt: offer.expiresAt.toISOString(),
       reason: offer.reason,
     })),
+    payments: row.payments.map((payment) => ({
+      id: payment.id,
+      method: payment.method,
+      status: payment.status,
+      amountPaisa: payment.amountPaisa,
+      providerRef: payment.providerRef,
+      createdAt: payment.createdAt.toISOString(),
+      refundedPaisa: payment.refunds.reduce((sum, refund) => sum + refund.amountPaisa, 0),
+      refunds: payment.refunds.map((refund) => ({
+        id: refund.id,
+        amountPaisa: refund.amountPaisa,
+        reason: refund.reason,
+        createdAt: refund.createdAt.toISOString(),
+      })),
+    })),
     ledger: row.ledger
       ? {
           commissionPaisa: row.ledger.commissionPaisa,
+          adjustmentPaisa: row.adjustments.reduce(
+            (sum, adjustment) => sum + adjustment.amountPaisa,
+            0,
+          ),
           isSettled: row.ledger.isSettled,
           settledAt: row.ledger.settledAt?.toISOString() ?? null,
         }
@@ -301,7 +361,9 @@ export async function overrideCompleteBooking(input: {
         workerId: true,
         estimatePaisa: true,
         commissionBps: true,
-        customer: { select: { phone: true } },
+        paymentMethod: true,
+        paymentStatus: true,
+        customer: { select: { id: true, phone: true } },
         ledger: { select: { id: true } },
       },
     });
@@ -340,13 +402,28 @@ export async function overrideCompleteBooking(input: {
       entityType: "booking",
       entityId: booking.id,
       reason: input.reason,
-      metadata: { previousStatus: bookingRow.status },
+      metadata: {
+        previousStatus: bookingRow.status,
+        paymentStatus: booking.paymentStatus,
+      },
     });
 
-    return { bookingNo: booking.bookingNo, customerPhone: booking.customer.phone };
+    return {
+      bookingNo: booking.bookingNo,
+      bookingId: booking.id,
+      customerId: booking.customer.id,
+      customerPhone: booking.customer.phone,
+      paymentMethod: booking.paymentMethod,
+    };
   });
 
-  await smsCompleted({ phone: result.customerPhone, bookingNo: result.bookingNo });
+  await smsCompleted({
+    userId: result.customerId,
+    phone: result.customerPhone,
+    bookingId: result.bookingId,
+    bookingNo: result.bookingNo,
+    paymentMethod: result.paymentMethod,
+  });
   return result;
 }
 
@@ -363,7 +440,7 @@ export async function getDashboard() {
       prisma.booking.count({ where: { status: "AWAITING_WORKER" } }),
       prisma.booking.count({ where: { status: { in: ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS"] } } }),
       prisma.booking.count({ where: { status: "DISPUTED" } }),
-      prisma.commissionLedger.aggregate({ where: { isSettled: false }, _sum: { commissionPaisa: true } }),
+      openCommissionPaisa(),
       prisma.booking.findMany({
         where: { slotStart: { gte: todayStart, lt: todayEnd } },
         orderBy: { slotStart: "asc" },
@@ -400,7 +477,7 @@ export async function getDashboard() {
     unassigned,
     inProgress,
     disputes,
-    commissionDuePaisa: commissionDue._sum.commissionPaisa ?? 0,
+    commissionDuePaisa: commissionDue,
     openTickets,
     todayBookings: todayBookings.map((row) => ({
       ...row,

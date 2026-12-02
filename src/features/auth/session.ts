@@ -7,6 +7,7 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { getEnv } from "@/lib/env";
 import { can, type Permission } from "@/features/admin/permissions";
+import { LIMITS, limiter } from "@/lib/rate-limit";
 
 export const SESSION_COOKIE = "sd_session";
 export const WEB_SESSION_DAYS = 30;
@@ -159,6 +160,18 @@ export async function getActor(request?: Request): Promise<Actor | null> {
 export async function requireActor(request?: Request): Promise<Actor> {
   const actor = await getActor(request);
   if (!actor) throw new AppError("UNAUTHORIZED", "Sign in to continue.", 401);
+
+  if (request) {
+    const limited = limiter.check(
+      `api:${actor.userId}`,
+      LIMITS.generalApi.limit,
+      LIMITS.generalApi.windowMs,
+    );
+    if (!limited.allowed) {
+      throw new AppError("RATE_LIMITED", "Too many requests. Try again in a minute.", 429);
+    }
+  }
+
   return actor;
 }
 
@@ -174,6 +187,16 @@ export async function requirePermission(permission: Permission, request?: Reques
   const actor = await requireActor(request);
   if (!can(actor.roles, permission)) {
     throw new AppError("FORBIDDEN", "You do not have access to this action.", 403);
+  }
+  if (request) {
+    const limited = limiter.check(
+      `admin:${actor.userId}`,
+      LIMITS.adminApi.limit,
+      LIMITS.adminApi.windowMs,
+    );
+    if (!limited.allowed) {
+      throw new AppError("RATE_LIMITED", "Too many office actions. Try again in a minute.", 429);
+    }
   }
   return actor;
 }
