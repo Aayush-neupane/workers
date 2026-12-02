@@ -461,10 +461,8 @@ Every UI task draws from this chain. Each skill has a different job; none replac
 |---|---|---|
 | `ui-ux-pro-max` | Palette, type and UX pattern reference when a screen is unresolved | Reference; never replace the chosen tokens |
 | `impeccable` | Broader critique/polish after the product review | Does not override `02-design.md` |
+| `emil-design-eng` | Product polish: press states, sheets, component feel, motion decisions | Reference; no new dependency, docs win |
 | `animate` | Bottom sheet, stepper or status motion | CSS only unless a dependency is approved |
-| `apple-design` | Native app HIG, post-launch | Not for the web build |
-
-Deliberately not used: style-specific skills (`minimalist-ui`, `industrial-brutalist-ui`, `high-end-visual-design`, `gpt-taste`, `stitch-design-taste`) would replace Warm Utility instead of implementing it. Artifact and image-generation skills (`canvas-design`, `banner-design`, `imagegen-frontend-*`, `brandkit`) are for marketing assets, not the app.
 
 ### 5.3 General skills
 
@@ -475,6 +473,21 @@ Deliberately not used: style-specific skills (`minimalist-ui`, `industrial-bruta
 | `systematic-debugging` | Root-cause investigation before a fix |
 | `code-review-and-quality` | Multi-axis diff review |
 | `vercel-react-best-practices` | React/Next performance patterns (not Vercel-specific) |
+
+### 5.4 Later
+
+| Skill | When | Limit |
+|---|---|---|
+| `apple-design` / `apple-design-web` | Native app design and gestures, post-launch | Not for the web build |
+| `animate-expo` | React Native app motion | Post-launch |
+| `banner-design` / `canvas-design` | Launch ads, social and print | Marketing only |
+| `slides` | Pitch or partner deck | Not product UI |
+| `brandkit` | Launch brand board and identity assets | Name and palette are locked |
+| `imagegen-frontend-web` / `imagegen-frontend-mobile` | Concept imagery and store screenshots | Never present generated people as real pros or fake reviews |
+| `animation-performance` | Only when a shipped animation drops frames | Profile first |
+| `improve-animations` / `remove-animations` | After motion exists, audit or prune it | Not before launch |
+
+Not used for this build: style-specific skills (`design-taste-frontend-v1`, `high-end-visual-design`, `minimalist-ui`, `industrial-brutalist-ui`, `gpt-taste`, `stitch-design-taste`) would replace Warm Utility instead of implementing it. Component or system replacements (`ui-styling`, `design-system`, `design`) duplicate the existing kit and tokens. `redesign-existing-projects` and `image-to-code` are for ports and mockups, not a greenfield token-led build. `brand`, `brand-guidelines`, `artifacts-builder`, `theme-factory` are for other brand systems or artifacts. `animation-vocabulary` and `find-animation-opportunities` add naming or motion ideas a utility app does not need.
 
 **Rule:** if an installed skill conflicts with the Sajilo docs, the Sajilo docs win. Skills are general; the product rules are specific.
 
