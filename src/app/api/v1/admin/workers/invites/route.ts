@@ -1,5 +1,5 @@
 import { inviteSchema } from "@/contracts/worker";
-import { requireRole } from "@/features/auth/session";
+import { requirePermission } from "@/features/auth/session";
 import { createWorkerInvite } from "@/features/worker/onboarding";
 import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
 
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     assertSameOrigin(request);
-    const actor = await requireRole("ADMIN", request);
+    const actor = await requirePermission("workers.invite", request);
     const parsed = inviteSchema.safeParse(await readJson(request));
     if (!parsed.success) {
       return fail(422, "VALIDATION", "Check the invite details.", parsed.error.flatten().fieldErrors);

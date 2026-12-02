@@ -1,0 +1,265 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { en } from "@/i18n/en";
+import { patchJson, postJson } from "@/lib/client-api";
+import { paisaToRupees, parseRupeesToPaisa } from "@/lib/money";
+
+export type ServiceFormValue = {
+  id: string;
+  slug: string;
+  categoryId: string;
+  name: string;
+  nameNe: string | null;
+  summary: string;
+  description: string;
+  pricingModel: string;
+  basePricePaisa: number;
+  durationMinutes: number;
+  inclusions: string[];
+  exclusions: string[];
+  requiredItems: string[];
+  sortOrder: number;
+  isActive: boolean;
+};
+
+const PRICING_MODELS = ["FIXED", "STARTING", "HOURLY", "INSPECTION_QUOTE", "CUSTOM_QUOTE"] as const;
+
+export function ServiceForm({
+  service,
+  categories,
+}: {
+  service?: ServiceFormValue;
+  categories: { id: string; name: string }[];
+}) {
+  const router = useRouter();
+  const [name, setName] = useState(service?.name ?? "");
+  const [slug, setSlug] = useState("");
+  const [categoryId, setCategoryId] = useState(service?.categoryId ?? categories[0]?.id ?? "");
+  const [nameNe, setNameNe] = useState(service?.nameNe ?? "");
+  const [summary, setSummary] = useState(service?.summary ?? "");
+  const [description, setDescription] = useState(service?.description ?? "");
+  const [pricingModel, setPricingModel] = useState(service?.pricingModel ?? "FIXED");
+  const [basePrice, setBasePrice] = useState(paisaToRupees(service?.basePricePaisa ?? 0));
+  const [duration, setDuration] = useState(String(service?.durationMinutes ?? 60));
+  const [inclusions, setInclusions] = useState((service?.inclusions ?? []).join("\n"));
+  const [exclusions, setExclusions] = useState((service?.exclusions ?? []).join("\n"));
+  const [requiredItems, setRequiredItems] = useState((service?.requiredItems ?? []).join("\n"));
+  const [sortOrder, setSortOrder] = useState(String(service?.sortOrder ?? 0));
+  const [isActive, setIsActive] = useState(service?.isActive ?? true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function lines(value: string): string[] {
+    return value
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+  }
+
+  async function submit() {
+    let basePricePaisa: number;
+    try {
+      basePricePaisa = parseRupeesToPaisa(basePrice);
+    } catch (parseError) {
+      setError(parseError instanceof Error ? parseError.message : "Check the price.");
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+
+    const payload = {
+      categoryId,
+      name: name.trim(),
+      nameNe: nameNe.trim() || undefined,
+      summary: summary.trim(),
+      description: description.trim(),
+      pricingModel,
+      basePricePaisa,
+      durationMinutes: Number(duration),
+      inclusions: lines(inclusions),
+      exclusions: lines(exclusions),
+      requiredItems: lines(requiredItems),
+      sortOrder: Number(sortOrder),
+      isActive,
+    };
+
+    const result = service
+      ? await patchJson<{ updated: boolean }>(`/api/v1/admin/catalog/services/${service.id}`, payload)
+      : await postJson<{ id: string }>("/api/v1/admin/catalog/services", { ...payload, slug: slug.trim() });
+
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    router.push("/admin/catalog");
+    router.refresh();
+  }
+
+  return (
+    <Card className="flex max-w-[42rem] flex-col gap-3">
+      {!service ? (
+        <label className="flex flex-col gap-1">
+          <span className="text-caption text-muted">{en.admin.slug}</span>
+          <input
+            value={slug}
+            onChange={(event) => setSlug(event.target.value)}
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          />
+        </label>
+      ) : (
+        <p className="mono-label">{service.slug}</p>
+      )}
+
+      <label className="flex flex-col gap-1">
+        <span className="text-caption text-muted">{en.admin.categoryLabel}</span>
+        <select
+          value={categoryId}
+          onChange={(event) => setCategoryId(event.target.value)}
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+        >
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1">
+          <span className="text-caption text-muted">{en.admin.name}</span>
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-caption text-muted">{en.admin.nameNe}</span>
+          <input
+            value={nameNe}
+            onChange={(event) => setNameNe(event.target.value)}
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          />
+        </label>
+      </div>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-caption text-muted">{en.admin.summary}</span>
+        <input
+          value={summary}
+          onChange={(event) => setSummary(event.target.value)}
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+        />
+      </label>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-caption text-muted">{en.admin.description}</span>
+        <textarea
+          value={description}
+          rows={4}
+          onChange={(event) => setDescription(event.target.value)}
+          className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
+        />
+      </label>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1">
+          <span className="text-caption text-muted">{en.admin.pricingModel}</span>
+          <select
+            value={pricingModel}
+            onChange={(event) => setPricingModel(event.target.value)}
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          >
+            {PRICING_MODELS.map((model) => (
+              <option key={model} value={model}>
+                {model.replaceAll("_", " ")}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-caption text-muted">{en.admin.basePrice}</span>
+          <input
+            value={basePrice}
+            inputMode="decimal"
+            onChange={(event) => setBasePrice(event.target.value)}
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-caption text-muted">{en.admin.duration}</span>
+          <input
+            value={duration}
+            inputMode="numeric"
+            onChange={(event) => setDuration(event.target.value)}
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-caption text-muted">{en.admin.sortOrder}</span>
+          <input
+            value={sortOrder}
+            inputMode="numeric"
+            onChange={(event) => setSortOrder(event.target.value)}
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          />
+        </label>
+      </div>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-caption text-muted">{en.admin.inclusions}</span>
+        <textarea
+          value={inclusions}
+          rows={3}
+          onChange={(event) => setInclusions(event.target.value)}
+          className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-caption text-muted">{en.admin.exclusions}</span>
+        <textarea
+          value={exclusions}
+          rows={3}
+          onChange={(event) => setExclusions(event.target.value)}
+          className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-caption text-muted">{en.admin.requiredItems}</span>
+        <textarea
+          value={requiredItems}
+          rows={3}
+          onChange={(event) => setRequiredItems(event.target.value)}
+          className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
+        />
+      </label>
+
+      <label className="flex min-h-11 items-center gap-3">
+        <input
+          type="checkbox"
+          checked={isActive}
+          onChange={(event) => setIsActive(event.target.checked)}
+          className="h-5 w-5"
+        />
+        <span className="text-body-sm text-ink">{en.admin.active}</span>
+      </label>
+
+      {error ? (
+        <p role="alert" className="text-body-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      <Button size="sm" disabled={busy || name.trim().length < 2 || summary.trim().length < 2} onClick={() => void submit()}>
+        {busy ? en.admin.saving : en.admin.save}
+      </Button>
+    </Card>
+  );
+}

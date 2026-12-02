@@ -3,6 +3,7 @@ import type { BookingEventType, BookingStatus, Prisma, Role } from "@prisma/clie
 import type { CreateBookingInput } from "@/contracts/booking";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { writeAudit } from "@/lib/audit";
 import { createLogger } from "@/lib/logger";
 import {
   isOnSlotGrid,
@@ -383,6 +384,15 @@ export async function cancelBooking(input: {
         note: input.reason,
       },
     });
+    if (isAdmin) {
+      await writeAudit(tx, {
+        actorUserId: input.userId,
+        action: "BOOKING_CANCEL",
+        entityType: "booking",
+        entityId: booking.id,
+        reason: input.reason,
+      });
+    }
   });
 }
 

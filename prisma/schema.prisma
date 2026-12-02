@@ -58,23 +58,25 @@ enum ConsentKind {
 
 /// One row per person. Phone is the identity; email is optional.
 model User {
-  id              String          @id @default(uuid())
-  phone           String          @unique
-  email           String?         @unique
-  name            String          @default("")
-  isActive        Boolean         @default(true)
+  id              String           @id @default(uuid())
+  phone           String           @unique
+  email           String?          @unique
+  name            String           @default("")
+  isActive        Boolean          @default(true)
   phoneVerifiedAt DateTime?
   mfaSecret       String?
   mfaEnabledAt    DateTime?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
   roles           UserRole[]
   sessions        Session[]
   otpCodes        OtpCode[]
   addresses       Address[]
   consents        ConsentRecord[]
-  bookings        Booking[]       @relation("CustomerBookings")
+  bookings        Booking[]        @relation("CustomerBookings")
   worker          WorkerProfile?
+  supportTickets  SupportTicket[]
+  supportMessages SupportMessage[]
 
   @@map("users")
 }
@@ -282,6 +284,7 @@ model WorkerProfile {
   documents         WorkerDocument[]
   availability      WorkerAvailability[]
   ledger            CommissionLedger[]
+  settlements       Settlement[]
   invites           WorkerInvite[]
 
   @@index([verificationState, isActive])
@@ -342,18 +345,106 @@ model WorkerInvite {
 
 /// Append-only commission rows. Written in the completion transaction.
 model CommissionLedger {
-  id              String        @id @default(uuid())
-  bookingId       String        @unique
+  id              String           @id @default(uuid())
+  bookingId       String           @unique
   workerId        String
   grossPaisa      Int
   commissionPaisa Int
-  isSettled       Boolean       @default(false)
+  isSettled       Boolean          @default(false)
   settledAt       DateTime?
-  createdAt       DateTime      @default(now())
-  worker          WorkerProfile @relation(fields: [workerId], references: [id])
+  createdAt       DateTime         @default(now())
+  booking         Booking          @relation(fields: [bookingId], references: [id])
+  worker          WorkerProfile    @relation(fields: [workerId], references: [id])
+  settlementLines SettlementLine[]
 
   @@index([workerId, isSettled])
   @@map("commission_ledger")
+}
+
+enum SettlementKind {
+  PAYOUT
+  COLLECTION
+}
+
+/// A settlement against the commission ledger. Rows are never deleted.
+model Settlement {
+  id              String           @id @default(uuid())
+  kind            SettlementKind   @default(COLLECTION)
+  workerId        String
+  amountPaisa     Int
+  note            String
+  createdByUserId String?
+  createdAt       DateTime         @default(now())
+  worker          WorkerProfile    @relation(fields: [workerId], references: [id])
+  lines           SettlementLine[]
+
+  @@index([workerId, createdAt])
+  @@map("settlements")
+}
+
+/// FIFO settlement lines. One ledger row can be settled only once.
+model SettlementLine {
+  id           String           @id @default(uuid())
+  settlementId String
+  ledgerId     String           @unique
+  amountPaisa  Int
+  settlement   Settlement       @relation(fields: [settlementId], references: [id])
+  ledger       CommissionLedger @relation(fields: [ledgerId], references: [id])
+
+  @@index([settlementId])
+  @@map("settlement_lines")
+}
+
+enum SupportStatus {
+  OPEN
+  RESOLVED
+}
+
+/// Customer support thread. Booking context is optional.
+model SupportTicket {
+  id         String           @id @default(uuid())
+  customerId String
+  bookingId  String?
+  subject    String
+  status     SupportStatus    @default(OPEN)
+  resolvedAt DateTime?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  customer   User             @relation(fields: [customerId], references: [id])
+  booking    Booking?         @relation(fields: [bookingId], references: [id])
+  messages   SupportMessage[]
+
+  @@index([status, updatedAt])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id           String        @id @default(uuid())
+  ticketId     String
+  authorUserId String
+  body         String
+  createdAt    DateTime      @default(now())
+  ticket       SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author       User          @relation(fields: [authorUserId], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
+/// Append-only admin and financial action log. Never updated or deleted.
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String
+  reason      String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_log")
 }
 
 model WorkerService {
@@ -369,35 +460,37 @@ model WorkerService {
 
 /// One job. Amounts are integer paisa; status changes append events.
 model Booking {
-  id                 String         @id @default(uuid())
-  bookingNo          String         @unique
+  id                 String            @id @default(uuid())
+  bookingNo          String            @unique
   customerId         String
   serviceId          String
   workerId           String?
   addressId          String?
   addressText        String
   ward               Int
-  city               String         @default("damak")
+  city               String            @default("damak")
   slotStart          DateTime
   slotEnd            DateTime
-  status             BookingStatus  @default(REQUESTED)
+  status             BookingStatus     @default(REQUESTED)
   estimatePaisa      Int
   finalPaisa         Int?
-  commissionBps      Int            @default(1500)
-  paymentMethod      String         @default("CASH")
+  commissionBps      Int               @default(1500)
+  paymentMethod      String            @default("CASH")
   completionCodeHash String?
-  customerNote       String         @default("")
+  customerNote       String            @default("")
   cancelReason       String?
   assignedAt         DateTime?
   completedAt        DateTime?
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
-  customer           User           @relation("CustomerBookings", fields: [customerId], references: [id])
-  service            Service        @relation(fields: [serviceId], references: [id])
-  worker             WorkerProfile? @relation(fields: [workerId], references: [id])
-  address            Address?       @relation(fields: [addressId], references: [id])
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  customer           User              @relation("CustomerBookings", fields: [customerId], references: [id])
+  service            Service           @relation(fields: [serviceId], references: [id])
+  worker             WorkerProfile?    @relation(fields: [workerId], references: [id])
+  address            Address?          @relation(fields: [addressId], references: [id])
   events             BookingEvent[]
   offers             BookingOffer[]
+  ledger             CommissionLedger?
+  supportTickets     SupportTicket[]
 
   @@index([customerId, slotStart])
   @@index([workerId, slotStart])

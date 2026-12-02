@@ -6,6 +6,7 @@ import { randomToken, sha256Hex } from "@/lib/crypto";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { getEnv } from "@/lib/env";
+import { can, type Permission } from "@/features/admin/permissions";
 
 export const SESSION_COOKIE = "sd_session";
 export const WEB_SESSION_DAYS = 30;
@@ -164,6 +165,14 @@ export async function requireActor(request?: Request): Promise<Actor> {
 export async function requireRole(role: Role, request?: Request): Promise<Actor> {
   const actor = await requireActor(request);
   if (!actor.roles.includes(role) && !actor.roles.includes("SUPERADMIN")) {
+    throw new AppError("FORBIDDEN", "You do not have access to this action.", 403);
+  }
+  return actor;
+}
+
+export async function requirePermission(permission: Permission, request?: Request): Promise<Actor> {
+  const actor = await requireActor(request);
+  if (!can(actor.roles, permission)) {
     throw new AppError("FORBIDDEN", "You do not have access to this action.", 403);
   }
   return actor;

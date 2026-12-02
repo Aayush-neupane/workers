@@ -2,6 +2,7 @@ import "server-only";
 import type { DocumentKind, Role, VerificationState } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { writeAudit } from "@/lib/audit";
 import { randomToken, sha256Hex } from "@/lib/crypto";
 import { getSmsDriver } from "@/lib/sms";
 import { appOrigin } from "@/lib/api";
@@ -390,6 +391,14 @@ export async function reviewWorker(input: {
         },
       });
     }
+
+    await writeAudit(tx, {
+      actorUserId: input.reviewerId,
+      action: input.decision === "approve" ? "WORKER_VERIFY" : "WORKER_REJECT",
+      entityType: "worker",
+      entityId: worker.id,
+      reason: input.note ?? null,
+    });
   });
 }
 
@@ -440,8 +449,8 @@ export type EarningsView = {
   grossPaisa: number;
   commissionPaisa: number;
   netPaisa: number;
-  unsettledPaisa: number;
-  settledPaisa: number;
+  commissionDuePaisa: number;
+  commissionSettledPaisa: number;
   jobs: number;
 };
 
@@ -460,19 +469,19 @@ export async function getWorkerEarnings(userId: string): Promise<EarningsView | 
 
   const grossPaisa = rows.reduce((total, row) => total + row.grossPaisa, 0);
   const commissionPaisa = rows.reduce((total, row) => total + row.commissionPaisa, 0);
-  const unsettledPaisa = rows
+  const commissionDuePaisa = rows
     .filter((row) => !row.isSettled)
-    .reduce((total, row) => total + (row.grossPaisa - row.commissionPaisa), 0);
-  const settledPaisa = rows
+    .reduce((total, row) => total + row.commissionPaisa, 0);
+  const commissionSettledPaisa = rows
     .filter((row) => row.isSettled)
-    .reduce((total, row) => total + (row.grossPaisa - row.commissionPaisa), 0);
+    .reduce((total, row) => total + row.commissionPaisa, 0);
 
   return {
     grossPaisa,
     commissionPaisa,
     netPaisa: grossPaisa - commissionPaisa,
-    unsettledPaisa,
-    settledPaisa,
+    commissionDuePaisa,
+    commissionSettledPaisa,
     jobs: rows.length,
   };
 }

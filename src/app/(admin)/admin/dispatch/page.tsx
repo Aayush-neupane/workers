@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { AdminForbidden } from "@/components/admin/admin-forbidden";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import { AssignWorkerForm } from "@/components/admin/assign-worker-form";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getActor } from "@/features/auth/session";
+import { pageActor } from "@/features/admin/guard";
 import { listUnassigned } from "@/features/booking/dispatch";
 import { getPrisma } from "@/lib/db";
 import { en } from "@/i18n/en";
@@ -12,17 +14,8 @@ export const metadata: Metadata = { title: "Dispatch", robots: { index: false, f
 export const dynamic = "force-dynamic";
 
 export default async function DispatchPage() {
-  const actor = await getActor();
-  const isAdmin = actor?.roles.some((role) => role === "ADMIN" || role === "SUPERADMIN") ?? false;
-
-  if (!isAdmin) {
-    return (
-      <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
-        <h1 className="font-display text-display-lg text-ink">{en.admin.dispatchTitle}</h1>
-        <EmptyState title={en.admin.dispatchTitle} body={en.admin.notAdmin} />
-      </div>
-    );
-  }
+  const actor = await pageActor("bookings.assign");
+  if (!actor) return <AdminForbidden title={en.admin.dispatchTitle} />;
 
   const bookings = await listUnassigned();
 
@@ -38,11 +31,8 @@ export default async function DispatchPage() {
   });
 
   return (
-    <div className="container-page flex max-w-[48rem] flex-col gap-6 py-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-display text-display-lg text-ink">{en.admin.dispatchTitle}</h1>
-        <p className="text-body-sm text-ink-2">{en.admin.dispatchIntro}</p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <AdminPageHeader title={en.admin.dispatchTitle} intro={en.admin.dispatchIntro} />
 
       {bookings.length === 0 ? (
         <EmptyState title={en.admin.allCaughtUp} body={en.admin.none} />

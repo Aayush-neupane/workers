@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatDuration, formatNpr, priceLabel } from "../../src/lib/money.ts";
+import { formatDuration, formatNpr, parseRupeesToPaisa, paisaToRupees, priceLabel } from "../../src/lib/money.ts";
 
 test("formats whole rupees without decimals", () => {
   assert.equal(formatNpr(0), "Rs 0");
@@ -31,4 +31,23 @@ test("formats durations", () => {
   assert.equal(formatDuration(180), "3 hr");
   assert.equal(formatDuration(270), "4 hr 30 min");
   assert.throws(() => formatDuration(0), /positive integer/);
+});
+
+test("parses office rupee input into exact paisa", () => {
+  assert.equal(parseRupeesToPaisa("1200"), 120000);
+  assert.equal(parseRupeesToPaisa("1,200.50"), 120050);
+  assert.equal(parseRupeesToPaisa("0.05"), 5);
+  assert.equal(parseRupeesToPaisa(" 42 "), 4200);
+});
+
+test("rejects malformed or over-precise rupee input", () => {
+  for (const input of ["", "-5", "1.234", "Rs 500", "1.2.3", "abc"]) {
+    assert.throws(() => parseRupeesToPaisa(input), /Enter an amount/);
+  }
+});
+
+test("rupee form values round-trip through paisa", () => {
+  for (const value of ["0", "1200", "1200.50", "12.05"]) {
+    assert.equal(paisaToRupees(parseRupeesToPaisa(value)), value);
+  }
 });

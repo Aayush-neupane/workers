@@ -38,8 +38,8 @@ export default async function WorkerEarningsPage() {
     { label: en.worker.grossTotal, value: formatNpr(earnings.grossPaisa) },
     { label: en.worker.commissionTotal, value: formatNpr(earnings.commissionPaisa) },
     { label: en.worker.netTotal, value: formatNpr(earnings.netPaisa) },
-    { label: en.worker.unsettled, value: formatNpr(earnings.unsettledPaisa) },
-    { label: en.worker.settled, value: formatNpr(earnings.settledPaisa) },
+    { label: en.worker.unsettled, value: formatNpr(earnings.commissionDuePaisa) },
+    { label: en.worker.settled, value: formatNpr(earnings.commissionSettledPaisa) },
     { label: en.worker.jobsDone, value: String(earnings.jobs) },
   ];
 
@@ -66,8 +66,8 @@ export default async function WorkerEarningsPage() {
       <Card className="flex flex-col gap-1">
         <p className="text-caption text-muted">{en.worker.payoutTitle}</p>
         <p className="text-body-sm text-ink-2">
-          {earnings.unsettledPaisa > 0
-            ? `${formatNpr(earnings.unsettledPaisa)} ${en.worker.payoutNextNote}`
+          {earnings.commissionDuePaisa > 0
+            ? `${formatNpr(earnings.commissionDuePaisa)} ${en.worker.payoutNextNote}`
             : en.worker.payoutAllPaid}
         </p>
       </Card>

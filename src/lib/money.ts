@@ -19,6 +19,26 @@ export function formatNpr(paisa: number): string {
   return `${negative ? "−" : ""}Rs ${grouped}${decimals}`;
 }
 
+/** Office input in rupees ("1,200.50") to integer paisa. No float math. */
+export function parseRupeesToPaisa(input: string): number {
+  const clean = input.trim().replaceAll(",", "");
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(clean);
+  if (!match) throw new Error("Enter an amount in rupees, like 1200 or 1200.50.");
+
+  const [, rupees, paisa = ""] = match;
+  const value = Number(rupees) * 100 + Number(paisa.padEnd(2, "0"));
+  if (!Number.isSafeInteger(value)) throw new Error("That amount is too large.");
+  return value;
+}
+
+/** Integer paisa to a plain rupee string for a form field. */
+export function paisaToRupees(paisa: number): string {
+  if (!Number.isInteger(paisa)) throw new Error(`Money must be integer paisa, received ${String(paisa)}`);
+  const rupees = Math.floor(paisa / 100);
+  const remainder = paisa % 100;
+  return remainder === 0 ? String(rupees) : `${rupees}.${String(remainder).padStart(2, "0")}`;
+}
+
 export type PriceModel = "FIXED" | "STARTING" | "HOURLY" | "INSPECTION_QUOTE" | "CUSTOM_QUOTE";
 
 /**

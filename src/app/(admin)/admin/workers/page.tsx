@@ -1,32 +1,106 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { AdminForbidden } from "@/components/admin/admin-forbidden";
+import { AdminPageHeader } from "@/components/admin/page-header";
+import { Table, Td, Th } from "@/components/admin/table";
 import { InviteForm } from "@/components/admin/invite-form";
+import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getActor } from "@/features/auth/session";
+import { pageActor } from "@/features/admin/guard";
+import { can } from "@/features/admin/permissions";
+import { listAdminWorkers } from "@/features/admin/workers";
 import { listServicesForPicker } from "@/features/catalog/catalog";
 import { en } from "@/i18n/en";
+import { formatNpr } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Pros", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
+function stateLabel(state: string): string {
+  const text = state.replaceAll("_", " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export default async function AdminWorkersPage() {
-  const actor = await getActor();
-  const isAdmin = actor?.roles.some((role) => role === "ADMIN" || role === "SUPERADMIN") ?? false;
+  const actor = await pageActor("workers.view");
+  if (!actor) return <AdminForbidden title={en.admin.workersTitle} />;
 
-  if (!isAdmin) {
-    return (
-      <div className="container-page flex max-w-[48rem] flex-col gap-5 py-8">
-        <h1 className="font-display text-display-lg text-ink">{en.admin.workersTitle}</h1>
-        <EmptyState title={en.admin.workersTitle} body={en.admin.notAdmin} />
-      </div>
-    );
-  }
-
-  const services = await listServicesForPicker();
+  const [workers, services] = await Promise.all([
+    listAdminWorkers(),
+    can(actor.roles, "workers.invite") ? listServicesForPicker() : Promise.resolve([]),
+  ]);
 
   return (
-    <div className="container-page flex max-w-[48rem] flex-col gap-5 py-8">
-      <h1 className="font-display text-display-lg text-ink">{en.admin.workersTitle}</h1>
-      <InviteForm services={services} />
+    <div className="flex flex-col gap-6">
+      <AdminPageHeader title={en.admin.workersTitle} intro={en.admin.workersIntro} />
+
+      {workers.length === 0 ? (
+        <EmptyState title={en.admin.workersTitle} body={en.admin.workersEmpty} />
+      ) : (
+        <>
+          <Table label={en.admin.workersTitle}>
+            <thead>
+              <tr>
+                <Th>{en.admin.tableWorker}</Th>
+                <Th>{en.admin.tablePhone}</Th>
+                <Th>{en.admin.tableServices}</Th>
+                <Th>{en.admin.tableState}</Th>
+                <Th>{en.admin.tableJobs}</Th>
+                <Th right>{en.admin.tableDue}</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {workers.map((worker) => (
+                <tr key={worker.id}>
+                  <Td>
+                    <Link href={`/admin/workers/${worker.id}` as never} className="underline underline-offset-4">
+                      {worker.name}
+                    </Link>
+                  </Td>
+                  <Td mono>{worker.phone}</Td>
+                  <Td>{worker.services.join(", ") || "—"}</Td>
+                  <Td>
+                    <Badge tone={worker.state === "VERIFIED" ? "success" : worker.state === "SUSPENDED" ? "accent" : "neutral"}>
+                      {stateLabel(worker.state)}
+                      {worker.isActive ? "" : " · inactive"}
+                    </Badge>
+                  </Td>
+                  <Td mono>{worker.completedJobs}</Td>
+                  <Td mono right>
+                    {formatNpr(worker.openCommissionPaisa)}
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+
+          <ul className="flex flex-col gap-3 md:hidden">
+            {workers.map((worker) => (
+              <li key={worker.id}>
+                <Link
+                  href={`/admin/workers/${worker.id}` as never}
+                  className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4"
+                >
+                  <span className="flex items-start justify-between gap-3">
+                    <span className="font-display text-heading text-ink">{worker.name}</span>
+                    <Badge tone={worker.state === "VERIFIED" ? "success" : worker.state === "SUSPENDED" ? "accent" : "neutral"}>
+                      {stateLabel(worker.state)}
+                    </Badge>
+                  </span>
+                  <span className="text-body-sm text-ink-2">{worker.phone}</span>
+                  <span className="text-caption text-muted">{worker.services.join(", ") || "—"}</span>
+                  <span className="flex items-center justify-between gap-2 text-caption text-muted">
+                    <span>{worker.completedJobs} jobs</span>
+                    <span>{formatNpr(worker.openCommissionPaisa)} due</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {services.length > 0 ? <InviteForm services={services} /> : null}
     </div>
   );
 }

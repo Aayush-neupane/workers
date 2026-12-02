@@ -2,7 +2,7 @@
 
 Damak-only services marketplace. Verified pros, fixed prices, phone OTP, a customer-held completion code, cash-first payment, 15% commission. Rebuilt as one **Next.js 16 App Router** app, **mobile-first** and **API-first** for future iOS/Android apps.
 
-**Current state:** M0 (foundation), M1 (catalog), M2 (auth, account, addresses), M3 (booking, dispatch, track, worker jobs, dispatch queue) and M4 (worker onboarding, KYC, availability, earnings, commission ledger) are built at the repo root. M5–M7 are not built. See `HANDOFF.md` for live status and gotchas. `frontend/` and `backend/` are the legacy Vite/Express app and must not be edited. Cutover happens in M7.
+**Current state:** M0 (foundation), M1 (catalog), M2 (auth, account, addresses), M3 (booking, dispatch, track, worker jobs, dispatch queue), M4 (worker onboarding, KYC, availability, earnings, commission ledger) and M5 (admin console, audit log, settlements, support) are built at the repo root. M6–M7 are not built. See `HANDOFF.md` for live status and gotchas. `frontend/` and `backend/` are the legacy Vite/Express app and must not be edited. Cutover happens in M7.
 
 ## Read first
 
@@ -71,3 +71,13 @@ Stop and ask for anything touching money, auth, KYC, a destructive migration, a 
 - `docs/07-method.md` — milestones and launch
 - `docs/08-build-prompt.md` — copy-paste prompts
 - `docs/09-skills.md` — skill catalog
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import { AdminForbidden } from "@/components/admin/admin-forbidden";
+import { AdminPageHeader } from "@/components/admin/page-header";
+import { SettingsForm } from "@/components/admin/settings-form";
+import { pageActor } from "@/features/admin/guard";
+import { can } from "@/features/admin/permissions";
+import { getAdminSettings } from "@/features/admin/settings";
+import { en } from "@/i18n/en";
+
+export const metadata: Metadata = { title: "Settings", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
+
+export default async function AdminSettingsPage() {
+  const actor = await pageActor("settings.view");
+  if (!actor) return <AdminForbidden title={en.admin.settingsTitle} />;
+
+  const settings = await getAdminSettings();
+  const canEdit = can(actor.roles, "settings.edit");
+
+  return (
+    <div className="flex flex-col gap-6">
+      <AdminPageHeader title={en.admin.settingsTitle} intro={en.admin.settingsIntro} />
+      {canEdit ? (
+        <SettingsForm
+          commissionBps={settings.commissionBps}
+          quoteThresholdPaisa={settings.quoteThresholdPaisa}
+          featureFlags={settings.featureFlags}
+          city={settings.city}
+          wards={settings.wards}
+        />
+      ) : (
+        <dl className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-2">
+          <div>
+            <dt className="text-caption text-muted">{en.admin.settingsCommission}</dt>
+            <dd className="font-mono tabular text-ink">{settings.commissionBps}</dd>
+          </div>
+          <div>
+            <dt className="text-caption text-muted">{en.admin.settingsQuoteThreshold}</dt>
+            <dd className="font-mono tabular text-ink">{settings.quoteThresholdPaisa}</dd>
+          </div>
+          <div className="sm:col-span-2">
+            <dt className="text-caption text-muted">{en.admin.settingsFlags}</dt>
+            <dd className="text-body-sm text-ink">
+              {Object.entries(settings.featureFlags)
+                .filter(([, enabled]) => enabled)
+                .map(([flag]) => flag)
+                .join(", ") || "—"}
+            </dd>
+          </div>
+        </dl>
+      )}
+    </div>
+  );
+}

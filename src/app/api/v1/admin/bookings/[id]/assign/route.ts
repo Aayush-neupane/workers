@@ -1,5 +1,5 @@
 import { assignBookingSchema } from "@/contracts/booking";
-import { requireRole } from "@/features/auth/session";
+import { requirePermission } from "@/features/auth/session";
 import { assignWorker } from "@/features/booking/dispatch";
 import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
 
@@ -10,7 +10,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(request: Request, { params }: Params) {
   try {
     assertSameOrigin(request);
-    const actor = await requireRole("ADMIN", request);
+    const actor = await requirePermission("bookings.assign", request);
     const { id } = await params;
 
     const parsed = assignBookingSchema.safeParse(await readJson(request));

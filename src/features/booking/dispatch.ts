@@ -2,6 +2,7 @@ import "server-only";
 import type { BookingStatus, Prisma } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { writeAudit } from "@/lib/audit";
 import { nepalDateKey, nepalInstant } from "@/lib/time";
 import { coversSlot } from "../worker/availability";
 import { rankCandidates, type WorkerCandidate } from "./ranking";
@@ -409,6 +410,14 @@ export async function assignWorker(input: {
         actorUserId: input.adminUserId,
         note: input.note ? `Office assigned ${worker.displayName}: ${input.note}` : `Office assigned ${worker.displayName}`,
       },
+    });
+    await writeAudit(tx, {
+      actorUserId: input.adminUserId,
+      action: "BOOKING_ASSIGN",
+      entityType: "booking",
+      entityId: full.id,
+      reason: input.note ?? null,
+      metadata: { workerName: worker.displayName },
     });
   });
 }
