@@ -367,6 +367,7 @@ DO NOT
 ```text
 Implement the screen <name> from docs/02-design.md.
 
+Read §2 (references), §10 (components), §11 (page patterns) and §12 (mobile rules).
 Load `sajilo-design` and `frontend-ui-engineering` first.
 
 RULES

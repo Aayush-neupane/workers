@@ -21,6 +21,8 @@ The name and tagline stay. The visual language is new: a warm paper/ink palette 
 
 The three references solve different parts of the problem. We take the best of each and reject the parts that do not fit a curated, fixed-price, single-city marketplace.
 
+**Reference links:** [TaskRabbit](https://www.taskrabbit.com) · [Thumbtack](https://www.thumbtack.com) · [Fiverr](https://www.fiverr.com). Review their home, service detail and booking entry at 390px; borrow structure, not visuals.
+
 ### TaskRabbit — borrow the warmth and the search-first entry
 
 **Borrow**
