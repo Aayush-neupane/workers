@@ -9,14 +9,21 @@ export type AppErrorCode =
 
 /** Typed domain error. Route handlers translate it, components never see it. */
 export class AppError extends Error {
+  readonly code: AppErrorCode;
+  readonly status: number;
+  readonly fieldErrors?: Record<string, string[]>;
+
   constructor(
-    readonly code: AppErrorCode,
+    code: AppErrorCode,
     message: string,
-    readonly status: number,
-    readonly fieldErrors?: Record<string, string[]>,
+    status: number,
+    fieldErrors?: Record<string, string[]>,
   ) {
     super(message);
     this.name = "AppError";
+    this.code = code;
+    this.status = status;
+    this.fieldErrors = fieldErrors;
   }
 }
 

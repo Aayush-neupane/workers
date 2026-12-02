@@ -73,6 +73,8 @@ model User {
   otpCodes        OtpCode[]
   addresses       Address[]
   consents        ConsentRecord[]
+  bookings        Booking[]       @relation("CustomerBookings")
+  worker          WorkerProfile?
 
   @@map("users")
 }
@@ -99,7 +101,7 @@ model Session {
   userAgent  String?
   ipHash     String?
   createdAt  DateTime    @default(now())
-  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, revokedAt])
   @@map("sessions")
@@ -126,7 +128,7 @@ model OtpCode {
 }
 
 model Address {
-  id           String   @id @default(uuid())
+  id           String    @id @default(uuid())
   userId       String
   label        String
   contactName  String
@@ -136,10 +138,11 @@ model Address {
   landmark     String?
   lat          Float?
   lng          Float?
-  isDefault    Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isDefault    Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings     Booking[]
 
   @@index([userId, isDefault])
   @@map("addresses")
@@ -177,26 +180,195 @@ model Category {
 }
 
 model Service {
-  id              String       @id @default(uuid())
-  slug            String       @unique
+  id              String          @id @default(uuid())
+  slug            String          @unique
   categoryId      String
   name            String
   nameNe          String?
   summary         String
   description     String
-  pricingModel    PricingModel @default(FIXED)
+  pricingModel    PricingModel    @default(FIXED)
   basePricePaisa  Int
   durationMinutes Int
   inclusions      String[]
   exclusions      String[]
   requiredItems   String[]
-  sortOrder       Int          @default(0)
-  isActive        Boolean      @default(true)
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  category        Category     @relation(fields: [categoryId], references: [id])
+  sortOrder       Int             @default(0)
+  isActive        Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  category        Category        @relation(fields: [categoryId], references: [id])
+  workerServices  WorkerService[]
+  bookings        Booking[]
 
   @@index([categoryId, isActive])
   @@index([isActive, sortOrder])
   @@map("services")
+}
+
+enum VerificationState {
+  DRAFT
+  AWAITING_DOCUMENTS
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
+enum BookingStatus {
+  REQUESTED
+  AWAITING_WORKER
+  CONFIRMED
+  EN_ROUTE
+  IN_PROGRESS
+  AWAITING_CONFIRMATION
+  COMPLETED
+  CANCELLED
+  DISPUTED
+  NO_SHOW
+  EXPIRED
+}
+
+enum OfferStatus {
+  OFFERED
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+enum BookingEventType {
+  CREATED
+  DISPATCH_STARTED
+  OFFERED
+  DECLINED
+  OFFER_EXPIRED
+  ASSIGNED
+  EN_ROUTE
+  STARTED
+  FINISHED
+  COMPLETED
+  CANCELLED
+  EXPIRED
+  NO_SHOW
+  ESCALATED
+  CODE_REJECTED
+  NOTE
+}
+
+/// A worker’s public profile. Onboarding UI lands in M4; M3 seeds them.
+model WorkerProfile {
+  id                String            @id @default(uuid())
+  userId            String            @unique
+  displayName       String
+  verificationState VerificationState @default(VERIFIED)
+  isActive          Boolean           @default(true)
+  dailyCap          Int               @default(4)
+  ratingAvg         Float?
+  ratingCount       Int               @default(0)
+  completedJobs     Int               @default(0)
+  lastAssignedAt    DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services          WorkerService[]
+  bookings          Booking[]
+  offers            BookingOffer[]
+
+  @@index([verificationState, isActive])
+  @@map("worker_profiles")
+}
+
+model WorkerService {
+  id        String        @id @default(uuid())
+  workerId  String
+  serviceId String
+  worker    WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  service   Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([workerId, serviceId])
+  @@map("worker_services")
+}
+
+/// One job. Amounts are integer paisa; status changes append events.
+model Booking {
+  id                 String         @id @default(uuid())
+  bookingNo          String         @unique
+  customerId         String
+  serviceId          String
+  workerId           String?
+  addressId          String?
+  addressText        String
+  ward               Int
+  city               String         @default("damak")
+  slotStart          DateTime
+  slotEnd            DateTime
+  status             BookingStatus  @default(REQUESTED)
+  estimatePaisa      Int
+  finalPaisa         Int?
+  commissionBps      Int            @default(1500)
+  paymentMethod      String         @default("CASH")
+  completionCodeHash String?
+  customerNote       String         @default("")
+  cancelReason       String?
+  assignedAt         DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  customer           User           @relation("CustomerBookings", fields: [customerId], references: [id])
+  service            Service        @relation(fields: [serviceId], references: [id])
+  worker             WorkerProfile? @relation(fields: [workerId], references: [id])
+  address            Address?       @relation(fields: [addressId], references: [id])
+  events             BookingEvent[]
+  offers             BookingOffer[]
+
+  @@index([customerId, slotStart])
+  @@index([workerId, slotStart])
+  @@index([status, slotStart])
+  @@map("bookings")
+}
+
+/// Append-only status history. Never updated in place.
+model BookingEvent {
+  id          String           @id @default(uuid())
+  bookingId   String
+  type        BookingEventType
+  actorUserId String?
+  note        String?
+  createdAt   DateTime         @default(now())
+  booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, createdAt])
+  @@map("booking_events")
+}
+
+model BookingOffer {
+  id          String        @id @default(uuid())
+  bookingId   String
+  workerId    String
+  status      OfferStatus   @default(OFFERED)
+  expiresAt   DateTime
+  respondedAt DateTime?
+  reason      String?
+  createdAt   DateTime      @default(now())
+  booking     Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  worker      WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, workerId])
+  @@index([workerId, status, expiresAt])
+  @@map("booking_offers")
+}
+
+/// Idempotency keys for booking creation. The response is replayed verbatim.
+model IdempotencyKey {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  userId      String
+  endpoint    String
+  requestHash String
+  response    Json?
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  @@index([userId, createdAt])
+  @@map("idempotency_keys")
 }

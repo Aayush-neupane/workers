@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { seedCategories, seedServices } from "./seed-data/catalog.ts";
+import { seedAdmin, seedWorkers } from "./seed-data/workers.ts";
 
 /**
  * M1 seed: platform settings plus the Damak catalog.
@@ -97,8 +98,58 @@ async function main() {
     });
   }
 
+  // M3 demo pros. Ratings and review counts stay empty until real reviews exist.
+  const serviceRows = await prisma.service.findMany({ select: { id: true, slug: true } });
+  const serviceIdBySlug = new Map(serviceRows.map((row) => [row.slug, row.id]));
+
+  for (const worker of seedWorkers) {
+    const user = await prisma.user.upsert({
+      where: { phone: worker.phone },
+      update: { name: worker.name, phoneVerifiedAt: new Date() },
+      create: { phone: worker.phone, name: worker.name, phoneVerifiedAt: new Date() },
+    });
+
+    await prisma.userRole.upsert({
+      where: { userId_role: { userId: user.id, role: "WORKER" } },
+      update: {},
+      create: { userId: user.id, role: "WORKER" },
+    });
+
+    const profile = await prisma.workerProfile.upsert({
+      where: { userId: user.id },
+      update: { displayName: worker.displayName, isActive: true, verificationState: "VERIFIED" },
+      create: {
+        userId: user.id,
+        displayName: worker.displayName,
+        verificationState: "VERIFIED",
+        isActive: true,
+      },
+    });
+
+    for (const slug of worker.services) {
+      const serviceId = serviceIdBySlug.get(slug);
+      if (!serviceId) throw new Error(`Seed worker references unknown service ${slug}`);
+      await prisma.workerService.upsert({
+        where: { workerId_serviceId: { workerId: profile.id, serviceId } },
+        update: {},
+        create: { workerId: profile.id, serviceId },
+      });
+    }
+  }
+
+  const admin = await prisma.user.upsert({
+    where: { phone: seedAdmin.phone },
+    update: { name: seedAdmin.name, phoneVerifiedAt: new Date() },
+    create: { phone: seedAdmin.phone, name: seedAdmin.name, phoneVerifiedAt: new Date() },
+  });
+  await prisma.userRole.upsert({
+    where: { userId_role: { userId: admin.id, role: "ADMIN" } },
+    update: {},
+    create: { userId: admin.id, role: "ADMIN" },
+  });
+
   process.stdout.write(
-    `Seeded ${settings.length} settings, ${seedCategories.length} categories, ${seedServices.length} services.\n`,
+    `Seeded ${settings.length} settings, ${seedCategories.length} categories, ${seedServices.length} services, ${seedWorkers.length} pros, 1 office account.\n`,
   );
 }
 

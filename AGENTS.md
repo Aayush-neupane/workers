@@ -2,7 +2,7 @@
 
 Damak-only services marketplace. Verified pros, fixed prices, phone OTP, a customer-held completion code, cash-first payment, 15% commission. Rebuilt as one **Next.js 16 App Router** app, **mobile-first** and **API-first** for future iOS/Android apps.
 
-**Current state:** M0 (foundation), M1 (catalog) and M2 (auth, account, addresses) are built at the repo root; booking and workers are not built. `frontend/` and `backend/` are the legacy Vite/Express app and must not be edited. Cutover happens in M7.
+**Current state:** M0 (foundation), M1 (catalog), M2 (auth, account, addresses) and M3 (booking, dispatch, track, worker jobs, dispatch queue) are built at the repo root. M4–M7 are not built: workers are seeded rather than onboarded, and no money rows exist yet. `frontend/` and `backend/` are the legacy Vite/Express app and must not be edited. Cutover happens in M7.
 
 ## Read first
 

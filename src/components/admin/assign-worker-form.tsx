@@ -1,0 +1,79 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { en } from "@/i18n/en";
+import { postJson } from "@/lib/client-api";
+
+export function AssignWorkerForm({
+  bookingId,
+  workers,
+}: {
+  bookingId: string;
+  workers: { id: string; name: string }[];
+}) {
+  const router = useRouter();
+  const [workerId, setWorkerId] = useState(workers[0]?.id ?? "");
+  const [note, setNote] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit() {
+    setPending(true);
+    setError(null);
+    const result = await postJson<{ assigned: boolean }>(`/api/v1/admin/bookings/${bookingId}/assign`, {
+      workerId,
+      note: note.trim() || undefined,
+    });
+    setPending(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    router.refresh();
+  }
+
+  if (workers.length === 0) {
+    return <p className="text-body-sm text-ink-2">No verified pro offers this service yet.</p>;
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1">
+        <span className="text-caption text-muted">{en.admin.selectWorker}</span>
+        <select
+          value={workerId}
+          onChange={(event) => setWorkerId(event.target.value)}
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body-sm text-ink"
+        >
+          {workers.map((worker) => (
+            <option key={worker.id} value={worker.id}>
+              {worker.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-caption text-muted">{en.admin.note}</span>
+        <input
+          value={note}
+          maxLength={200}
+          onChange={(event) => setNote(event.target.value)}
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body-sm text-ink"
+        />
+      </label>
+
+      {error ? (
+        <p role="alert" className="text-body-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      <Button size="sm" disabled={pending || !workerId} onClick={() => void submit()}>
+        {en.admin.assign}
+      </Button>
+    </div>
+  );
+}

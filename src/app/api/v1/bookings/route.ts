@@ -1,0 +1,53 @@
+import { createBookingSchema } from "@/contracts/booking";
+import { createBooking, listCustomerBookings } from "@/features/booking/booking";
+import { requireActor } from "@/features/auth/session";
+import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
+import { AppError } from "@/lib/errors";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  try {
+    const actor = await requireActor(request);
+    return ok({ bookings: await listCustomerBookings(actor.userId) });
+  } catch (error) {
+    return handleRouteError(error, request);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    assertSameOrigin(request);
+    const actor = await requireActor(request);
+
+    const key = request.headers.get("idempotency-key")?.trim() ?? "";
+    if (key.length < 8 || key.length > 128) {
+      throw new AppError("VALIDATION", "Send an Idempotency-Key header.", 400);
+    }
+
+    const parsed = createBookingSchema.safeParse(await readJson(request));
+    if (!parsed.success) {
+      return fail(422, "VALIDATION", "Check the booking details.", parsed.error.flatten().fieldErrors);
+    }
+
+    const created = await createBooking({
+      actor: { userId: actor.userId, roles: actor.roles },
+      payload: parsed.data,
+      idempotencyKey: key,
+    });
+
+    return ok(
+      {
+        booking: {
+          id: created.bookingId,
+          bookingNo: created.bookingNo,
+          status: created.status,
+        },
+        completionCode: created.completionCode,
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    return handleRouteError(error, request);
+  }
+}

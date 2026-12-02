@@ -1,0 +1,113 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AutoRefresh } from "@/components/app/auto-refresh";
+import { WorkerJobCard } from "@/components/worker/worker-job-card";
+import { buttonClasses } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { getActor } from "@/features/auth/session";
+import { listWorkerJobs } from "@/features/worker/jobs";
+import { en } from "@/i18n/en";
+
+export const metadata: Metadata = { title: "Jobs", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
+
+export default async function WorkerJobsPage() {
+  const actor = await getActor();
+  if (!actor) {
+    return (
+      <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
+        <h1 className="font-display text-display-lg text-ink">{en.worker.heading}</h1>
+        <EmptyState
+          title={en.account.signIn}
+          body={en.worker.notWorker}
+          action={{ href: "/signin", label: en.account.signIn }}
+        />
+      </div>
+    );
+  }
+
+  const jobs = await listWorkerJobs(actor.userId);
+  if (!jobs.profile) {
+    return (
+      <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
+        <h1 className="font-display text-display-lg text-ink">{en.worker.heading}</h1>
+        <EmptyState title={en.worker.heading} body={en.worker.notWorker} />
+        <Link href="/services" className={buttonClasses("secondary", "sm")}>
+          {en.catalog.browseAll}
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container-page flex max-w-[42rem] flex-col gap-6 py-8">
+      <div className="flex flex-col gap-1">
+        <p className="mono-label">{jobs.profile.displayName}</p>
+        <h1 className="font-display text-display-lg text-ink">{en.worker.heading}</h1>
+        <p className="text-body-sm text-ink-2">{en.worker.intro}</p>
+      </div>
+
+      {jobs.offers.length > 0 ? <AutoRefresh seconds={20} /> : null}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-display text-heading text-ink">{en.worker.offersTitle}</h2>
+        {jobs.offers.length === 0 ? (
+          <p className="text-body-sm text-muted">{en.worker.noOffers}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {jobs.offers.map((job) => (
+              <li key={job.id}>
+                <WorkerJobCard job={job} offer />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-display text-heading text-ink">{en.worker.today}</h2>
+        {jobs.today.length === 0 ? (
+          <p className="text-body-sm text-muted">{en.worker.noJobs}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {jobs.today.map((job) => (
+              <li key={job.id}>
+                <WorkerJobCard job={job} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-display text-heading text-ink">{en.worker.upcoming}</h2>
+        {jobs.upcoming.length === 0 ? (
+          <p className="text-body-sm text-muted">{en.worker.noJobs}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {jobs.upcoming.map((job) => (
+              <li key={job.id}>
+                <WorkerJobCard job={job} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-display text-heading text-ink">{en.worker.history}</h2>
+        {jobs.history.length === 0 ? (
+          <p className="text-body-sm text-muted">{en.worker.noJobs}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {jobs.history.map((job) => (
+              <li key={job.id}>
+                <WorkerJobCard job={job} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
