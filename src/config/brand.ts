@@ -9,10 +9,7 @@ export const brand = {
 } as const;
 
 export const navigation = {
-  marketing: [
-    { href: "/services", label: "Services" },
-    { href: "/how-it-works", label: "How it works" },
-  ],
+  marketing: [{ href: "/services", label: "Services" }],
   customer: [
     { href: "/", labelKey: "home" },
     { href: "/bookings", labelKey: "bookings" },

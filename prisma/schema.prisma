@@ -1,7 +1,7 @@
 // Sajilo Damak — data model.
 // Money is integer paisa. Financial rows are append-only.
-// M0 keeps this to the minimum needed for a live connection, a health
-// check and platform settings. Product tables land in M1+.
+// M0: settings + live connection. M1: catalog. Workers, auth, bookings and
+// money land in their own milestones.
 
 generator client {
   provider = "prisma-client-js"
@@ -20,4 +20,55 @@ model Setting {
   updatedAt DateTime @updatedAt
 
   @@map("settings")
+}
+
+enum PricingModel {
+  FIXED
+  STARTING
+  HOURLY
+  INSPECTION_QUOTE
+  CUSTOM_QUOTE
+}
+
+/// Six launch categories. Commission can be overridden per category.
+model Category {
+  id            String    @id @default(uuid())
+  slug          String    @unique
+  name          String
+  nameNe        String?
+  summary       String
+  commissionBps Int?
+  sortOrder     Int       @default(0)
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  services      Service[]
+
+  @@index([isActive, sortOrder])
+  @@map("categories")
+}
+
+model Service {
+  id              String       @id @default(uuid())
+  slug            String       @unique
+  categoryId      String
+  name            String
+  nameNe          String?
+  summary         String
+  description     String
+  pricingModel    PricingModel @default(FIXED)
+  basePricePaisa  Int
+  durationMinutes Int
+  inclusions      String[]
+  exclusions      String[]
+  requiredItems   String[]
+  sortOrder       Int          @default(0)
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  category        Category     @relation(fields: [categoryId], references: [id])
+
+  @@index([categoryId, isActive])
+  @@index([isActive, sortOrder])
+  @@map("services")
 }

@@ -1,8 +1,9 @@
 import { PrismaClient } from "@prisma/client";
+import { seedCategories, seedServices } from "./seed-data/catalog.ts";
 
 /**
- * M0 seed placeholder: platform settings only. Catalog, workers and demo
- * reviews arrive in M1 and are clearly marked demo data.
+ * M1 seed: platform settings plus the Damak catalog.
+ * Every row here is demo content; reviews and workers arrive with real jobs.
  */
 const prisma = new PrismaClient();
 
@@ -31,7 +32,74 @@ async function main() {
       create: setting,
     });
   }
-  process.stdout.write(`Seeded ${settings.length} settings.\n`);
+
+  for (const category of seedCategories) {
+    await prisma.category.upsert({
+      where: { slug: category.slug },
+      update: {
+        name: category.name,
+        nameNe: category.nameNe,
+        summary: category.summary,
+        sortOrder: category.sortOrder,
+        isActive: true,
+      },
+      create: {
+        slug: category.slug,
+        name: category.name,
+        nameNe: category.nameNe,
+        summary: category.summary,
+        sortOrder: category.sortOrder,
+      },
+    });
+  }
+
+  const categories = await prisma.category.findMany({ select: { id: true, slug: true } });
+  const categoryIdBySlug = new Map(categories.map((row) => [row.slug, row.id]));
+
+  for (const service of seedServices) {
+    const categoryId = categoryIdBySlug.get(service.category);
+    if (!categoryId) {
+      throw new Error(`Seed service ${service.slug} references unknown category ${service.category}`);
+    }
+
+    await prisma.service.upsert({
+      where: { slug: service.slug },
+      update: {
+        categoryId,
+        name: service.name,
+        nameNe: service.nameNe,
+        summary: service.summary,
+        description: service.description,
+        pricingModel: service.pricingModel,
+        basePricePaisa: service.basePricePaisa,
+        durationMinutes: service.durationMinutes,
+        inclusions: service.inclusions,
+        exclusions: service.exclusions,
+        requiredItems: service.requiredItems,
+        sortOrder: service.sortOrder,
+        isActive: true,
+      },
+      create: {
+        slug: service.slug,
+        categoryId,
+        name: service.name,
+        nameNe: service.nameNe,
+        summary: service.summary,
+        description: service.description,
+        pricingModel: service.pricingModel,
+        basePricePaisa: service.basePricePaisa,
+        durationMinutes: service.durationMinutes,
+        inclusions: service.inclusions,
+        exclusions: service.exclusions,
+        requiredItems: service.requiredItems,
+        sortOrder: service.sortOrder,
+      },
+    });
+  }
+
+  process.stdout.write(
+    `Seeded ${settings.length} settings, ${seedCategories.length} categories, ${seedServices.length} services.\n`,
+  );
 }
 
 main()

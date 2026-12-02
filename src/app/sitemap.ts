@@ -1,0 +1,37 @@
+import type { MetadataRoute } from "next";
+import { listCategories, searchServices } from "@/features/catalog/catalog";
+
+export const revalidate = 300;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
+  const [categories, services] = await Promise.all([
+    listCategories(),
+    searchServices({ limit: 50 }),
+  ]);
+
+  return [
+    {
+      url: `${origin}/`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 1,
+    },
+    {
+      url: `${origin}/services`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    ...categories.map((category) => ({
+      url: `${origin}/categories/${category.slug}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    })),
+    ...services.map((service) => ({
+      url: `${origin}/services/${service.slug}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    })),
+  ];
+}

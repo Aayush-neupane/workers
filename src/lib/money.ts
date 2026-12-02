@@ -1,0 +1,54 @@
+/**
+ * Money is always integer paisa. Display is NPR with no decimals for whole
+ * rupees. Never parse a formatted string back into money.
+ */
+
+export function formatNpr(paisa: number): string {
+  if (!Number.isInteger(paisa)) {
+    throw new Error(`Money must be integer paisa, received ${String(paisa)}`);
+  }
+
+  const negative = paisa < 0;
+  const absolute = Math.abs(paisa);
+  const rupees = Math.floor(absolute / 100);
+  const remainder = absolute % 100;
+
+  const grouped = String(rupees).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const decimals = remainder === 0 ? "" : `.${String(remainder).padStart(2, "0")}`;
+
+  return `${negative ? "−" : ""}Rs ${grouped}${decimals}`;
+}
+
+export type PriceModel = "FIXED" | "STARTING" | "HOURLY" | "INSPECTION_QUOTE" | "CUSTOM_QUOTE";
+
+/**
+ * How a base price is shown before booking. Fixed prices are exact; starting
+ * and hourly prices are not the final bill, so the label says so.
+ */
+export function priceLabel(pricingModel: PriceModel, basePricePaisa: number): string {
+  switch (pricingModel) {
+    case "FIXED":
+      return formatNpr(basePricePaisa);
+    case "STARTING":
+      return `From ${formatNpr(basePricePaisa)}`;
+    case "HOURLY":
+      return `${formatNpr(basePricePaisa)} / hour`;
+    case "INSPECTION_QUOTE":
+    case "CUSTOM_QUOTE":
+      return "Quote after inspection";
+    default:
+      return formatNpr(basePricePaisa);
+  }
+}
+
+/** "90 min", "3 hr", "4 hr 30 min" — used on cards and detail pages. */
+export function formatDuration(minutes: number): string {
+  if (!Number.isInteger(minutes) || minutes <= 0) {
+    throw new Error(`Duration must be a positive integer, received ${String(minutes)}`);
+  }
+  if (minutes < 60) return `${minutes} min`;
+
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
+}

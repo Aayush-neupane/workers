@@ -1,0 +1,176 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ServiceImage } from "@/components/app/service-image";
+import { Price } from "@/components/ui/price";
+import { Badge } from "@/components/ui/badge";
+import { Rating } from "@/components/ui/rating";
+import { buttonClasses } from "@/components/ui/button";
+import { breadcrumbJsonLd, serviceJsonLd } from "@/features/catalog/json-ld";
+import { getServiceBySlug } from "@/features/catalog/catalog";
+import { formatDuration } from "@/lib/money";
+import { en } from "@/i18n/en";
+
+export const revalidate = 300;
+
+type Params = Promise<{ slug: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { slug } = await params;
+  const service = await getServiceBySlug(slug);
+  if (!service) return { title: "Service not found" };
+
+  return {
+    title: service.name,
+    description: service.summary,
+    alternates: { canonical: `/services/${service.slug}` },
+    openGraph: {
+      title: service.name,
+      description: service.summary,
+      type: "website",
+    },
+  };
+}
+
+export default async function ServiceDetailPage({ params }: { params: Params }) {
+  const { slug } = await params;
+  const service = await getServiceBySlug(slug);
+  if (!service) notFound();
+
+  const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
+  const crumbs = [
+    { name: en.breadcrumb.home, path: "/" },
+    { name: en.breadcrumb.services, path: "/services" },
+    { name: service.name, path: `/services/${service.slug}` },
+  ];
+
+  return (
+    <div className="container-page flex flex-col gap-6 py-6 pb-28 md:py-10 md:pb-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd(service, origin)) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd(crumbs, origin)) }}
+      />
+
+      <nav aria-label="Breadcrumb" className="text-body-sm text-muted">
+        <ol className="flex flex-wrap items-center gap-2">
+          <li>
+            <Link href="/" className="underline underline-offset-4">
+              {en.breadcrumb.home}
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li>
+            <Link href="/services" className="underline underline-offset-4">
+              {en.breadcrumb.services}
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" className="text-ink-2">
+            {service.name}
+          </li>
+        </ol>
+      </nav>
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <article className="flex flex-col gap-6">
+          <ServiceImage label={service.category.name} aspect="16/9" />
+
+          <header className="flex flex-col gap-3">
+            <p className="mono-label">{service.category.name}</p>
+            <h1 className="font-display text-display-lg text-ink">{service.name}</h1>
+            <p className="max-w-[56ch] text-body text-ink-2">{service.summary}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Price paisa={service.basePricePaisa} pricingModel={service.pricingModel} size="lg" />
+              <Badge tone="info">
+                {en.service.duration} {formatDuration(service.durationMinutes)}
+              </Badge>
+              <Rating value={null} count={0} />
+            </div>
+          </header>
+
+          <section className="flex flex-col gap-2">
+            <h2 className="font-display text-heading text-ink">{en.service.aboutTitle}</h2>
+            <p className="max-w-[60ch] text-body text-ink-2">{service.description}</p>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h2 className="font-display text-heading text-ink">{en.service.included}</h2>
+            <ul className="flex flex-col gap-2">
+              {service.inclusions.map((item) => (
+                <li key={item} className="flex gap-2 text-body text-ink-2">
+                  <span aria-hidden="true" className="text-success">
+                    ✓
+                  </span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h2 className="font-display text-heading text-ink">{en.service.notIncluded}</h2>
+            <ul className="flex flex-col gap-2">
+              {service.exclusions.map((item) => (
+                <li key={item} className="flex gap-2 text-body text-ink-2">
+                  <span aria-hidden="true" className="text-muted">
+                    –
+                  </span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h2 className="font-display text-heading text-ink">{en.service.bring}</h2>
+            <ul className="flex flex-col gap-2">
+              {service.requiredItems.map((item) => (
+                <li key={item} className="flex gap-2 text-body text-ink-2">
+                  <span aria-hidden="true" className="text-brick-500">
+                    •
+                  </span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </article>
+
+        <aside className="hidden lg:block">
+          <div className="sticky top-6 flex flex-col gap-4 rounded-sheet border border-line bg-surface p-5">
+            <Price paisa={service.basePricePaisa} pricingModel={service.pricingModel} size="lg" />
+            <p className="text-body-sm text-ink-2">{en.service.priceNote}</p>
+            <Link
+              href={`/book/${service.slug}`}
+              className={buttonClasses("primary", "md") + " w-full"}
+            >
+              {en.service.book}
+            </Link>
+          </div>
+        </aside>
+      </div>
+
+      {/* Sticky mobile CTA, above the safe area. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:hidden">
+        <div className="mx-auto flex w-full max-w-[var(--layout-max-width)] items-center gap-3">
+          <div className="flex flex-col">
+            <Price paisa={service.basePricePaisa} pricingModel={service.pricingModel} />
+            <span className="text-caption text-muted">
+              {formatDuration(service.durationMinutes)}
+            </span>
+          </div>
+          <Link
+            href={`/book/${service.slug}`}
+            className={buttonClasses("primary", "md") + " flex-1"}
+          >
+            {en.service.book}
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
