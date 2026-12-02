@@ -83,6 +83,8 @@ Use subagents when the work divides cleanly. The main agent is the orchestrator.
 | **Reviewer** | Review the diff against this playbook | Findings, severity, exact fixes |
 | **QA** | Run flows on real viewports, find edge cases | Repro steps + screenshots |
 
+**Design skills:** Designer and Builder load `sajilo-design` + `frontend-ui-engineering`; QA loads `break-ui` + `web-design-guidelines` + `a11y-audit`. `mobile-native` is required for any shell or touch surface. Skills never override `02-design.md`.
+
 ### Subagent prompts
 
 **Explorer**

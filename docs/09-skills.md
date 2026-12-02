@@ -80,6 +80,7 @@ Rules:
 | Skill | Use when | Risk if skipped |
 |---|---|---|
 | `sajilo-design` | Building or reviewing any UI | Inconsistent, desktop-first, inaccessible |
+| `a11y-audit` | Any UI before merge and at each milestone gate | Keyboard traps, unlabeled controls, contrast failures |
 | `booking-state-machine` | Changing booking status, dispatch, cancel, complete | Invalid transitions, double assignment |
 | `money-ledger` | Touching prices, commission, settlement, refunds | Revenue loss, ledger drift |
 | `otp-auth` | Touching login, sessions, OTP, roles | Account takeover, SMS abuse |
@@ -403,19 +404,76 @@ Rules:
 
 ---
 
+### 4.13 `a11y-audit`
+
+**When:** before merging any UI, and at every milestone gate.
+
+**Inputs:** route or screen, 390/768/1440 screenshots, keyboard path.
+
+**Steps**
+1. Run axe or Lighthouse accessibility on the route; record violations.
+2. Tab through the page: focus visible, order logical, no traps, `Esc` closes sheets and dialogs.
+3. Check labels: every input has a visible label; every icon button has an accessible name.
+4. Check errors: announced with `role="alert"` and linked with `aria-describedby`.
+5. Check contrast: 4.5:1 body, 3:1 large text and controls; disabled states still legible.
+6. Check touch targets: 44px minimum, 8px between adjacent targets.
+7. Check reflow at 320px and 200% zoom; no horizontal scroll.
+8. Check reduced motion and that status is never colour-only.
+9. Test the completion code input with paste and a screen reader.
+10. File findings by severity and fix before the gate.
+
+**Guardrails**
+- No `div` or `span` as a button.
+- No placeholder-only labels.
+- No removed focus outline.
+- No keyboard trap; no hover-only action.
+- No colour-only status or error.
+- No autoplay or motion that ignores `prefers-reduced-motion`.
+
+**Verification:** axe/Lighthouse report + keyboard notes + screenshots at 390 and 1440.
+
+---
+
 ## 5. Reuse existing skills
 
 Use installed skills where they already solve the problem. Do not duplicate them.
 
-| Installed skill | Use for |
+### 5.1 Design chain (required)
+
+Every UI task draws from this chain. Each skill has a different job; none replaces `02-design.md`.
+
+| Skill | Job | Gate |
+|---|---|---|
+| `sajilo-design` | Product page/component procedure and design QA | Start of every UI task |
+| `frontend-ui-engineering` | Accessible, responsive implementation; forms, focus, states | While building |
+| `mobile-native` | Phone feel: tap states, safe areas, `100dvh`, input zoom, no hover | Any shell or touch surface |
+| `break-ui` | Worst-case data: long names, one-word names, missing fields, huge counts, Nepali | Before a screen is called done |
+| `web-design-guidelines` | Web Interface Guidelines audit of the diff | Before UI merge |
+| `a11y-audit` | Keyboard, labels, contrast, zoom, touch targets | Before UI merge and each milestone gate |
+| `design-taste-frontend` | Anti-generic review: hierarchy, layout, type, spacing | Before M1 sign-off and each new page pattern |
+| `webapp-testing` | 390/768/1440 browser run, console and network check | Every UI milestone |
+
+**Minimum:** `sajilo-design` + `frontend-ui-engineering` + one 390px browser run. The rest are gates, not decoration.
+
+### 5.2 Reference only
+
+| Skill | Use for | Limit |
+|---|---|---|
+| `ui-ux-pro-max` | Palette, type and UX pattern reference when a screen is unresolved | Reference; never replace the chosen tokens |
+| `impeccable` | Broader critique/polish after the product review | Does not override `02-design.md` |
+| `animate` | Bottom sheet, stepper or status motion | CSS only unless a dependency is approved |
+| `apple-design` | Native app HIG, post-launch | Not for the web build |
+
+Deliberately not used: style-specific skills (`minimalist-ui`, `industrial-brutalist-ui`, `high-end-visual-design`, `gpt-taste`, `stitch-design-taste`) would replace Warm Utility instead of implementing it. Artifact and image-generation skills (`canvas-design`, `banner-design`, `imagegen-frontend-*`, `brandkit`) are for marketing assets, not the app.
+
+### 5.3 General skills
+
+| Skill | Use for |
 |---|---|
-| `frontend-ui-engineering` | Accessible, responsive UI implementation |
 | `security-and-hardening` | OWASP review, input handling, auth |
 | `addyosmani-test-driven-development` | Red-green-refactor discipline |
 | `systematic-debugging` | Root-cause investigation before a fix |
 | `code-review-and-quality` | Multi-axis diff review |
-| `webapp-testing` | Playwright browser testing |
-| `design-taste-frontend` | Anti-generic visual review (optional) |
 | `vercel-react-best-practices` | React/Next performance patterns (not Vercel-specific) |
 
 **Rule:** if an installed skill conflicts with the Sajilo docs, the Sajilo docs win. Skills are general; the product rules are specific.

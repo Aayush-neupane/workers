@@ -367,6 +367,8 @@ DO NOT
 ```text
 Implement the screen <name> from docs/02-design.md.
 
+Load `sajilo-design` and `frontend-ui-engineering` first.
+
 RULES
 - 390px first, then 768 and 1440.
 - Use only tokens from src/design/tokens.ts.
@@ -379,6 +381,7 @@ RULES
 - Longest string and Nepali sample test.
 - Keyboard and screen-reader labels.
 - Price uses the Price component; money is paisa.
+- Run `break-ui` and `a11y-audit` before calling it done.
 
 DELIVER
 - Component code.

@@ -692,11 +692,11 @@
 
 **K2** Custom skills: booking-state-machine, money-ledger, otp-auth, nepal-payments, deploy-vps? [default: yes]
 
-**K3** Reuse installed skills: frontend-ui-engineering, security-and-hardening, TDD, debugging? [default: yes]
+**K3** Reuse installed skills: frontend-ui-engineering, security-and-hardening, TDD, debugging? [answered: yes — full list in `09-skills.md` §5]
 
-**K4** Design-review skill with screenshots? [default: yes]
+**K4** Design-review skill with screenshots? [answered: yes — `sajilo-design` + `web-design-guidelines` + screenshots]
 
-**K5** Accessibility audit skill? [default: yes]
+**K5** Accessibility audit skill? [answered: yes — `a11y-audit` + `frontend-ui-engineering`]
 
 **K6** Prisma migration skill? [default: yes]
 
