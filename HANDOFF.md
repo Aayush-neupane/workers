@@ -2,7 +2,7 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-03 (M7 code parity built and committed; Thumbtack-led marketing redesign with CSS motion, a gated dev sign-in for the seeded accounts, mobile Lighthouse pass, polish pass over 89 pages, build and load check done. Launch blockers left are production inputs, not code).
+Last updated: 2026-12-03 (M7 code parity built and committed; marketing home rebuilt to Thumbtack's section order with a photo hero and white/green marketplace palette, gated dev sign-in for the seeded accounts, mobile Lighthouse pass, polish pass over 89 pages, build and load check done. Launch blockers left are production inputs, not code).
 
 ---
 
@@ -241,3 +241,13 @@ Verified M3 runtime: create + idempotent replay (same booking), offer → accept
 - No production access, live SMS or live payments.
 - Stop and ask for anything touching money, auth, KYC, destructive migrations, dependencies, design direction or production.
 - After each task: run typecheck, lint, tests and build; verify the affected screens at 390px; update this file; commit.
+
+---
+
+## 11. Latest UI pass — Thumbtack-led home
+
+The public home now follows thumbtack.com's section order: a split photo hero with a white search card, a "Find a pro" pill and live review/service/ward stats; a "Skip the search and book instead" card with real service prices; "Why customers love Sajilo Damak" (three proof cards); "Explore more projects" grouped by category with live prices; the service marquee; "Resources for your home"; the ward map; then the closing CTA. The palette moved to white paper with a green accent (tokens regenerated from `src/design/tokens.ts`), the header is a white marketplace bar (pin mark, Sign in, "Book a service" pill), the search is a white card with a pill submit, and the hero uses a generated Damak porch photo at `public/images/hero-home.jpg`.
+
+Removed with the old layout: `src/components/marketing/stat-strip.tsx`, `src/components/app/category-card.tsx` (`category-icon.tsx` is still used). `en.home` gained the new copy blocks; `trust`, `ctaTitle`/`ctaBody` stay because booking and how-it-works pages read them.
+
+Verified: typecheck 0, lint 0, tests 98/98, build 0. Lighthouse at 390px (simulated 4G): perf 94, TBT 30–40ms, CLS 0, LCP 3.0–3.1s with observed LCP 0.17–0.48s. The simulated LCP is dominated by the ~1.7s render delay in the shared shell; the hero photo transfer is small. Getting simulated LCP under 2.5s needs a font/hero-weight decision (one webfont, `font-display: optional`, or no above-the-fold photo), which is a design-direction call rather than a code fix.

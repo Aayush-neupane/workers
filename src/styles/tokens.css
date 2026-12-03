@@ -3,20 +3,20 @@
 
 :root {
   /* Colour */
-  --paper: #F6F1E7;
-  --surface: #FFFCF6;
-  --surface-2: #EDE4D4;
-  --ink: #1B1A17;
-  --ink-2: #4A463F;
-  --muted: #6B6459;
-  --line: #DDD3C2;
-  --line-strong: #BFB3A0;
-  --control-line: #8C8272;
-  --brand-900: #14130F;
-  --brand-700: #211F1A;
-  --brick-500: #B4452A;
-  --brick-300: #D98E77;
-  --brick-100: #F7E3DA;
+  --paper: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-2: #F3F6F4;
+  --ink: #0B1F1A;
+  --ink-2: #3C4B46;
+  --muted: #63736D;
+  --line: #E2E8E5;
+  --line-strong: #C6D1CC;
+  --control-line: #8A9994;
+  --brand-900: #052A21;
+  --brand-700: #0E2F27;
+  --brick-500: #007A5F;
+  --brick-300: #7FD8BE;
+  --brick-100: #E1F5EE;
   --success: #2E6B4E;
   --success-100: #DDEBE2;
   --danger: #B42318;

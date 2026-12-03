@@ -6,18 +6,25 @@ export function SearchField({
   placeholder = en.catalog.searchPlaceholder,
   label = en.catalog.searchLabel,
   action = "/services",
+  submitLabel = en.catalog.searchAction,
   size = "md",
 }: {
   defaultValue?: string;
   placeholder?: string;
   label?: string;
   action?: string;
+  submitLabel?: string;
   size?: "md" | "lg";
 }) {
   const height = size === "lg" ? "min-h-13" : "min-h-12";
 
   return (
-    <form role="search" action={action} method="get" className="flex w-full gap-2">
+    <form
+      role="search"
+      action={action}
+      method="get"
+      className="flex w-full flex-col gap-2 sm:flex-row sm:items-center"
+    >
       <label htmlFor="catalog-search" className="sr-only">
         {label}
       </label>
@@ -28,13 +35,13 @@ export function SearchField({
         defaultValue={defaultValue}
         placeholder={placeholder}
         autoComplete="off"
-        className={`${height} w-full rounded-control border border-control-line bg-surface px-4 text-[16px] text-ink placeholder:text-muted`}
+        className={`${height} w-full min-w-0 rounded-control border border-control-line bg-surface px-4 text-[16px] text-ink placeholder:text-muted focus-visible:border-ink`}
       />
       <button
         type="submit"
-        className="min-h-12 shrink-0 rounded-control bg-brand-700 px-5 text-body-sm font-medium text-white active:scale-[0.98]"
+        className={`${height} press shrink-0 rounded-pill bg-brand-700 px-6 text-body-sm font-medium text-white transition-colors duration-[var(--motion-fast)] hover:bg-brand-900`}
       >
-        {en.catalog.searchAction}
+        {submitLabel}
       </button>
     </form>
   );

@@ -15,6 +15,7 @@ const companyLinks = [
 const supportLinks = [
   { href: "/services", label: en.footer.services },
   { href: "/help", label: en.footer.help },
+  { href: "/account", label: en.footer.account },
   { href: "/privacy", label: en.footer.privacy },
   { href: "/terms", label: en.footer.terms },
 ] as const;

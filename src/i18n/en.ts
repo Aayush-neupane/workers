@@ -4,11 +4,12 @@
  */
 export const en = {
   home: {
-    headline: "Ramro Sewa, Sajilo Jeevan.",
-    subhead: "Verified pros in Damak. Fixed prices. Cash on completion.",
-    searchPlaceholder: "What do you need help with?",
+    headline: "For everything your home could be.",
+    subhead:
+      "Find verified pros in Damak for repairs, upgrades and projects big or small — all in one place.",
+    searchPlaceholder: "Search a service — a tap repair, a deep clean, new wiring…",
     searchLabel: "Search services",
-    searchAction: "Search",
+    searchAction: "Find a pro",
     heroLocation: "Damak",
     trust: ["Invited pros", "Document-checked", "Completion code"],
     categoriesEyebrow: "Categories",
@@ -89,6 +90,83 @@ export const en = {
     ctaBody:
       "Pick a service, choose a time and an address. The office confirms within two hours.",
     ctaAction: "Browse services",
+    searchNote: "No booking fee. Every price is fixed before you book.",
+    ratingFrom: "{count} reviews from completed bookings",
+    heroImageAlt:
+      "A tidy home in Damak with a freshly painted porch, plants by the door and a swept path",
+    heroPhotoTag: "Home refresh",
+    heroPhotoAction: "See the price",
+    bookInstead: {
+      eyebrow: "New",
+      title: "Skip the search and book instead",
+      body: "Share the job details, see your price up front, and we match you with a top-rated, document-checked pro.",
+      points: [
+        "See your price before you book",
+        "Pick a day and a two-hour window",
+        "Get matched with a verified, document-checked pro",
+      ],
+      servicesTitle: "Choose a service",
+      seeAll: "All services and prices",
+      how: "How booking works",
+    },
+    whyTitle: "Why customers love Sajilo Damak",
+    why: [
+      {
+        title: "Get to a hire faster",
+        body: "Share the job in your own words. We match it to a verified pro who covers your ward.",
+      },
+      {
+        title: "Only verified local pros",
+        body: "Every pro is invited by the office and document-checked before the first job.",
+      },
+      {
+        title: "A job done right",
+        body: "You inspect the work and share the completion code only when it is done right.",
+      },
+    ],
+    exploreTitle: "Explore more projects",
+    exploreIntro: "Fixed prices and verified pros, grouped by the work your home needs.",
+    exploreAll: "See all {category}",
+    exploreGroups: [
+      {
+        title: "Home maintenance",
+        body: "Electrical and plumbing jobs, priced before you book.",
+        categories: ["electrical", "plumbing"],
+      },
+      {
+        title: "Home refresh",
+        body: "Cleaning and painting for a room, a flat or a whole house.",
+        categories: ["cleaning", "painting"],
+      },
+      {
+        title: "Repairs and upgrades",
+        body: "Appliance and carpentry work, fixed and document-checked.",
+        categories: ["appliance", "carpentry"],
+      },
+    ],
+    resourcesTitle: "Resources for your home",
+    resourcesIntro: "Sometimes getting started is the hardest part. The answers are here.",
+    resources: [
+      {
+        title: "Price guides",
+        body: "Every service shows its fixed price and what the job includes.",
+        href: "/services",
+        action: "See prices",
+      },
+      {
+        title: "How booking works",
+        body: "From search to a finished job, and the five statuses in between.",
+        href: "/how-it-works",
+        action: "Read the steps",
+      },
+      {
+        title: "Common questions",
+        body: "Slots, payments, completion codes and rescheduling.",
+        href: "/help",
+        action: "Find answers",
+      },
+    ],
+    wardNote: "Find your ward below. Bookings are taken in wards 1–10 only.",
   },
 
   howItWorks: {
@@ -921,6 +999,7 @@ export const en = {
     alerts: "Alerts",
     account: "Me",
     accountShort: "Account",
+    bookService: "Book a service",
   },
   dev: {
     title: "Dev sign-in",
@@ -1103,6 +1182,7 @@ export const en = {
     contact: "Contact",
     services: "All services",
     help: "Help",
+    account: "Your account",
     privacy: "Privacy",
     terms: "Terms",
   },

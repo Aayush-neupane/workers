@@ -422,15 +422,56 @@
     box-shadow: 0 26px 44px -34px color-mix(in oklab, var(--brand-900) 65%, transparent);
   }
 
+  /* The hero photo sits in a plain frame, the way a project card would. */
+  .photo-frame {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sheet);
+    background: var(--surface-2);
+  }
+
+  /* A project caption lifted off the photo. */
+  .float-card {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: 0 24px 44px -32px color-mix(in oklab, var(--brand-900) 60%, transparent);
+  }
+
   .draw-line {
     transform-origin: left;
     animation: sd-draw 700ms var(--ease-out) both;
   }
 
-  /* Warm wash behind the hero; both layers are token colours. */
+  /* Green wash behind the hero; both layers are token colours. */
   .hero-wash {
     background-image:
-      radial-gradient(70% 55% at 10% 0%, var(--brick-100), transparent 65%),
-      radial-gradient(45% 45% at 95% 5%, var(--surface-2), transparent 70%);
+      radial-gradient(60% 50% at 12% 0%, var(--brick-100), transparent 70%),
+      radial-gradient(45% 45% at 100% 0%, var(--surface-2), transparent 72%);
+  }
+
+  /* Display sizes come from the type tokens, mobile and desktop. */
+  .display-xl {
+    font-size: var(--type-display-xl-size);
+    line-height: var(--type-display-xl-line);
+    letter-spacing: -0.03em;
+  }
+
+  .display-lg {
+    font-size: var(--type-display-lg-size);
+    line-height: var(--type-display-lg-line);
+    letter-spacing: -0.02em;
+  }
+
+  @media (min-width: 768px) {
+    .display-xl {
+      font-size: var(--type-display-xl-desktop-size);
+      line-height: var(--type-display-xl-desktop-line);
+    }
+
+    .display-lg {
+      font-size: var(--type-display-lg-desktop-size);
+      line-height: var(--type-display-lg-desktop-line);
+    }
   }
 }
