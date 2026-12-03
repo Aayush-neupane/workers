@@ -12,6 +12,7 @@ export type CatalogCategory = {
 };
 
 export type CatalogService = {
+  id: string;
   slug: string;
   name: string;
   nameNe: string | null;
@@ -27,6 +28,7 @@ export type CatalogService = {
 };
 
 const serviceSelect = {
+  id: true,
   slug: true,
   name: true,
   nameNe: true,
@@ -44,6 +46,7 @@ const serviceSelect = {
 } satisfies Prisma.ServiceSelect;
 
 const listSelect = {
+  id: true,
   slug: true,
   name: true,
   nameNe: true,

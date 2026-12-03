@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { RescheduleForm } from "@/components/booking/reschedule-form";
+import { BookingPhotoUpload } from "@/components/worker/booking-photo-upload";
 import { en } from "@/i18n/en";
 import { postJson } from "@/lib/client-api";
 import { formatNpr } from "@/lib/money";
@@ -179,6 +181,16 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
         >
           {ACTION_COPY[job.nextAction as keyof typeof ACTION_COPY]}
         </Button>
+      ) : null}
+
+      {!offer && job.status === "CONFIRMED" ? (
+        <div className="border-t border-line pt-3">
+          <RescheduleForm bookingId={job.id} serviceSlug={job.serviceSlug} />
+        </div>
+      ) : null}
+
+      {!offer && ["CONFIRMED", "IN_PROGRESS", "AWAITING_CONFIRMATION"].includes(job.status) ? (
+        <BookingPhotoUpload bookingId={job.id} />
       ) : null}
 
       {job.nextAction === "complete" ? (

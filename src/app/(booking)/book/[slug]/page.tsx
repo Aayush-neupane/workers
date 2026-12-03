@@ -7,6 +7,8 @@ import { Card } from "@/components/ui/card";
 import { getActor } from "@/features/auth/session";
 import { listAddresses } from "@/features/auth/addresses";
 import { getServiceBySlug } from "@/features/catalog/catalog";
+import { getAdminSettings } from "@/features/admin/settings";
+import { getRewardBalance } from "@/features/rewards/rewards";
 import { en } from "@/i18n/en";
 import { bookableDates, nepalDateKey, slotsForDate } from "@/lib/time";
 
@@ -55,6 +57,9 @@ export default async function BookPage({ params }: { params: Params }) {
             defaultDate={today}
             initialDates={dates}
             initialSlots={slots}
+            rewardBalance={
+              (await getAdminSettings()).featureFlags.rewards ? await getRewardBalance(actor.userId) : 0
+            }
           />
         ) : (
           <Card className="flex flex-col gap-3">

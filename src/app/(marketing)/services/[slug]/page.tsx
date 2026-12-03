@@ -8,6 +8,8 @@ import { Rating } from "@/components/ui/rating";
 import { buttonClasses } from "@/components/ui/button";
 import { breadcrumbJsonLd, serviceJsonLd } from "@/features/catalog/json-ld";
 import { getServiceBySlug } from "@/features/catalog/catalog";
+import { getAdminSettings } from "@/features/admin/settings";
+import { getServiceReviewSummary } from "@/features/reviews/reviews";
 import { formatDuration } from "@/lib/money";
 import { en } from "@/i18n/en";
 
@@ -37,6 +39,14 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
   const service = await getServiceBySlug(slug);
   if (!service) notFound();
 
+  const reviews = await getServiceReviewSummary(service.id);
+  const settings = await getAdminSettings();
+  const isQuote =
+    settings.featureFlags.quotes &&
+    (service.pricingModel === "INSPECTION_QUOTE" || service.pricingModel === "CUSTOM_QUOTE");
+  const ctaHref = isQuote ? `/quotes/new?service=${service.slug}` : `/book/${service.slug}`;
+  const ctaLabel = isQuote ? en.service.requestQuote : en.service.book;
+  const ctaNote = isQuote ? en.service.quoteNote : en.service.priceNote;
   const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
   const crumbs = [
     { name: en.breadcrumb.home, path: "/" },
@@ -48,7 +58,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
     <div className="container-page flex flex-col gap-6 py-6 pb-28 md:py-10 md:pb-16">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd(service, origin)) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd(service, origin, reviews)) }}
       />
       <script
         type="application/ld+json"
@@ -88,7 +98,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
               <Badge tone="info">
                 {en.service.duration} {formatDuration(service.durationMinutes)}
               </Badge>
-              <Rating value={null} count={0} />
+              <Rating value={reviews.average} count={reviews.count} />
             </div>
           </header>
 
@@ -138,17 +148,40 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
               ))}
             </ul>
           </section>
+
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-heading text-ink">{en.service.reviewsTitle}</h2>
+              <Rating value={reviews.average} count={reviews.count} />
+            </div>
+            {reviews.reviews.length === 0 ? (
+              <p className="text-body-sm text-muted">{en.service.reviewsEmpty}</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {reviews.reviews.map((review, index) => (
+                  <li key={`${review.createdAt}-${index}`} className="rounded-card border border-line bg-surface p-3">
+                    <p className="text-body-sm text-brick-500" aria-label={`${review.rating} / 5`}>
+                      {"★".repeat(review.rating)}
+                      <span className="text-line">{"★".repeat(5 - review.rating)}</span>
+                    </p>
+                    <p className="mt-1 text-body-sm text-ink-2">{review.text}</p>
+                    <p className="mt-1 text-caption text-muted">{en.service.reviewsVerified}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </article>
 
         <aside className="hidden lg:block">
           <div className="sticky top-6 flex flex-col gap-4 rounded-sheet border border-line bg-surface p-5">
             <Price paisa={service.basePricePaisa} pricingModel={service.pricingModel} size="lg" />
-            <p className="text-body-sm text-ink-2">{en.service.priceNote}</p>
+            <p className="text-body-sm text-ink-2">{ctaNote}</p>
             <Link
-              href={`/book/${service.slug}`}
+              href={ctaHref as never}
               className={buttonClasses("primary", "md") + " w-full"}
             >
-              {en.service.book}
+              {ctaLabel}
             </Link>
           </div>
         </aside>
@@ -164,10 +197,10 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
             </span>
           </div>
           <Link
-            href={`/book/${service.slug}`}
+            href={ctaHref as never}
             className={buttonClasses("primary", "md") + " flex-1"}
           >
-            {en.service.book}
+            {ctaLabel}
           </Link>
         </div>
       </div>

@@ -26,7 +26,10 @@ export function AdminShell({
     <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[15rem_1fr]">
       <aside className="hidden border-r border-line bg-surface lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
         <div className="border-b border-line px-5 py-4">
-          <Link href="/admin" className="font-display text-[19px] font-semibold tracking-tight text-ink">
+          <Link
+            href="/admin"
+            className="inline-flex min-h-11 items-center font-display text-[19px] font-semibold tracking-tight text-ink"
+          >
             {brand.name}
           </Link>
           <p className="mono-label mt-1">{en.admin.shellLabel}</p>
@@ -64,7 +67,7 @@ export function AdminShell({
       <div className="min-w-0">
         <header className="border-b border-line bg-surface pt-[env(safe-area-inset-top)] lg:hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-3">
-            <Link href="/admin" className="font-display text-[19px] font-semibold text-ink">
+            <Link href="/admin" className="flex min-h-11 items-center font-display text-[19px] font-semibold text-ink">
               {brand.name}
             </Link>
             <button

@@ -63,6 +63,19 @@ export function SupportTicketActions({
             className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
           />
         </label>
+        <div className="flex flex-wrap gap-2">
+          {en.admin.cannedReplies.map((canned, index) => (
+            <button
+              key={canned}
+              type="button"
+              onClick={() => setReply(canned)}
+              aria-label={canned}
+              className="min-h-11 rounded-control border border-line bg-surface-2 px-2.5 text-caption text-ink-2"
+            >
+              {`${en.admin.ticketReply} ${index + 1}`}
+            </button>
+          ))}
+        </div>
         <Button size="sm" disabled={busy !== null || reply.trim().length === 0} onClick={() => void sendReply()}>
           {en.admin.ticketSend}
         </Button>

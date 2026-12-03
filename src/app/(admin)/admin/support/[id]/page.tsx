@@ -70,6 +70,16 @@ export default async function AdminTicketPage({
                         <span>{formatDateTime(new Date(message.createdAt))}</span>
                       </span>
                       <p className="whitespace-pre-line text-body-sm text-ink">{message.body}</p>
+                      {message.attachmentUrl ? (
+                        <a
+                          href={message.attachmentUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-11 items-center self-start text-body-sm text-ink underline underline-offset-4"
+                        >
+                          {en.admin.ticketAttachment}
+                        </a>
+                      ) : null}
                     </li>
                   );
                 })}

@@ -39,6 +39,7 @@ export async function initiatePayment(input: {
       status: true,
       paymentStatus: true,
       estimatePaisa: true,
+      discountPaisa: true,
     },
   });
   if (!booking) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
@@ -49,7 +50,8 @@ export async function initiatePayment(input: {
     throw new AppError("CONFLICT", "This booking is already paid.", 409);
   }
 
-  const requestHash = `${booking.id}:${input.method}:${booking.estimatePaisa}`;
+  const amountPaisa = Math.max(0, booking.estimatePaisa - booking.discountPaisa);
+  const requestHash = `${booking.id}:${input.method}:${amountPaisa}`;
   const existing = await prisma.idempotencyKey.findUnique({
     where: { key: input.idempotencyKey },
     select: { userId: true, requestHash: true, response: true },
@@ -64,7 +66,7 @@ export async function initiatePayment(input: {
   const initiated = await driver.initiate({
     bookingNo: booking.bookingNo,
     method: input.method,
-    amountPaisa: booking.estimatePaisa,
+    amountPaisa,
   });
 
   const payment = await prisma.$transaction(async (tx) => {
@@ -73,7 +75,7 @@ export async function initiatePayment(input: {
         bookingId: booking.id,
         method: input.method,
         providerRef: initiated.providerRef,
-        amountPaisa: booking.estimatePaisa,
+        amountPaisa,
         status: "PENDING_VERIFICATION",
         redirectUrl: initiated.redirectUrl,
         createdByUserId: input.actorUserId,

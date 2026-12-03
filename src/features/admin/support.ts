@@ -3,6 +3,7 @@ import type { BookingStatus, SupportStatus } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
+import { signedReadUrl } from "@/lib/storage";
 import { notifyUser } from "@/features/notifications/notifications";
 
 export type SupportTicketListItem = {
@@ -58,7 +59,14 @@ export type SupportTicketDetail = {
     addressText: string;
     estimatePaisa: number;
   } | null;
-  messages: { id: string; body: string; authorName: string; authorId: string; createdAt: string }[];
+  messages: {
+    id: string;
+    body: string;
+    authorName: string;
+    authorId: string;
+    createdAt: string;
+    attachmentUrl: string | null;
+  }[];
 };
 
 export async function getSupportTicket(ticketId: string): Promise<SupportTicketDetail | null> {
@@ -114,6 +122,7 @@ export async function getSupportTicket(ticketId: string): Promise<SupportTicketD
       authorName: message.author.name || "Support",
       authorId: message.author.id,
       createdAt: message.createdAt.toISOString(),
+      attachmentUrl: message.attachmentKey ? signedReadUrl(message.attachmentKey) : null,
     })),
   };
 }

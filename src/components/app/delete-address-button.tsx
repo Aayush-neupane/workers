@@ -16,7 +16,7 @@ export function DeleteAddressButton({ id }: { id: string }) {
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4"
+        className="min-h-11 min-w-11 text-body-sm text-ink-2 underline underline-offset-4"
       >
         {en.account.deleteAddress}
       </button>
@@ -47,7 +47,7 @@ export function DeleteAddressButton({ id }: { id: string }) {
       <button
         type="button"
         onClick={() => setConfirming(false)}
-        className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4"
+        className="min-h-11 min-w-11 text-body-sm text-ink-2 underline underline-offset-4"
       >
         Cancel
       </button>

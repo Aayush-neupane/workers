@@ -31,6 +31,7 @@ export const supportTicketSchema = z.object({
 
 export const supportReplySchema = z.object({
   body: z.string().trim().min(1, "Write a reply.").max(2000),
+  attachmentKey: z.string().max(300).optional(),
 });
 
 export const supportResolveSchema = z.object({

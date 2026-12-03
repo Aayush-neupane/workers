@@ -5,6 +5,7 @@ import { AdminForbidden } from "@/components/admin/admin-forbidden";
 import { AssignWorkerForm } from "@/components/admin/assign-worker-form";
 import { BookingOfficeActions } from "@/components/admin/booking-office-actions";
 import { RefundPaymentForm } from "@/components/admin/refund-payment-form";
+import { RescheduleDecision } from "@/components/admin/reschedule-decision";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -79,7 +80,10 @@ export default async function AdminBookingDetailPage({
               </Row>
               <Row label={en.admin.detailPro}>
                 {booking.worker ? (
-                  <Link href={`/admin/workers/${booking.worker.id}` as never} className="underline underline-offset-4">
+                  <Link
+                    href={`/admin/workers/${booking.worker.id}` as never}
+                    className="inline-flex min-h-11 items-center underline underline-offset-4"
+                  >
                     {booking.worker.name}
                   </Link>
                 ) : (
@@ -243,6 +247,21 @@ export default async function AdminBookingDetailPage({
         </div>
 
         <div className="flex flex-col gap-4">
+          {booking.reschedule ? (
+            <Card className="flex flex-col gap-2 border-brick-300 bg-brick-100">
+              <h2 className="font-display text-heading text-ink">{en.admin.rescheduleTitle}</h2>
+              <p className="text-body-sm text-ink-2">
+                {booking.reschedule.requestedByName} ·{" "}
+                {formatSlotRange(
+                  new Date(booking.reschedule.slotStart),
+                  new Date(booking.reschedule.slotEnd),
+                )}
+              </p>
+              <p className="text-body-sm text-ink-2">{booking.reschedule.reason}</p>
+              <RescheduleDecision bookingId={booking.id} requestId={booking.reschedule.id} />
+            </Card>
+          ) : null}
+
           {canAssign ? (
             <Card className="flex flex-col gap-3">
               <h2 className="font-display text-heading text-ink">{en.admin.assign}</h2>

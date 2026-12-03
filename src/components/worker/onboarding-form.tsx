@@ -106,7 +106,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
     <div className="flex flex-col gap-5">
       <Card className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display text-heading text-ink">{en.worker.profileTitle}</h2>
+          <h1 className="font-display text-heading text-ink">{en.worker.profileTitle}</h1>
           <Badge tone={profile.state === "VERIFIED" ? "success" : profile.state === "REJECTED" ? "accent" : "info"}>
             {capitalize(profile.state)}
           </Badge>

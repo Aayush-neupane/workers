@@ -179,6 +179,14 @@ export type AdminBookingDetail = {
     refundedPaisa: number;
     refunds: { id: string; amountPaisa: number; reason: string; createdAt: string }[];
   }[];
+  reschedule: {
+    id: string;
+    slotStart: string;
+    slotEnd: string;
+    reason: string;
+    requestedByName: string;
+    createdAt: string;
+  } | null;
   ledger: {
     commissionPaisa: number;
     adjustmentPaisa: number;
@@ -247,6 +255,19 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
           },
         },
       },
+      rescheduleRequests: {
+        where: { status: "PENDING" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: {
+          id: true,
+          slotStart: true,
+          slotEnd: true,
+          reason: true,
+          createdAt: true,
+          requestedBy: { select: { name: true } },
+        },
+      },
     },
   });
   if (!row) return null;
@@ -312,6 +333,16 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
         createdAt: refund.createdAt.toISOString(),
       })),
     })),
+    reschedule: row.rescheduleRequests[0]
+      ? {
+          id: row.rescheduleRequests[0].id,
+          slotStart: row.rescheduleRequests[0].slotStart.toISOString(),
+          slotEnd: row.rescheduleRequests[0].slotEnd.toISOString(),
+          reason: row.rescheduleRequests[0].reason,
+          requestedByName: row.rescheduleRequests[0].requestedBy.name,
+          createdAt: row.rescheduleRequests[0].createdAt.toISOString(),
+        }
+      : null,
     ledger: row.ledger
       ? {
           commissionPaisa: row.ledger.commissionPaisa,

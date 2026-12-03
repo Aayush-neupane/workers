@@ -11,6 +11,7 @@ export type WorkerJobView = {
   slotStart: string;
   slotEnd: string;
   serviceName: string;
+  serviceSlug: string;
   ward: number;
   addressText: string | null;
   customerNote: string | null;
@@ -60,7 +61,7 @@ const eventSelect = {
   customerNote: true,
   estimatePaisa: true,
   commissionBps: true,
-  service: { select: { name: true } },
+  service: { select: { name: true, slug: true } },
   customer: { select: { phone: true } },
 } as const;
 
@@ -159,7 +160,7 @@ function toJobView(job: {
   customerNote: string;
   estimatePaisa: number;
   commissionBps: number;
-  service: { name: string };
+  service: { name: string; slug: string };
   customer: { phone: string };
 }): WorkerJobView {
   const commissionPaisa = commissionOf(job.estimatePaisa, job.commissionBps);
@@ -172,6 +173,7 @@ function toJobView(job: {
     slotStart: job.slotStart.toISOString(),
     slotEnd: job.slotEnd.toISOString(),
     serviceName: job.service.name,
+    serviceSlug: job.service.slug,
     ward: job.ward,
     addressText: accepted ? job.addressText : null,
     // The phone is revealed only once the pro is on the way.

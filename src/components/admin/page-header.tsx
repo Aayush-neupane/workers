@@ -17,9 +17,17 @@ export function AdminPageHeader({
         {intro ? <p className="max-w-[65ch] text-body-sm text-ink-2">{intro}</p> : null}
       </div>
       {action ? (
-        <Link href={action.href as never} className={buttonClasses("secondary", "sm")}>
-          {action.label}
-        </Link>
+        action.href.startsWith("/api/") ? (
+          // A file download, not an app route: a plain anchor avoids a router
+          // prefetch of the CSV response.
+          <a href={action.href} className={buttonClasses("secondary", "sm")}>
+            {action.label}
+          </a>
+        ) : (
+          <Link href={action.href as never} className={buttonClasses("secondary", "sm")}>
+            {action.label}
+          </Link>
+        )
       ) : null}
     </div>
   );

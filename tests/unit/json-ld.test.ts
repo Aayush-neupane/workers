@@ -3,6 +3,7 @@ import test from "node:test";
 import { breadcrumbJsonLd, serviceJsonLd } from "../../src/features/catalog/json-ld.ts";
 
 const service = {
+  id: "service-1",
   slug: "ceiling-fan-installation",
   name: "Ceiling fan installation",
   nameNe: "सिलिङ फ्यान जडान",

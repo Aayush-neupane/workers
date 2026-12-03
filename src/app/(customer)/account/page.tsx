@@ -4,13 +4,21 @@ import { AddressForm } from "@/components/app/address-form";
 import { DeleteAddressButton } from "@/components/app/delete-address-button";
 import { ProfileForm } from "@/components/app/profile-form";
 import { SignOutButton } from "@/components/app/sign-out-button";
+import { ReferralForm } from "@/components/rewards/referral-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { listAddresses } from "@/features/auth/addresses";
 import { getProfile } from "@/features/auth/profile";
 import { getActor } from "@/features/auth/session";
+import { getAdminSettings } from "@/features/admin/settings";
+import {
+  getReferralSummary,
+  getRewardBalance,
+  listRewardTransactions,
+} from "@/features/rewards/rewards";
 import { maskPhone } from "@/lib/format";
+import { formatDateTime } from "@/lib/time";
 import { en } from "@/i18n/en";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +48,12 @@ export default async function AccountPage() {
     listAddresses(actor.userId),
   ]);
 
+  const settings = await getAdminSettings();
+  const rewardsOn = settings.featureFlags.rewards;
+  const balance = rewardsOn ? await getRewardBalance(actor.userId) : 0;
+  const transactions = rewardsOn ? await listRewardTransactions(actor.userId) : [];
+  const referral = rewardsOn ? await getReferralSummary(actor.userId) : null;
+
   return (
     <div className="container-page flex max-w-[42rem] flex-col gap-8 py-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -56,6 +70,70 @@ export default async function AccountPage() {
         <h2 className="font-display text-heading text-ink">{en.account.detailsTitle}</h2>
         <ProfileForm name={profile.name} email={profile.email} />
       </Card>
+
+      {rewardsOn && referral ? (
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 className="font-display text-heading text-ink">{en.rewards.title}</h2>
+            <p className="text-body-sm text-ink-2">
+              {en.rewards.balance}:{" "}
+              <span className="font-mono tabular text-body font-semibold text-ink">{balance}</span>{" "}
+              {en.rewards.points}
+            </p>
+          </div>
+
+          <Card className="flex flex-col gap-3">
+            <h3 className="font-display text-heading text-ink">{en.rewards.referralTitle}</h3>
+            <p className="text-body-sm text-ink-2">{en.rewards.referralIntro}</p>
+            <ReferralForm code={referral.code} />
+          </Card>
+
+          {referral.uses.length > 0 ? (
+            <Card className="flex flex-col gap-2">
+              <h3 className="font-display text-heading text-ink">{en.rewards.usesTitle}</h3>
+              <ul className="flex flex-col gap-1">
+                {referral.uses.map((use) => (
+                  <li key={use.createdAt} className="flex items-center justify-between gap-3 text-body-sm">
+                    <span className="text-ink-2">{use.refereeName}</span>
+                    <Badge tone={use.rewarded ? "success" : "neutral"}>
+                      {use.rewarded ? en.rewards.useRewarded : en.rewards.usePending}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+
+          <Card className="flex flex-col gap-2">
+            <h3 className="font-display text-heading text-ink">{en.rewards.historyTitle}</h3>
+            <p className="text-caption text-muted">{en.rewards.earnNote}</p>
+            {transactions.length === 0 ? (
+              <p className="text-body-sm text-ink-2">{en.rewards.historyEmpty}</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-line">
+                {transactions.map((entry) => (
+                  <li key={entry.id} className="flex items-start justify-between gap-3 py-2">
+                    <div className="flex flex-col">
+                      <span className="text-body-sm text-ink">{entry.reason}</span>
+                      <span className="text-caption text-muted">
+                        {formatDateTime(new Date(entry.createdAt))}
+                      </span>
+                    </div>
+                    <span
+                      className={`font-mono tabular text-body-sm ${
+                        entry.points >= 0 ? "text-success" : "text-danger"
+                      }`}
+                    >
+                      {entry.points >= 0 ? "+" : ""}
+                      {entry.points}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </section>
+      ) : null}
 
       <section className="flex flex-col gap-4">
         <h2 className="font-display text-heading text-ink">{en.account.addressesTitle}</h2>

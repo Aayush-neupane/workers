@@ -127,7 +127,10 @@ export default async function AdminBookingsPage({
               {bookings.map((booking) => (
                 <tr key={booking.id}>
                   <Td mono>
-                    <Link href={`/admin/bookings/${booking.id}` as never} className="underline underline-offset-4">
+                    <Link
+                      href={`/admin/bookings/${booking.id}` as never}
+                      className="inline-flex min-h-11 items-center underline underline-offset-4"
+                    >
                       {booking.bookingNo}
                     </Link>
                   </Td>

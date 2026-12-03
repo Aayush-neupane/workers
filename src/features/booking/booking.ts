@@ -4,14 +4,11 @@ import type { CreateBookingInput } from "@/contracts/booking";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
+import { signedReadUrl } from "@/lib/storage";
 import { getAdminSettings } from "@/features/admin/settings";
+import { canReviewBooking } from "@/features/reviews/reviews";
 import { createLogger } from "@/lib/logger";
-import {
-  isOnSlotGrid,
-  nepalDateKey,
-  slotsForDate,
-  slotEndFor,
-} from "@/lib/time";
+import { nepalDateKey } from "@/lib/time";
 import { generateCompletionCode, hashCompletionCode, requestFingerprint, verifyCompletionCode } from "./code";
 import { offerNext } from "./dispatch";
 import {
@@ -21,6 +18,14 @@ import {
   smsWorkerAssigned,
 } from "./notify";
 import { assertTransition, canTransition, customerMayCancel, type WorkerStatusAction, WORKER_STATUS_ACTIONS } from "./state";
+import { resolveBookableSlot } from "./slots";
+import { canReschedule as bookingCanReschedule } from "./reschedule-rules";
+import {
+  awardBookingCompletion,
+  redeemRewardsAtCheckout,
+  returnRedeemedPoints,
+  rewardReferralOnFirstCompletion,
+} from "@/features/rewards/rewards";
 
 const logger = createLogger();
 
@@ -37,6 +42,17 @@ const bookingInclude = {
   },
   events: { orderBy: { createdAt: "asc" as const } },
   address: { select: { label: true, street: true, landmark: true, ward: true } },
+  review: { select: { rating: true, text: true, createdAt: true } },
+  rescheduleRequests: {
+    where: { status: "PENDING" as const },
+    orderBy: { createdAt: "desc" as const },
+    take: 1,
+    select: { id: true, slotStart: true, slotEnd: true, reason: true, requestedByUserId: true },
+  },
+  photos: {
+    orderBy: { createdAt: "asc" as const },
+    select: { id: true, kind: true, storageKey: true },
+  },
 } satisfies Prisma.BookingInclude;
 
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
@@ -52,6 +68,7 @@ export type BookingView = {
   addressLabel: string | null;
   customerNote: string;
   estimatePaisa: number;
+  discountPaisa: number;
   finalPaisa: number | null;
   paymentMethod: string;
   paymentStatus: string;
@@ -65,6 +82,17 @@ export type BookingView = {
   } | null;
   service: { slug: string; name: string; durationMinutes: number };
   events: { type: BookingEventType; note: string | null; createdAt: string }[];
+  review: { rating: number; text: string; createdAt: string } | null;
+  canReview: boolean;
+  reschedule: {
+    requestId: string;
+    slotStart: string;
+    slotEnd: string;
+    reason: string;
+    requestedByUserId: string;
+  } | null;
+  canReschedule: boolean;
+  photos: { id: string; kind: "BEFORE" | "AFTER"; url: string }[];
   createdAt: string;
 };
 
@@ -80,6 +108,7 @@ function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin"
     addressLabel: viewer.role === "customer" ? (row.address?.label ?? null) : null,
     customerNote: row.customerNote,
     estimatePaisa: row.estimatePaisa,
+    discountPaisa: row.discountPaisa,
     finalPaisa: row.finalPaisa,
     paymentMethod: row.paymentMethod,
     paymentStatus: row.paymentStatus,
@@ -99,6 +128,35 @@ function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin"
       note: event.note,
       createdAt: event.createdAt.toISOString(),
     })),
+    review: row.review
+      ? {
+          rating: row.review.rating,
+          text: row.review.text,
+          createdAt: row.review.createdAt.toISOString(),
+        }
+      : null,
+    canReview:
+      viewer.role === "customer" &&
+      canReviewBooking({
+        status: row.status,
+        completedAt: row.completedAt,
+        hasReview: Boolean(row.review),
+      }),
+    reschedule: row.rescheduleRequests[0]
+      ? {
+          requestId: row.rescheduleRequests[0].id,
+          slotStart: row.rescheduleRequests[0].slotStart.toISOString(),
+          slotEnd: row.rescheduleRequests[0].slotEnd.toISOString(),
+          reason: row.rescheduleRequests[0].reason,
+          requestedByUserId: row.rescheduleRequests[0].requestedByUserId,
+        }
+      : null,
+    canReschedule: bookingCanReschedule(row.status),
+    photos: row.photos.map((photo) => ({
+      id: photo.id,
+      kind: photo.kind,
+      url: signedReadUrl(photo.storageKey),
+    })),
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -112,7 +170,7 @@ function addressLine(address: {
   return [address.street, address.landmark, `Ward ${address.ward}`].filter(Boolean).join(", ");
 }
 
-async function nextBookingNumber(tx: Prisma.TransactionClient): Promise<string> {
+export async function nextBookingNumber(tx: Prisma.TransactionClient): Promise<string> {
   await tx.setting.upsert({
     where: { key: "booking_counter" },
     update: {},
@@ -138,6 +196,7 @@ export type CreatedBooking = {
   status: BookingStatus;
   /** Shown once, then only ever stored as a hash. */
   completionCode: string;
+  discountPaisa: number;
 };
 
 /**
@@ -149,11 +208,12 @@ export async function createBooking(input: {
   payload: CreateBookingInput;
   idempotencyKey: string;
 }): Promise<CreatedBooking> {
-  if (input.payload.paymentMethod !== "CASH") {
-    const settings = await getAdminSettings();
-    if (!settings.featureFlags.online_payments) {
-      throw new AppError("CONFLICT", "Online payments are not available yet.", 503);
-    }
+  const settings = await getAdminSettings();
+  if (input.payload.paymentMethod !== "CASH" && !settings.featureFlags.online_payments) {
+    throw new AppError("CONFLICT", "Online payments are not available yet.", 503);
+  }
+  if (input.payload.useRewards && !settings.featureFlags.rewards) {
+    throw new AppError("CONFLICT", "Rewards are not available yet.", 503);
   }
 
   const prisma = getPrisma();
@@ -163,6 +223,7 @@ export async function createBooking(input: {
     slotStart: input.payload.slotStart,
     customerNote: input.payload.customerNote ?? "",
     paymentMethod: input.payload.paymentMethod,
+    useRewards: input.payload.useRewards ? "1" : "0",
   });
 
   const existingKey = await prisma.idempotencyKey.findUnique({
@@ -196,31 +257,15 @@ export async function createBooking(input: {
   if (!service) throw new AppError("NOT_FOUND", "That service does not exist.", 404);
 
   const slotStart = new Date(input.payload.slotStart);
-  if (Number.isNaN(slotStart.getTime()) || !isOnSlotGrid(slotStart)) {
-    throw new AppError("VALIDATION", "Choose a two-hour slot.", 422, {
-      slotStart: ["Choose one of the available slots."],
-    });
+  const slot = resolveBookableSlot(slotStart, new Date());
+  if (!slot.ok) {
+    throw new AppError("VALIDATION", slot.message, 422, { slotStart: [slot.message] });
   }
-
-  const window = slotsForDate(nepalDateKey(slotStart), new Date()).find(
-    (slot) => slot.start === slotStart.toISOString(),
-  );
-  if (!window) {
-    throw new AppError("VALIDATION", "That slot is not open.", 422, {
-      slotStart: ["That slot is not open."],
-    });
-  }
-  if (!window.available) {
-    throw new AppError("CONFLICT", window.reason ?? "That slot is not available.", 422, {
-      slotStart: [window.reason ?? "That slot is not available."],
-    });
-  }
-
-  const slotEnd = slotEndFor(slotStart);
+  const slotEnd = slot.end;
   const completionCode = generateCompletionCode();
   const commissionBps = service.category.commissionBps ?? 1500;
 
-  let created: { id: string; bookingNo: string; status: BookingStatus };
+  let created: { id: string; bookingNo: string; status: BookingStatus; discountPaisa: number };
 
   try {
     created = await prisma.$transaction(async (tx) => {
@@ -256,7 +301,20 @@ export async function createBooking(input: {
         bookingNo: booking.bookingNo,
         status: booking.status,
         completionCode,
+        discountPaisa: 0,
       };
+
+      if (input.payload.useRewards) {
+        response.discountPaisa = await redeemRewardsAtCheckout(tx, {
+          userId: input.actor.userId,
+          bookingId: booking.id,
+          pricePaisa: service.basePricePaisa,
+        });
+        await tx.booking.update({
+          where: { id: booking.id },
+          data: { discountPaisa: response.discountPaisa },
+        });
+      }
 
       await tx.idempotencyKey.create({
         data: {
@@ -269,7 +327,7 @@ export async function createBooking(input: {
         },
       });
 
-      return booking;
+      return { ...booking, discountPaisa: response.discountPaisa };
     });
   } catch (error) {
     if (isUniqueViolation(error, "key")) {
@@ -303,7 +361,13 @@ export async function createBooking(input: {
     code: completionCode,
   });
 
-  return { bookingId: created.id, bookingNo: created.bookingNo, status: created.status, completionCode };
+  return {
+    bookingId: created.id,
+    bookingNo: created.bookingNo,
+    status: created.status,
+    completionCode,
+    discountPaisa: created.discountPaisa,
+  };
 }
 
 function isUniqueViolation(error: unknown, field: string): boolean {
@@ -395,6 +459,10 @@ export async function cancelBooking(input: {
         actorUserId: input.userId,
         note: input.reason,
       },
+    });
+    await returnRedeemedPoints(tx, {
+      userId: booking.customerId,
+      bookingId: booking.id,
     });
     if (isAdmin) {
       await writeAudit(tx, {
@@ -494,6 +562,7 @@ export async function completeBooking(input: {
         status: true,
         completionCodeHash: true,
         estimatePaisa: true,
+        discountPaisa: true,
         commissionBps: true,
         paymentMethod: true,
         paymentStatus: true,
@@ -536,13 +605,25 @@ export async function completeBooking(input: {
     });
 
     // The commission row is written in the same transaction as COMPLETED.
+    // Loyalty discounts are platform-funded, so commission is on the net price.
+    const netPaisa = Math.max(0, booking.estimatePaisa - booking.discountPaisa);
     await tx.commissionLedger.create({
       data: {
         bookingId: booking.id,
         workerId: worker.id,
-        grossPaisa: booking.estimatePaisa,
-        commissionPaisa: Math.round((booking.estimatePaisa * booking.commissionBps) / 10_000),
+        grossPaisa: netPaisa,
+        commissionPaisa: Math.round((netPaisa * booking.commissionBps) / 10_000),
       },
+    });
+
+    await awardBookingCompletion(tx, {
+      userId: booking.customer.id,
+      bookingId: booking.id,
+      totalPaisa: netPaisa,
+    });
+    await rewardReferralOnFirstCompletion(tx, {
+      userId: booking.customer.id,
+      bookingId: booking.id,
     });
 
     return {

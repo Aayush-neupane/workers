@@ -1,0 +1,628 @@
+import "server-only";
+import type { PricingModel, QuoteStatus } from "@prisma/client";
+import type {
+  CreateQuoteInput,
+  QuoteDecisionInput,
+  QuoteProposalInput,
+} from "@/contracts/quotes";
+import { getPrisma } from "@/lib/db";
+import { AppError } from "@/lib/errors";
+import { writeAudit } from "@/lib/audit";
+import { getAdminSettings } from "@/features/admin/settings";
+import { notifyUser } from "@/features/notifications/notifications";
+import { generateCompletionCode, hashCompletionCode } from "@/features/booking/code";
+import { nextBookingNumber } from "@/features/booking/booking";
+import { resolveBookableSlot } from "@/features/booking/slots";
+
+const QUOTE_PRICING: PricingModel[] = ["INSPECTION_QUOTE", "CUSTOM_QUOTE"];
+
+function addressLine(address: {
+  street: string;
+  landmark: string | null;
+  ward: number;
+}): string {
+  return [address.street, address.landmark, `Ward ${address.ward}`].filter(Boolean).join(", ");
+}
+
+async function notifyOffice(input: { href: string; title: string; body: string }): Promise<void> {
+  const admins = await getPrisma().user.findMany({
+    where: { isActive: true, roles: { some: { role: { in: ["ADMIN", "SUPERADMIN"] } } } },
+    select: { id: true },
+  });
+  await Promise.all(
+    admins.map((admin) =>
+      notifyUser({
+        userId: admin.id,
+        type: "quote_update",
+        title: input.title,
+        body: input.body,
+        href: input.href,
+      }),
+    ),
+  );
+}
+
+export async function createQuoteRequest(input: {
+  userId: string;
+  payload: CreateQuoteInput;
+}): Promise<{ quoteId: string }> {
+  const settings = await getAdminSettings();
+  if (!settings.featureFlags.quotes) {
+    throw new AppError("CONFLICT", "Quote requests are not open yet.", 503);
+  }
+
+  const prisma = getPrisma();
+  const [address, service] = await Promise.all([
+    prisma.address.findFirst({ where: { id: input.payload.addressId, userId: input.userId } }),
+    prisma.service.findFirst({
+      where: { slug: input.payload.serviceSlug, isActive: true },
+      select: { id: true, name: true, pricingModel: true },
+    }),
+  ]);
+  if (!address) {
+    throw new AppError("VALIDATION", "Choose one of your saved addresses.", 422, {
+      addressId: ["That address is not yours."],
+    });
+  }
+  if (!service) throw new AppError("NOT_FOUND", "That service does not exist.", 404);
+  if (!QUOTE_PRICING.includes(service.pricingModel)) {
+    throw new AppError("VALIDATION", "This service is booked at a fixed price.", 422);
+  }
+
+  const slotStart = new Date(input.payload.slotStart);
+  const slot = resolveBookableSlot(slotStart, new Date());
+  if (!slot.ok) {
+    throw new AppError("VALIDATION", slot.message, 422, { slotStart: [slot.message] });
+  }
+
+  const quote = await prisma.quoteRequest.create({
+    data: {
+      customerId: input.userId,
+      serviceId: service.id,
+      title: input.payload.title,
+      description: input.payload.description,
+      slotStart,
+      slotEnd: slot.end,
+      ward: address.ward,
+      addressText: addressLine(address),
+    },
+    select: { id: true },
+  });
+
+  await notifyOffice({
+    href: `/admin/quotes`,
+    title: "New quote request",
+    body: `${service.name} in Ward ${address.ward}: ${input.payload.title}`,
+  });
+
+  return { quoteId: quote.id };
+}
+
+export type CustomerQuoteSummary = {
+  id: string;
+  title: string;
+  serviceName: string;
+  status: QuoteStatus;
+  slotStart: string;
+  slotEnd: string;
+  proposalCount: number;
+  createdAt: string;
+};
+
+export async function listCustomerQuotes(userId: string): Promise<CustomerQuoteSummary[]> {
+  const rows = await getPrisma().quoteRequest.findMany({
+    where: { customerId: userId },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      slotStart: true,
+      slotEnd: true,
+      createdAt: true,
+      service: { select: { name: true } },
+      _count: { select: { proposals: true } },
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    serviceName: row.service.name,
+    status: row.status,
+    slotStart: row.slotStart.toISOString(),
+    slotEnd: row.slotEnd.toISOString(),
+    proposalCount: row._count.proposals,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+export type CustomerQuoteDetail = {
+  id: string;
+  title: string;
+  description: string;
+  status: QuoteStatus;
+  slotStart: string;
+  slotEnd: string;
+  ward: number;
+  addressText: string;
+  serviceName: string;
+  bookingId: string | null;
+  proposals: {
+    id: string;
+    pricePaisa: number;
+    scope: string;
+    availability: string;
+    status: string;
+    workerName: string;
+    ratingAvg: number | null;
+    ratingCount: number;
+    completedJobs: number;
+  }[];
+};
+
+export async function getCustomerQuote(
+  quoteId: string,
+  userId: string,
+): Promise<CustomerQuoteDetail | null> {
+  const row = await getPrisma().quoteRequest.findFirst({
+    where: { id: quoteId, customerId: userId },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      status: true,
+      slotStart: true,
+      slotEnd: true,
+      ward: true,
+      addressText: true,
+      bookingId: true,
+      service: { select: { name: true } },
+      proposals: {
+        where: { status: { in: ["APPROVED", "ACCEPTED"] } },
+        orderBy: { pricePaisa: "asc" },
+        select: {
+          id: true,
+          pricePaisa: true,
+          scope: true,
+          availability: true,
+          status: true,
+          worker: {
+            select: {
+              displayName: true,
+              ratingAvg: true,
+              ratingCount: true,
+              completedJobs: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!row) return null;
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    status: row.status,
+    slotStart: row.slotStart.toISOString(),
+    slotEnd: row.slotEnd.toISOString(),
+    ward: row.ward,
+    addressText: row.addressText,
+    serviceName: row.service.name,
+    bookingId: row.bookingId,
+    proposals: row.proposals.map((proposal) => ({
+      id: proposal.id,
+      pricePaisa: proposal.pricePaisa,
+      scope: proposal.scope,
+      availability: proposal.availability,
+      status: proposal.status,
+      workerName: proposal.worker.displayName,
+      ratingAvg: proposal.worker.ratingAvg,
+      ratingCount: proposal.worker.ratingCount,
+      completedJobs: proposal.worker.completedJobs,
+    })),
+  };
+}
+
+export type WorkerQuoteRequest = {
+  id: string;
+  title: string;
+  description: string;
+  ward: number;
+  addressText: string;
+  slotStart: string;
+  slotEnd: string;
+  serviceName: string;
+  createdAt: string;
+  proposal: { pricePaisa: number; status: string } | null;
+};
+
+export async function listWorkerQuoteRequests(userId: string): Promise<WorkerQuoteRequest[]> {
+  const prisma = getPrisma();
+  const profile = await prisma.workerProfile.findUnique({
+    where: { userId },
+    select: {
+      id: true,
+      verificationState: true,
+      isActive: true,
+      services: { select: { serviceId: true } },
+    },
+  });
+  if (!profile || !profile.isActive || profile.verificationState !== "VERIFIED") return [];
+
+  const serviceIds = profile.services.map((row) => row.serviceId);
+  if (serviceIds.length === 0) return [];
+
+  const rows = await prisma.quoteRequest.findMany({
+    where: {
+      serviceId: { in: serviceIds },
+      status: { in: ["OPEN", "QUOTED"] },
+      customerId: { not: userId },
+      slotStart: { gt: new Date() },
+    },
+    orderBy: { createdAt: "asc" },
+    take: 20,
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      ward: true,
+      addressText: true,
+      slotStart: true,
+      slotEnd: true,
+      createdAt: true,
+      service: { select: { name: true } },
+      proposals: {
+        where: { workerId: profile.id },
+        select: { pricePaisa: true, status: true },
+      },
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    ward: row.ward,
+    addressText: row.addressText,
+    slotStart: row.slotStart.toISOString(),
+    slotEnd: row.slotEnd.toISOString(),
+    serviceName: row.service.name,
+    createdAt: row.createdAt.toISOString(),
+    proposal: row.proposals[0] ?? null,
+  }));
+}
+
+export async function submitQuoteProposal(input: {
+  userId: string;
+  quoteId: string;
+  payload: QuoteProposalInput;
+}): Promise<{ proposalId: string; status: "PENDING" | "APPROVED" }> {
+  const settings = await getAdminSettings();
+  if (!settings.featureFlags.quotes) {
+    throw new AppError("CONFLICT", "Quote requests are not open yet.", 503);
+  }
+
+  const prisma = getPrisma();
+  const profile = await prisma.workerProfile.findUnique({
+    where: { userId: input.userId },
+    select: { id: true, verificationState: true, isActive: true },
+  });
+  if (!profile || !profile.isActive || profile.verificationState !== "VERIFIED") {
+    throw new AppError("FORBIDDEN", "Only verified pros can quote.", 403);
+  }
+
+  const quote = await prisma.quoteRequest.findUnique({
+    where: { id: input.quoteId },
+    select: {
+      id: true,
+      customerId: true,
+      serviceId: true,
+      title: true,
+      status: true,
+      service: { select: { name: true } },
+    },
+  });
+  if (!quote) throw new AppError("NOT_FOUND", "That quote request does not exist.", 404);
+  if (quote.customerId === input.userId) {
+    throw new AppError("FORBIDDEN", "You cannot quote your own request.", 403);
+  }
+  if (quote.status !== "OPEN" && quote.status !== "QUOTED") {
+    throw new AppError("CONFLICT", "That request is closed.", 409);
+  }
+
+  const offersService = await prisma.workerService.findUnique({
+    where: { workerId_serviceId: { workerId: profile.id, serviceId: quote.serviceId } },
+    select: { id: true },
+  });
+  if (!offersService) {
+    throw new AppError("FORBIDDEN", "This service is not on your profile.", 403);
+  }
+
+  const status = input.payload.pricePaisa > settings.quoteThresholdPaisa ? "PENDING" : "APPROVED";
+  const proposal = await prisma.$transaction(async (tx) => {
+    const created = await tx.quoteProposal.create({
+      data: {
+        quoteRequestId: quote.id,
+        workerId: profile.id,
+        pricePaisa: input.payload.pricePaisa,
+        scope: input.payload.scope,
+        availability: input.payload.availability,
+        status,
+      },
+      select: { id: true },
+    });
+    await tx.quoteRequest.update({ where: { id: quote.id }, data: { status: "QUOTED" } });
+    return created;
+  });
+
+  if (status === "PENDING") {
+    await notifyOffice({
+      href: "/admin/quotes",
+      title: "Quote needs approval",
+      body: `${quote.service.name}: a pro quoted above the threshold.`,
+    });
+  } else {
+    await notifyUser({
+      userId: quote.customerId,
+      type: "quote_update",
+      title: "A pro quoted your request",
+      body: `${quote.title}: a quote is ready to review.`,
+      href: `/quotes/${quote.id}`,
+    });
+  }
+
+  return { proposalId: proposal.id, status };
+}
+
+export type PendingQuoteProposal = {
+  id: string;
+  pricePaisa: number;
+  scope: string;
+  availability: string;
+  createdAt: string;
+  workerName: string;
+  requestId: string;
+  requestTitle: string;
+  serviceName: string;
+  customerName: string;
+};
+
+export async function listPendingQuoteProposals(): Promise<PendingQuoteProposal[]> {
+  const rows = await getPrisma().quoteProposal.findMany({
+    where: { status: "PENDING" },
+    orderBy: { createdAt: "asc" },
+    take: 50,
+    select: {
+      id: true,
+      pricePaisa: true,
+      scope: true,
+      availability: true,
+      createdAt: true,
+      worker: { select: { displayName: true } },
+      quoteRequest: {
+        select: {
+          id: true,
+          title: true,
+          customer: { select: { name: true } },
+          service: { select: { name: true } },
+        },
+      },
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    pricePaisa: row.pricePaisa,
+    scope: row.scope,
+    availability: row.availability,
+    createdAt: row.createdAt.toISOString(),
+    workerName: row.worker.displayName,
+    requestId: row.quoteRequest.id,
+    requestTitle: row.quoteRequest.title,
+    serviceName: row.quoteRequest.service.name,
+    customerName: row.quoteRequest.customer.name,
+  }));
+}
+
+export async function decideQuoteProposal(input: {
+  actorUserId: string;
+  proposalId: string;
+  payload: QuoteDecisionInput;
+}): Promise<{ status: "APPROVED" | "REJECTED" }> {
+  const prisma = getPrisma();
+  const proposal = await prisma.quoteProposal.findUnique({
+    where: { id: input.proposalId },
+    select: {
+      id: true,
+      status: true,
+      quoteRequestId: true,
+      worker: { select: { userId: true } },
+      quoteRequest: {
+        select: {
+          id: true,
+          title: true,
+          customerId: true,
+          service: { select: { name: true } },
+        },
+      },
+    },
+  });
+  if (!proposal) throw new AppError("NOT_FOUND", "That proposal does not exist.", 404);
+  if (proposal.status !== "PENDING") {
+    throw new AppError("CONFLICT", "That proposal was already decided.", 409);
+  }
+
+  const approve = input.payload.action === "approve";
+  await prisma.quoteProposal.update({
+    where: { id: proposal.id },
+    data: {
+      status: approve ? "APPROVED" : "REJECTED",
+      approvedByUserId: input.actorUserId,
+    },
+  });
+
+  await writeAudit(prisma, {
+    actorUserId: input.actorUserId,
+    action: "QUOTE_PROPOSAL_DECIDE",
+    entityType: "quote_proposal",
+    entityId: proposal.id,
+    reason: input.payload.note ?? null,
+    metadata: { decision: approve ? "approved" : "rejected" },
+  });
+
+  if (approve) {
+    await notifyUser({
+      userId: proposal.quoteRequest.customerId,
+      type: "quote_update",
+      title: "A pro quoted your request",
+      body: `${proposal.quoteRequest.title}: a quote is ready to review.`,
+      href: `/quotes/${proposal.quoteRequest.id}`,
+    });
+  } else {
+    await notifyUser({
+      userId: proposal.worker.userId,
+      type: "quote_update",
+      title: "Quote declined",
+      body: `${proposal.quoteRequest.title}: the office declined this quote.`,
+      href: "/worker/jobs",
+    });
+  }
+
+  return { status: approve ? "APPROVED" : "REJECTED" };
+}
+
+const BUSY_STATUSES = [
+  "REQUESTED",
+  "AWAITING_WORKER",
+  "CONFIRMED",
+  "EN_ROUTE",
+  "IN_PROGRESS",
+  "AWAITING_CONFIRMATION",
+  "COMPLETED",
+  "DISPUTED",
+] as const;
+
+export async function acceptQuoteProposal(input: {
+  userId: string;
+  quoteId: string;
+  proposalId: string;
+}): Promise<{ bookingId: string; bookingNo: string; completionCode: string }> {
+  const prisma = getPrisma();
+  const quote = await prisma.quoteRequest.findFirst({
+    where: { id: input.quoteId, customerId: input.userId },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      status: true,
+      slotStart: true,
+      slotEnd: true,
+      ward: true,
+      addressText: true,
+      serviceId: true,
+      service: { select: { name: true, category: { select: { commissionBps: true } } } },
+    },
+  });
+  if (!quote) throw new AppError("NOT_FOUND", "That quote request does not exist.", 404);
+  if (quote.status === "ACCEPTED") {
+    throw new AppError("CONFLICT", "You already accepted a quote for this request.", 409);
+  }
+  if (quote.status === "CANCELLED") {
+    throw new AppError("CONFLICT", "That request was cancelled.", 409);
+  }
+
+  const proposal = await prisma.quoteProposal.findFirst({
+    where: { id: input.proposalId, quoteRequestId: quote.id },
+    select: { id: true, pricePaisa: true, status: true, workerId: true, worker: { select: { userId: true } } },
+  });
+  if (!proposal) throw new AppError("NOT_FOUND", "That quote does not exist.", 404);
+  if (proposal.status !== "APPROVED") {
+    throw new AppError("CONFLICT", "That quote is not ready to accept.", 409);
+  }
+
+  const slot = resolveBookableSlot(quote.slotStart, new Date());
+  if (!slot.ok) {
+    throw new AppError("CONFLICT", "That time has passed. Ask the office for a new time.", 422);
+  }
+
+  const clash = await prisma.booking.findFirst({
+    where: {
+      status: { in: [...BUSY_STATUSES] },
+      slotStart: { lt: quote.slotEnd },
+      slotEnd: { gt: quote.slotStart },
+      OR: [{ customerId: input.userId }, { workerId: proposal.workerId }],
+    },
+    select: { bookingNo: true },
+  });
+  if (clash) {
+    throw new AppError("CONFLICT", "That time is no longer free. Ask the office for a new time.", 422);
+  }
+
+  const completionCode = generateCompletionCode();
+  const commissionBps = quote.service.category.commissionBps ?? 1500;
+
+  const created = await prisma.$transaction(async (tx) => {
+    const claimedProposal = await tx.quoteProposal.updateMany({
+      where: { id: proposal.id, status: "APPROVED" },
+      data: { status: "ACCEPTED" },
+    });
+    if (claimedProposal.count !== 1) {
+      throw new AppError("CONFLICT", "That quote was just taken.", 409);
+    }
+    const claimedQuote = await tx.quoteRequest.updateMany({
+      where: { id: quote.id, status: { in: ["OPEN", "QUOTED"] } },
+      data: { status: "ACCEPTED" },
+    });
+    if (claimedQuote.count !== 1) {
+      throw new AppError("CONFLICT", "That request was already decided.", 409);
+    }
+    await tx.quoteProposal.updateMany({
+      where: { quoteRequestId: quote.id, id: { not: proposal.id }, status: { in: ["PENDING", "APPROVED"] } },
+      data: { status: "REJECTED" },
+    });
+
+    const bookingNo = await nextBookingNumber(tx);
+    const booking = await tx.booking.create({
+      data: {
+        bookingNo,
+        customerId: input.userId,
+        serviceId: quote.serviceId,
+        workerId: proposal.workerId,
+        addressText: quote.addressText,
+        ward: quote.ward,
+        slotStart: quote.slotStart,
+        slotEnd: quote.slotEnd,
+        status: "CONFIRMED",
+        estimatePaisa: proposal.pricePaisa,
+        commissionBps,
+        paymentMethod: "CASH",
+        completionCodeHash: hashCompletionCode(completionCode),
+        customerNote: quote.title,
+        assignedAt: new Date(),
+        events: {
+          create: [
+            { type: "CREATED", actorUserId: input.userId, note: "From an accepted quote" },
+            { type: "ASSIGNED", actorUserId: input.userId, note: proposal.workerId },
+          ],
+        },
+      },
+      select: { id: true, bookingNo: true },
+    });
+    await tx.quoteRequest.update({
+      where: { id: quote.id },
+      data: { bookingId: booking.id },
+    });
+    return booking;
+  });
+
+  await notifyUser({
+    userId: proposal.worker.userId,
+    type: "quote_update",
+    title: "Quote accepted",
+    body: `${quote.service.name}: the customer accepted your quote. Check your jobs.`,
+    href: "/worker/jobs",
+    bookingId: created.id,
+  });
+
+  return { bookingId: created.id, bookingNo: created.bookingNo, completionCode };
+}

@@ -8,6 +8,7 @@ const ITEMS: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin", label: en.admin.nav.dashboard, permission: "dashboard.view" },
   { href: "/admin/bookings", label: en.admin.nav.bookings, permission: "bookings.view" },
   { href: "/admin/dispatch", label: en.admin.nav.dispatch, permission: "bookings.assign" },
+  { href: "/admin/quotes", label: en.admin.nav.quotes, permission: "bookings.view" },
   { href: "/admin/workers", label: en.admin.nav.workers, permission: "workers.view" },
   { href: "/admin/verification", label: en.admin.nav.verification, permission: "workers.verify" },
   { href: "/admin/catalog", label: en.admin.nav.catalog, permission: "catalog.view" },

@@ -82,7 +82,7 @@ export default async function AdminSupportPage({
                   <Td>
                     <Link
                       href={`/admin/support/${ticket.id}` as never}
-                      className="underline underline-offset-4"
+                      className="inline-flex min-h-11 items-center underline underline-offset-4"
                     >
                       {ticket.subject}
                     </Link>

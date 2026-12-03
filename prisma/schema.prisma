@@ -58,27 +58,34 @@ enum ConsentKind {
 
 /// One row per person. Phone is the identity; email is optional.
 model User {
-  id                String             @id @default(uuid())
-  phone             String             @unique
-  email             String?            @unique
-  name              String             @default("")
-  isActive          Boolean            @default(true)
-  phoneVerifiedAt   DateTime?
-  mfaSecret         String?
-  mfaEnabledAt      DateTime?
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
-  roles             UserRole[]
-  sessions          Session[]
-  otpCodes          OtpCode[]
-  addresses         Address[]
-  consents          ConsentRecord[]
-  bookings          Booking[]          @relation("CustomerBookings")
-  worker            WorkerProfile?
-  supportTickets    SupportTicket[]
-  supportMessages   SupportMessage[]
-  notifications     Notification[]
-  pushSubscriptions PushSubscription[]
+  id                  String              @id @default(uuid())
+  phone               String              @unique
+  email               String?             @unique
+  name                String              @default("")
+  isActive            Boolean             @default(true)
+  phoneVerifiedAt     DateTime?
+  mfaSecret           String?
+  mfaEnabledAt        DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  roles               UserRole[]
+  sessions            Session[]
+  otpCodes            OtpCode[]
+  addresses           Address[]
+  consents            ConsentRecord[]
+  bookings            Booking[]           @relation("CustomerBookings")
+  worker              WorkerProfile?
+  supportTickets      SupportTicket[]
+  supportMessages     SupportMessage[]
+  notifications       Notification[]
+  pushSubscriptions   PushSubscription[]
+  reviewsWritten      Review[]            @relation("CustomerReviews")
+  reschedulesAsked    RescheduleRequest[] @relation("RescheduleRequester")
+  reschedulesReviewed RescheduleRequest[] @relation("RescheduleReviewer")
+  rewards             RewardLedger[]
+  referralCode        ReferralCode?
+  referralUse         ReferralUse?
+  quoteRequests       QuoteRequest[]
 
   @@map("users")
 }
@@ -204,6 +211,7 @@ model Service {
   category        Category        @relation(fields: [categoryId], references: [id])
   workerServices  WorkerService[]
   bookings        Booking[]
+  quoteRequests   QuoteRequest[]
 
   @@index([categoryId, isActive])
   @@index([isActive, sortOrder])
@@ -256,6 +264,7 @@ enum BookingEventType {
   NO_SHOW
   ESCALATED
   CODE_REJECTED
+  RESCHEDULED
   NOTE
 }
 
@@ -289,6 +298,9 @@ model WorkerProfile {
   adjustments       CommissionAdjustment[]
   settlements       Settlement[]
   invites           WorkerInvite[]
+  reviews           Review[]
+  quoteProposals    QuoteProposal[]
+  bookingPhotos     BookingPhoto[]
 
   @@index([verificationState, isActive])
   @@map("worker_profiles")
@@ -422,13 +434,14 @@ model SupportTicket {
 }
 
 model SupportMessage {
-  id           String        @id @default(uuid())
-  ticketId     String
-  authorUserId String
-  body         String
-  createdAt    DateTime      @default(now())
-  ticket       SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  author       User          @relation(fields: [authorUserId], references: [id])
+  id            String        @id @default(uuid())
+  ticketId      String
+  authorUserId  String
+  body          String
+  attachmentKey String?
+  createdAt     DateTime      @default(now())
+  ticket        SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author        User          @relation(fields: [authorUserId], references: [id])
 
   @@index([ticketId, createdAt])
   @@map("support_messages")
@@ -477,6 +490,7 @@ model Booking {
   status             BookingStatus          @default(REQUESTED)
   estimatePaisa      Int
   finalPaisa         Int?
+  discountPaisa      Int                    @default(0)
   commissionBps      Int                    @default(1500)
   paymentMethod      String                 @default("CASH")
   paymentStatus      String                 @default("UNPAID")
@@ -499,6 +513,10 @@ model Booking {
   refunds            Refund[]
   adjustments        CommissionAdjustment[]
   notifications      Notification[]
+  review             Review?
+  rescheduleRequests RescheduleRequest[]
+  photos             BookingPhoto[]
+  quoteRequest       QuoteRequest?
 
   @@index([customerId, slotStart])
   @@index([workerId, slotStart])
@@ -658,4 +676,182 @@ model PushSubscription {
 
   @@index([userId, revokedAt])
   @@map("push_subscriptions")
+}
+
+/// One verified review per completed booking.
+model Review {
+  id         String        @id @default(uuid())
+  bookingId  String        @unique
+  workerId   String
+  customerId String
+  rating     Int
+  text       String        @default("")
+  createdAt  DateTime      @default(now())
+  booking    Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  worker     WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  customer   User          @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([workerId, createdAt])
+  @@map("reviews")
+}
+
+enum RescheduleStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+/// A customer or assigned pro asks the office to move a booking.
+model RescheduleRequest {
+  id                String           @id @default(uuid())
+  bookingId         String
+  requestedByUserId String
+  slotStart         DateTime
+  slotEnd           DateTime
+  reason            String
+  status            RescheduleStatus @default(PENDING)
+  reviewedByUserId  String?
+  reviewNote        String?
+  createdAt         DateTime         @default(now())
+  resolvedAt        DateTime?
+  booking           Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  requestedBy       User             @relation("RescheduleRequester", fields: [requestedByUserId], references: [id])
+  reviewedBy        User?            @relation("RescheduleReviewer", fields: [reviewedByUserId], references: [id])
+
+  @@index([bookingId, status])
+  @@index([status, createdAt])
+  @@map("reschedule_requests")
+}
+
+enum QuoteStatus {
+  OPEN
+  QUOTED
+  ACCEPTED
+  CANCELLED
+}
+
+/// Customer asks for an inspection/quote. Photos are storage keys.
+model QuoteRequest {
+  id          String          @id @default(uuid())
+  customerId  String
+  serviceId   String
+  title       String
+  description String
+  photos      String[]        @default([])
+  slotStart   DateTime
+  slotEnd     DateTime
+  ward        Int
+  addressText String
+  status      QuoteStatus     @default(OPEN)
+  bookingId   String?         @unique
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  customer    User            @relation(fields: [customerId], references: [id])
+  service     Service         @relation(fields: [serviceId], references: [id])
+  booking     Booking?        @relation(fields: [bookingId], references: [id])
+  proposals   QuoteProposal[]
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@map("quote_requests")
+}
+
+enum QuoteProposalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ACCEPTED
+}
+
+/// A pro's price for an open quote request. Above the settings threshold it
+/// needs office approval before the customer can accept it.
+model QuoteProposal {
+  id               String              @id @default(uuid())
+  quoteRequestId   String
+  workerId         String
+  pricePaisa       Int
+  scope            String              @default("")
+  availability     String              @default("")
+  status           QuoteProposalStatus @default(PENDING)
+  approvedByUserId String?
+  createdAt        DateTime            @default(now())
+  quoteRequest     QuoteRequest        @relation(fields: [quoteRequestId], references: [id], onDelete: Cascade)
+  worker           WorkerProfile       @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([quoteRequestId, workerId])
+  @@index([quoteRequestId, status])
+  @@map("quote_proposals")
+}
+
+enum BookingPhotoKind {
+  BEFORE
+  AFTER
+}
+
+/// Before/after job photos. Storage keys only; files stay private.
+model BookingPhoto {
+  id          String           @id @default(uuid())
+  bookingId   String
+  workerId    String
+  kind        BookingPhotoKind
+  storageKey  String
+  contentType String
+  createdAt   DateTime         @default(now())
+  booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  worker      WorkerProfile    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, kind, createdAt])
+  @@map("booking_photos")
+}
+
+enum RewardKind {
+  EARN
+  REDEEM
+  REVERSE
+  BONUS
+}
+
+/// Append-only loyalty ledger. One earn per booking, one redemption per booking.
+model RewardLedger {
+  id           String     @id @default(uuid())
+  userId       String
+  points       Int
+  kind         RewardKind
+  reason       String     @default("")
+  refBookingId String?
+  createdAt    DateTime   @default(now())
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, refBookingId, kind])
+  @@index([userId, createdAt])
+  @@map("reward_ledger")
+}
+
+/// One referral code per customer. Codes are generated, never chosen.
+model ReferralCode {
+  id          String        @id @default(uuid())
+  code        String        @unique
+  ownerUserId String        @unique
+  maxUses     Int           @default(10)
+  createdAt   DateTime      @default(now())
+  owner       User          @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  uses        ReferralUse[]
+
+  @@map("referral_codes")
+}
+
+/// A new customer redeemed a code. The bonus pays out after their first job.
+model ReferralUse {
+  id             String       @id @default(uuid())
+  referralCodeId String
+  refereeUserId  String       @unique
+  rewarded       Boolean      @default(false)
+  bonusPoints    Int          @default(50)
+  createdAt      DateTime     @default(now())
+  referralCode   ReferralCode @relation(fields: [referralCodeId], references: [id], onDelete: Cascade)
+  referee        User         @relation(fields: [refereeUserId], references: [id], onDelete: Cascade)
+
+  @@index([referralCodeId])
+  @@map("referral_uses")
 }

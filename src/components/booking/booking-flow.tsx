@@ -10,6 +10,7 @@ import { en } from "@/i18n/en";
 import { getJson } from "@/lib/client-api";
 import { formatNpr, formatDuration } from "@/lib/money";
 import { formatDay } from "@/lib/time";
+import { discountForPoints, REDEEM_POINTS } from "@/features/rewards/rules";
 
 type Slot = {
   start: string;
@@ -43,12 +44,14 @@ export function BookingFlow({
   defaultDate,
   initialDates,
   initialSlots,
+  rewardBalance,
 }: {
   service: ServiceProps;
   addresses: AddressView[];
   defaultDate: string;
   initialDates: string[];
   initialSlots: Slot[];
+  rewardBalance: number;
 }) {
   const [step, setStep] = useState(1);
   const [date, setDate] = useState(defaultDate);
@@ -60,6 +63,7 @@ export function BookingFlow({
     addresses.find((address) => address.isDefault)?.id ?? addresses[0]?.id ?? null,
   );
   const [note, setNote] = useState("");
+  const [useRewards, setUseRewards] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedResponse | null>(null);
@@ -87,6 +91,9 @@ export function BookingFlow({
     [slots, slotStart],
   );
   const selectedAddress = addresses.find((address) => address.id === addressId) ?? null;
+  const rewardsAvailable = rewardBalance >= REDEEM_POINTS;
+  const discountPaisa = useRewards ? discountForPoints(rewardBalance, service.basePricePaisa) : 0;
+  const totalPaisa = Math.max(0, service.basePricePaisa - discountPaisa);
 
   const canContinue = step === 1 || (step === 2 && Boolean(selectedSlot) && Boolean(selectedAddress));
 
@@ -104,6 +111,7 @@ export function BookingFlow({
         slotStart: selectedSlot.start,
         customerNote: note.trim() || undefined,
         paymentMethod: "CASH",
+        useRewards,
       }),
     });
     const payload: unknown = await response.json().catch(() => null);
@@ -350,11 +358,28 @@ export function BookingFlow({
                 <dt className="text-body-sm text-ink-2">{en.booking.paymentLabel}</dt>
                 <dd className="text-right text-body-sm font-medium text-ink">{en.booking.paymentCash}</dd>
               </div>
+              {rewardsAvailable ? (
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-line bg-surface-2 p-3">
+                  <input
+                    type="checkbox"
+                    className="size-5"
+                    checked={useRewards}
+                    onChange={(event) => setUseRewards(event.target.checked)}
+                  />
+                  <span className="text-body-sm text-ink">{en.booking.useRewards}</span>
+                </label>
+              ) : null}
+              {discountPaisa > 0 ? (
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="text-body-sm text-ink-2">{en.booking.rewardsDiscount}</dt>
+                  <dd className="text-right text-body-sm font-medium text-success">
+                    −{formatNpr(discountPaisa)}
+                  </dd>
+                </div>
+              ) : null}
               <div className="flex items-start justify-between gap-4 border-t border-line pt-3">
                 <dt className="text-body font-medium text-ink">{en.booking.totalLabel}</dt>
-                <dd className="font-mono tabular text-price text-ink">
-                  {formatNpr(service.basePricePaisa)}
-                </dd>
+                <dd className="font-mono tabular text-price text-ink">{formatNpr(totalPaisa)}</dd>
               </div>
             </dl>
 
@@ -385,7 +410,7 @@ export function BookingFlow({
         <div className="flex flex-col">
           <span className="text-caption text-muted">{en.booking.totalLabel}</span>
           <span className="font-mono tabular text-body font-semibold text-ink">
-            {formatNpr(service.basePricePaisa)}
+            {formatNpr(totalPaisa)}
           </span>
         </div>
 

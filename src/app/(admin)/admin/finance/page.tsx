@@ -100,7 +100,7 @@ export default async function AdminFinancePage() {
                     <Td mono>
                       <Link
                         href={`/admin/bookings/${entry.bookingId}` as never}
-                        className="underline underline-offset-4"
+                        className="inline-flex min-h-11 items-center underline underline-offset-4"
                       >
                         {entry.bookingNo}
                       </Link>
@@ -128,7 +128,7 @@ export default async function AdminFinancePage() {
                 <li key={entry.id} className="rounded-card border border-line bg-surface p-3">
                   <Link
                     href={`/admin/bookings/${entry.bookingId}` as never}
-                    className="mono-label underline underline-offset-4"
+                    className="mono-label inline-flex min-h-11 items-center underline underline-offset-4"
                   >
                     {entry.bookingNo}
                   </Link>

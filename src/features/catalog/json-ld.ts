@@ -30,7 +30,11 @@ export function localBusinessJsonLd(origin: string) {
   };
 }
 
-export function serviceJsonLd(service: CatalogService, origin: string) {
+export function serviceJsonLd(
+  service: CatalogService,
+  origin: string,
+  rating?: { average: number | null; count: number; reviews: { rating: number; text: string; createdAt: string }[] },
+) {
   const url = `${origin}/services/${service.slug}`;
 
   return {
@@ -49,6 +53,22 @@ export function serviceJsonLd(service: CatalogService, origin: string) {
       availability: "https://schema.org/InStock",
       url,
     },
+    ...(rating && rating.count > 0 && rating.average !== null
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Number(rating.average.toFixed(1)),
+            reviewCount: rating.count,
+          },
+          review: rating.reviews.map((item) => ({
+            "@type": "Review",
+            reviewRating: { "@type": "Rating", ratingValue: item.rating },
+            reviewBody: item.text,
+            datePublished: item.createdAt.slice(0, 10),
+            author: { "@type": "Person", name: "Verified customer" },
+          })),
+        }
+      : {}),
   };
 }
 

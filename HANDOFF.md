@@ -2,7 +2,7 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-02 (M6 payments, notifications and PWA built and verified; next up is M7).
+Last updated: 2026-12-03 (M7 code parity built and committed; accessibility/SEO polish pass, screenshots, build and load check done. Launch blockers left are production inputs, not code).
 
 ---
 
@@ -25,7 +25,7 @@ Read `AGENTS.md` and `docs/` before coding. `frontend/` and `backend/` are the l
 | M4 worker experience | Done | `feat: M4 worker` |
 | M5 admin console | Done | `M5 admin console` |
 | M6 payments / notifications / PWA | Done (flagged) | `M6 payments notifications` |
-| M7 polish / cutover | Not started | — |
+| M7 polish / cutover | In progress (code parity) | — |
 
 ---
 
@@ -66,7 +66,51 @@ Server code:
 - CSP allows inline scripts to keep catalog pages statically cacheable. Revisit if a CDN or strict nonce policy is added.
 - Rate limits are in-process, which matches the single PM2 instance; multi-instance deploys need a shared store.
 
-## 3. M5 — admin console (built and verified)
+## 4. M7 — parity and polish (in progress)
+
+Schema migration `20261202170938_m7_parity` adds: `Review` (one per completed booking), `RescheduleRequest`, `QuoteRequest` + `QuoteProposal`, `BookingPhoto` (before/after), `RewardLedger`, `ReferralCode` + `ReferralUse`; `Booking.discountPaisa`, `BookingEventType.RESCHEDULED`, `SupportMessage.attachmentKey`.
+
+Built so far:
+- **Reviews** — `src/contracts/reviews.ts`, `src/features/reviews/reviews.ts` (14-day window, one per booking, worker rating aggregate updated in the same transaction), `POST /api/v1/bookings/[id]/review`, review form on the customer booking page, public reviews + aggregate rating on service detail, and real `aggregateRating`/`Review` JSON-LD only when reviews exist.
+- **Reschedule** — `src/features/booking/reschedule.ts` + `slots.ts`; customer/worker requests via `bookings.assign`, shared `resolveBookableSlot` validation, office approves, booking + notification + audit + `RESCHEDULED` event updated. Live-tested: `SD-2026-0005` moved and approved.
+- **Quotes** — `src/features/quotes/quotes.ts`; customer request (preferred slot), worker proposals, admin approval above `quote_threshold_paisa` (default 500000), customer accepts → CONFIRMED booking with proposing worker, CASH, completion code. Live-tested end-to-end: quote booking `SD-2026-0008` created. UI: `/quotes/new`, `/quotes/[id]`, bookings list section, worker quote queue/form, `/admin/quotes` + nav. Service `tap-and-mixer-repair` temporarily `CUSTOM_QUOTE` for testing.
+- **Booking photos** — worker BEFORE/AFTER via signed private storage; customer/pro/staff signed reads. Live-tested: upload ticket `201`, PUT `204`, signed read `200`, other customer `404`.
+- **Rewards/referrals** — `src/features/rewards/{rules,rewards}.ts`; points 1 per NPR 100, 100 = Rs 50 off; one earn/redeem per booking; referral bonus +50 both sides after referee first completed job; cancellations reverse redemption; platform-funded loyalty discount (commission + completion + online payment all computed on net).
+- **Rules-based assistant** — `src/features/assistant/{rules,assistant}.ts`, `POST /api/v1/assistant`, `src/components/assistant/assistant-chat.tsx`, help page `/help`, suggestions, deep links, fallback. Feature flag `assistant`; rate limit on user key or IP. Unit tests `tests/unit/assistant.test.ts` (6 new → suite now **98 tests, 98 pass**).
+
+Just shipped this session:
+- Legal/content pages: `/about`, `/help`, `/privacy`, `/terms` (legal docs marked draft-for-review), footer/nav links, sitemap entries.
+- Assistant chat UI shipped with the rules brain (help page renders `AssistantChat` only when the flag is on; API 503 otherwise).
+- Support attachments shipped: `SupportMessage.attachmentKey`; `POST /api/v1/support/tickets/[id]/attachment` (own-ticket validation); upload route accepts `support/<userId>/<ticketId>/<token>.bin`; reply schema carries `attachmentKey`, ownership re-checked; signed read URL in customer and admin thread views.
+- Canned admin replies shipped on `/admin/support/[id]`.
+- Load check: `npm run load:check` (`scripts/load-check.mjs`, default `http://127.0.0.1:3001`, 8s, 50 concurrency): 4184 requests, 523 rps, p50 108ms, p95 217ms, max 544ms, statuses 200/404 (health probe path is `/api/health`).
+
+Live verification this session:
+- Referral flow: owner code redemption → `ReferralUse` (`redeemed:true`) → first completed booking → both users got `+50 BONUS` ledger rows, `referral_uses.rewarded=true`.
+- Assistant e2e: price question → generic fixed-vs-quote reply; booking status question → status reply with deep link.
+- Support: ticket create → customer ticket page/detail `200` → customer reply round-trip.
+
+Still to build for code parity:
+- (Most items above are done.) Legal/content sign-off by a human/lawyer is a blocker before launch; content polish for real photos/copy is the remaining production-input item.
+
+Polish / launch blockers (needs user/production decisions, not code):
+- Real eSewa/Khalti sandbox + full refund test before enabling `online_payments`.
+- Real service photos/copy, lawyer-reviewed legal pages, support rota/WhatsApp, re-inviting pros, old-app archive/rollback launch test.
+- Domain cutover, redirects, production cutover, live SMS/payments.
+
+**M7 verification state (2026-12-03):** typecheck 0, lint 0, tests **98/98**, build 0 (M7 routes dynamic except static marketing/PWA routes).
+
+Polish audit (`.data/verify-m7.mjs`, run against the production build): 80 page checks — public, customer, admin and worker screens at 390/768/1440 — **PASS** with no horizontal overflow, exactly one `h1` per page, `html lang`, alt text, accessible names, no unexpected failed request and no console error; every touch target meets 44px. Meta descriptions on public/customer pages, public pages indexable, `sitemap.xml` (26 URLs), `robots.txt`, `manifest.webmanifest` and `sw.js` all `200`. Screenshots: `.data/screens/m7-*.png` (68 files). Local LCP (unthrottled, no Lighthouse run this session): home 80ms, services 44ms, about 40ms, help 40ms.
+
+Polish fixes from that pass: footer/header/admin-shell/table links now 44px targets (they were 18–24px tall), canned admin reply chips 44px with the canned text as their accessible name, address delete controls 44px wide, worker profile page now has its single `h1`, and the admin CSV export is a plain anchor instead of a `next/link` (the router prefetch of `/api/v1/admin/finance/export?_rsc=…` never settled, so `/admin/finance` never reached network idle).
+
+Known and expected: an anonymous visitor's header probe of `/api/v1/me` returns `401`, which the browser prints as a failed request in the console. That is the API contract and is allowlisted in the audit, not a bug.
+
+`npm run load:check`: 10s @ 50 concurrency → 5548 requests, 555 rps, p50 81ms, p95 163ms, max 393ms, statuses 200/404.
+
+---
+
+## 5. M5 — admin console (built and verified)
 
 Schema + migrations `20261202065715_admin`, `20261202070036_admin_relations`:
 - `AuditLog` (action, entity, actor, reason, before/after JSON), `Settlement` + `SettlementLine` (append-only, FIFO links), `SupportTicket` + `SupportMessage`.
@@ -96,7 +140,7 @@ Server code:
 
 ---
 
-## 4. M4 — worker experience (committed)
+## 6. M4 — worker experience (committed)
 
 Schema + migration `20261202040631_worker`:
 - `WorkerProfile` extra fields: `payoutMethod`, `payoutAccountName`, `payoutAccountNo`, `submittedAt`, `verifiedAt`, `reviewNote`.
@@ -134,7 +178,7 @@ Server code:
 
 ---
 
-## 5. Earlier milestones — key facts
+## 7. Earlier milestones — key facts
 
 **M0** Next 16.4.6, TS strict, Tailwind v4, design tokens generated from `src/design/tokens.ts` (`npm run tokens:gen`), `src/proxy.ts` (request id + security headers), logger with PII redaction, Prisma `settings`, `/api/health`, CI with Postgres 17.
 
@@ -148,16 +192,17 @@ Verified M3 runtime: create + idempotent replay (same booking), offer → accept
 
 ---
 
-## 6. Next step (in order)
+## 8. Next step (in order)
 
-1. Start M7 from `docs/07-method.md` and `docs/08-build-prompt.md`: parity features, accessibility/performance/SEO, load tests, legal/content pages, then cutover.
-2. Implement real eSewa/Khalti drivers behind the existing provider interface only when sandbox credentials exist, and run the full refund test before enabling `online_payments`.
-3. Keep `AGENTS.md` "Current state" and this file in sync at each commit.
-4. M7 cutover deletes the legacy `frontend/` + `backend/`; do not touch them before then.
+1. Done: M7 polish (accessibility/SEO audit, screenshots at 390/768/1440 in `.data/screens/m7-*.png`), full build, typecheck/lint/test and the M7 commit.
+2. Done: `npm run load:check` after the final build, results recorded above.
+3. Implement real eSewa/Khalti drivers behind the existing provider interface only when sandbox credentials exist, and run the full refund test before enabling `online_payments`.
+4. Stop before domain cutover, live SMS/payments, lawyer-reviewed legal pages, support rota and old-app archival; those need user/production decisions.
+5. M7 cutover deletes the legacy `frontend/` + `backend/`; do not touch them before then.
 
 ---
 
-## 7. Environment and tooling notes
+## 9. Environment and tooling notes
 
 - Project root: `/Users/bhaktidhungel/Documents/Default Project/Sajilo Damak.` (note the trailing dot).
 - Postgres 16 local: database `sajilo_dev`, role `sajilo`/`sajilo_dev`. `DATABASE_URL` and `AUTH_SECRET` live in local `.env` (not committed).
@@ -180,7 +225,7 @@ Verified M3 runtime: create + idempotent replay (same booking), offer → accept
 
 ---
 
-## 8. Standing rules
+## 10. Standing rules
 
 - Money is integer paisa; financial rows append-only; server owns price/commission/status.
 - No PII, OTPs, tokens or KYC in logs.

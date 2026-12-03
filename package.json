@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "node --test \"tests/unit/**/*.test.ts\"",
+    "load:check": "node scripts/load-check.mjs",
     "tokens:gen": "node scripts/generate-tokens.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

@@ -4,7 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getActor } from "@/features/auth/session";
+import { getAdminSettings } from "@/features/admin/settings";
 import { listCustomerBookings } from "@/features/booking/booking";
+import { listCustomerQuotes } from "@/features/quotes/quotes";
 import { STATUS_LABEL_KEYS } from "@/features/booking/state";
 import { en } from "@/i18n/en";
 import { formatNpr } from "@/lib/money";
@@ -30,6 +32,8 @@ export default async function BookingsPage() {
   }
 
   const bookings = await listCustomerBookings(actor.userId);
+  const settings = await getAdminSettings();
+  const quotes = settings.featureFlags.quotes ? await listCustomerQuotes(actor.userId) : [];
 
   return (
     <div className="container-page flex flex-col gap-6 py-8">
@@ -73,6 +77,34 @@ export default async function BookingsPage() {
           ))}
         </ul>
       )}
+
+      {quotes.length > 0 ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display text-heading text-ink">{en.quotes.requestsTitle}</h2>
+          <ul className="flex flex-col gap-3">
+            {quotes.map((quote) => (
+              <li key={quote.id}>
+                <Link href={`/quotes/${quote.id}`} className="block">
+                  <Card className="flex flex-col gap-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-col gap-1">
+                        <p className="mono-label">{quote.serviceName}</p>
+                        <h3 className="font-display text-heading text-ink">{quote.title}</h3>
+                      </div>
+                      <Badge tone={quote.status === "ACCEPTED" ? "success" : "info"}>
+                        {en.quotes.status[quote.status]}
+                      </Badge>
+                    </div>
+                    <p className="text-body-sm text-ink-2">
+                      {formatSlotRange(new Date(quote.slotStart), new Date(quote.slotEnd))}
+                    </p>
+                  </Card>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

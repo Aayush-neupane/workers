@@ -54,6 +54,7 @@ export async function POST(request: Request) {
           status: created.status,
         },
         completionCode: created.completionCode,
+        discountPaisa: created.discountPaisa,
       },
       { status: 201 },
     );

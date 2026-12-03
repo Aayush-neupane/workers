@@ -1,0 +1,84 @@
+import "server-only";
+import type { Role } from "@prisma/client";
+import { getPrisma } from "@/lib/db";
+import { getAdminSettings } from "@/features/admin/settings";
+import { searchServices } from "@/features/catalog/catalog";
+import { getRewardBalance } from "@/features/rewards/rewards";
+import { answerRules, fallbackAnswer, type AssistantAnswer, type AssistantPersona } from "./rules";
+
+function personaFor(roles: Role[]): AssistantPersona {
+  if (roles.some((role) => ["ADMIN", "SUPERADMIN", "SUPPORT"].includes(role))) return "admin";
+  if (roles.includes("WORKER")) return "worker";
+  return "customer";
+}
+
+export async function askAssistant(input: {
+  userId: string | null;
+  roles: Role[];
+  message: string;
+}): Promise<AssistantAnswer> {
+  const prisma = getPrisma();
+  const persona = personaFor(input.roles);
+  const services = (await searchServices({ limit: 20 })).map((service) => ({
+    name: service.name,
+    slug: service.slug,
+    category: service.category.name,
+  }));
+
+  let bookings: { id: string; bookingNo: string; serviceName: string; status: string }[] = [];
+  let jobs: typeof bookings = [];
+  let points: number | null = null;
+
+  if (input.userId) {
+    const [customerRows, profile, settings] = await Promise.all([
+      prisma.booking.findMany({
+        where: { customerId: input.userId },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: { id: true, bookingNo: true, status: true, service: { select: { name: true } } },
+      }),
+      prisma.workerProfile.findUnique({
+        where: { userId: input.userId },
+        select: { id: true },
+      }),
+      getAdminSettings(),
+    ]);
+
+    bookings = customerRows.map((row) => ({
+      id: row.id,
+      bookingNo: row.bookingNo,
+      serviceName: row.service.name,
+      status: row.status,
+    }));
+
+    if (profile) {
+      const jobRows = await prisma.booking.findMany({
+        where: { workerId: profile.id },
+        orderBy: { slotStart: "asc" },
+        take: 5,
+        select: { id: true, bookingNo: true, status: true, service: { select: { name: true } } },
+      });
+      jobs = jobRows.map((row) => ({
+        id: row.id,
+        bookingNo: row.bookingNo,
+        serviceName: row.service.name,
+        status: row.status,
+      }));
+    }
+
+    if (settings.featureFlags.rewards) {
+      points = await getRewardBalance(input.userId);
+    }
+  }
+
+  return (
+    answerRules(input.message, {
+      signedIn: Boolean(input.userId),
+      persona,
+      services,
+      bookings,
+      jobs,
+      points,
+    }) ?? fallbackAnswer()
+  );
+}

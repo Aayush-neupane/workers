@@ -53,7 +53,10 @@ export default async function AdminWorkersPage() {
               {workers.map((worker) => (
                 <tr key={worker.id}>
                   <Td>
-                    <Link href={`/admin/workers/${worker.id}` as never} className="underline underline-offset-4">
+                    <Link
+                      href={`/admin/workers/${worker.id}` as never}
+                      className="inline-flex min-h-11 items-center underline underline-offset-4"
+                    >
                       {worker.name}
                     </Link>
                   </Td>

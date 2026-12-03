@@ -17,13 +17,24 @@ export async function PUT(request: Request, { params }: Params) {
     const { key: parts } = await params;
     const key = parts.map(decodeURIComponent).join("/");
 
-    const workerId = key.split("/")[1] ?? "";
-    const profile = await getPrisma().workerProfile.findUnique({
-      where: { userId: actor.userId },
-      select: { id: true },
-    });
-    if (!profile || profile.id !== workerId) {
-      return fail(403, "FORBIDDEN", "That upload link is not yours.");
+    if (key.startsWith("support/")) {
+      const [, ownerId, ticketId] = key.split("/");
+      const ticket = await getPrisma().supportTicket.findFirst({
+        where: { id: ticketId ?? "", customerId: actor.userId },
+        select: { id: true },
+      });
+      if (!ticket || ownerId !== actor.userId) {
+        return fail(403, "FORBIDDEN", "That upload link is not yours.");
+      }
+    } else {
+      const workerId = key.split("/")[1] ?? "";
+      const profile = await getPrisma().workerProfile.findUnique({
+        where: { userId: actor.userId },
+        select: { id: true },
+      });
+      if (!profile || profile.id !== workerId) {
+        return fail(403, "FORBIDDEN", "That upload link is not yours.");
+      }
     }
 
     const contentType = request.headers.get("content-type") ?? "";
@@ -35,6 +46,16 @@ export async function PUT(request: Request, { params }: Params) {
     }
 
     verifyUploadToken({ key, contentType, sizeBytes: declaredSize, token });
+
+    if (key.startsWith("photos/")) {
+      const photo = await getPrisma().bookingPhoto.findFirst({
+        where: { storageKey: key },
+        select: { contentType: true },
+      });
+      if (!photo || photo.contentType !== contentType) {
+        return fail(404, "NOT_FOUND", "That upload link is not valid.");
+      }
+    }
 
     const body = new Uint8Array(await request.arrayBuffer());
     if (body.byteLength !== declaredSize) {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +8,8 @@ import { PushOptIn } from "@/components/app/push-opt-in";
 import { CancelBooking } from "@/components/booking/cancel-booking";
 import { LiveStatus } from "@/components/booking/live-status";
 import { PayOnline } from "@/components/booking/pay-online";
+import { ReviewForm } from "@/components/booking/review-form";
+import { RescheduleForm } from "@/components/booking/reschedule-form";
 import { getActor } from "@/features/auth/session";
 import { getAdminSettings } from "@/features/admin/settings";
 import { getBookingForViewer } from "@/features/booking/booking";
@@ -97,6 +100,34 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
         </Card>
       ) : null}
 
+      {role === "customer" && booking.reschedule ? (
+        <Card className="flex flex-col gap-1 border-brick-300 bg-brick-100">
+          <h2 className="font-display text-heading text-ink">{en.booking.rescheduleTitle}</h2>
+          <p className="text-body-sm text-ink-2">
+            {booking.reschedule.requestedByUserId === actor.userId
+              ? en.booking.reschedulePending.replace(
+                  "{when}",
+                  formatSlotRange(
+                    new Date(booking.reschedule.slotStart),
+                    new Date(booking.reschedule.slotEnd),
+                  ),
+                )
+              : en.booking.rescheduleRequestedByPro.replace(
+                  "{when}",
+                  formatSlotRange(
+                    new Date(booking.reschedule.slotStart),
+                    new Date(booking.reschedule.slotEnd),
+                  ),
+                )}
+          </p>
+        </Card>
+      ) : role === "customer" && booking.canReschedule ? (
+        <Card className="flex flex-col gap-3">
+          <h2 className="font-display text-heading text-ink">{en.booking.rescheduleTitle}</h2>
+          <RescheduleForm bookingId={booking.id} serviceSlug={booking.service.slug} />
+        </Card>
+      ) : null}
+
       {booking.worker ? (
         <Card className="flex flex-col gap-1">
           <p className="mono-label">{en.booking.workerTitle}</p>
@@ -147,9 +178,19 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
               <dd className="text-right text-body-sm font-medium text-ink">{paymentStatusLabel}</dd>
             </div>
           ) : null}
+          {booking.discountPaisa > 0 ? (
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-body-sm text-ink-2">{en.booking.rewardsDiscount}</dt>
+              <dd className="text-right text-body-sm font-medium text-success">
+                −{formatNpr(booking.discountPaisa)}
+              </dd>
+            </div>
+          ) : null}
           <div className="flex items-start justify-between gap-4 border-t border-line pt-2">
             <dt className="text-body font-medium text-ink">{en.booking.totalLabel}</dt>
-            <dd className="font-mono tabular text-price text-ink">{formatNpr(booking.estimatePaisa)}</dd>
+            <dd className="font-mono tabular text-price text-ink">
+              {formatNpr(Math.max(0, booking.estimatePaisa - booking.discountPaisa))}
+            </dd>
           </div>
         </dl>
         {booking.customerNote ? (
@@ -160,7 +201,10 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
       {canPayOnline ? (
         <Card className="flex flex-col gap-2">
           <h2 className="font-display text-heading text-ink">{en.booking.payOnlineTitle}</h2>
-          <PayOnline bookingId={booking.id} amountPaisa={booking.estimatePaisa} />
+          <PayOnline
+            bookingId={booking.id}
+            amountPaisa={Math.max(0, booking.estimatePaisa - booking.discountPaisa)}
+          />
         </Card>
       ) : null}
 
@@ -168,6 +212,49 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
         <Card className="flex flex-col gap-2">
           <h2 className="font-display text-heading text-ink">{en.alerts.pushTitle}</h2>
           <PushOptIn publicKey={pushKey} />
+        </Card>
+      ) : null}
+
+      {role === "customer" && booking.review ? (
+        <Card className="flex flex-col gap-2">
+          <h2 className="font-display text-heading text-ink">{en.booking.reviewYour}</h2>
+          <p className="text-[22px] text-brick-500" aria-label={`${booking.review.rating} / 5`}>
+            {"★".repeat(booking.review.rating)}
+            <span className="text-line">{"★".repeat(5 - booking.review.rating)}</span>
+          </p>
+          {booking.review.text ? (
+            <p className="text-body-sm text-ink-2">{booking.review.text}</p>
+          ) : null}
+        </Card>
+      ) : role === "customer" && booking.canReview ? (
+        <Card className="flex flex-col gap-2">
+          <h2 className="font-display text-heading text-ink">{en.booking.reviewCardTitle}</h2>
+          <ReviewForm bookingId={booking.id} />
+        </Card>
+      ) : null}
+
+      {booking.photos.length > 0 ? (
+        <Card className="flex flex-col gap-3">
+          <h2 className="font-display text-heading text-ink">{en.booking.photosTitle}</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {booking.photos.map((photo) => (
+              <figure key={photo.id} className="flex flex-col gap-1">
+                <div className="relative aspect-[4/3] overflow-hidden rounded-card border border-line bg-surface-2">
+                  <Image
+                    src={photo.url}
+                    alt={photo.kind === "BEFORE" ? en.booking.photosBefore : en.booking.photosAfter}
+                    fill
+                    sizes="(max-width: 640px) 45vw, 20rem"
+                    className="object-cover"
+                    unoptimized
+                  />
+                </div>
+                <figcaption className="text-caption text-muted">
+                  {photo.kind === "BEFORE" ? en.booking.photosBefore : en.booking.photosAfter}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
         </Card>
       ) : null}
 

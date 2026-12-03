@@ -2,6 +2,9 @@ import Link from "next/link";
 import { brand } from "@/config/brand";
 import { en } from "@/i18n/en";
 
+const linkClass =
+  "inline-flex min-h-11 min-w-11 items-center justify-center text-body-sm text-ink-2 underline";
+
 export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
@@ -15,13 +18,28 @@ export function SiteFooter() {
         <p className="text-caption text-muted">{en.footer.rights}</p>
         <ul className="flex flex-wrap gap-4">
           <li>
-            <Link href="/account" className="text-body-sm text-ink-2 underline">
-              Account
+            <Link href="/about" className={linkClass}>
+              {en.footer.about}
             </Link>
           </li>
           <li>
-            <Link href="/bookings" className="text-body-sm text-ink-2 underline">
-              Bookings
+            <Link href="/help" className={linkClass}>
+              {en.footer.help}
+            </Link>
+          </li>
+          <li>
+            <Link href="/privacy" className={linkClass}>
+              {en.footer.privacy}
+            </Link>
+          </li>
+          <li>
+            <Link href="/terms" className={linkClass}>
+              {en.footer.terms}
+            </Link>
+          </li>
+          <li>
+            <Link href="/account" className={linkClass}>
+              {en.nav.account}
             </Link>
           </li>
         </ul>
