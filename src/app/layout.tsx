@@ -6,7 +6,6 @@ import {
   Mukta,
 } from "next/font/google";
 import { brand } from "@/config/brand";
-import { PwaManager } from "@/components/app/pwa-manager";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -21,16 +20,24 @@ const instrument = Instrument_Sans({
   variable: "--font-instrument",
 });
 
+// Prices, booking numbers and labels: not on the critical path, so it is not
+// preloaded. Two static weights instead of the variable file keep the webfont
+// bytes down on the pages that show prices.
 const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
+  weight: ["400", "600"],
   display: "swap",
+  preload: false,
   variable: "--font-jetbrains",
 });
 
+// Devanagari only: Latin text uses Instrument Sans and Bricolage. Keeping one
+// weight and no preload keeps font bytes off the critical path.
 const mukta = Mukta({
-  subsets: ["latin", "devanagari"],
-  weight: ["400", "600"],
+  subsets: ["devanagari"],
+  weight: ["400"],
   display: "swap",
+  preload: false,
   variable: "--font-mukta",
 });
 
@@ -50,6 +57,18 @@ export const metadata: Metadata = {
     apple: "/apple-touch-icon.png",
   },
   formatDetection: { telephone: false },
+  openGraph: {
+    type: "website",
+    siteName: brand.name,
+    locale: "en_NP",
+    title: `${brand.name} — ${brand.tagline}`,
+    description: brand.shortDescription,
+  },
+  twitter: {
+    card: "summary",
+    title: `${brand.name} — ${brand.tagline}`,
+    description: brand.shortDescription,
+  },
 };
 
 export const viewport: Viewport = {
@@ -65,10 +84,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${bricolage.variable} ${instrument.variable} ${jetbrains.variable} ${mukta.variable}`}
     >
-      <body className="flex min-h-dvh flex-col">
-        {children}
-        <PwaManager />
-      </body>
+      <body className="flex min-h-dvh flex-col">{children}</body>
     </html>
   );
 }

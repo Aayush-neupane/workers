@@ -1,4 +1,5 @@
 import { BottomNav } from "@/components/app/bottom-nav";
+import { PwaManager } from "@/components/app/pwa-manager";
 import { SiteHeader } from "@/components/app/site-header";
 
 export default function CustomerLayout({ children }: { children: React.ReactNode }) {
@@ -12,6 +13,7 @@ export default function CustomerLayout({ children }: { children: React.ReactNode
         {children}
       </main>
       <BottomNav />
+      <PwaManager />
     </>
   );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { AccountLink } from "@/components/app/account-link";
 import { brand, navigation } from "@/config/brand";
+import { en } from "@/i18n/en";
 
 export function SiteHeader() {
   return (
@@ -18,14 +18,20 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href as never}
-              className="inline-flex min-h-11 items-center text-body-sm text-ink-2 underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center text-body-sm text-ink-2 underline-offset-4 hover:underline"
             >
               {item.label}
             </Link>
           ))}
         </nav>
 
-        <AccountLink />
+        <Link
+          href="/account"
+          prefetch={false}
+          className="flex min-h-11 items-center rounded-control border border-control-line px-4 text-body-sm font-medium text-ink"
+        >
+          {en.nav.accountShort}
+        </Link>
       </div>
     </header>
   );

@@ -12,6 +12,209 @@ export const en = {
     trust: ["Invited pros", "Document-checked", "Completion code"],
     categoriesEyebrow: "Categories",
     categoriesTitle: "What do you need done?",
+    categoriesIntro:
+      "Six categories and fixed prices. Every price covers labour only.",
+    categoryServices: "{count} services",
+    categoryService: "1 service",
+    heroNote: "No booking fee. Two-hour slots, Monday to Saturday.",
+    heroCardEyebrow: "Every booking",
+    heroCardTitle: "What you get",
+    heroCardItems: [
+      "A verified pro for the service",
+      "The price before you book",
+      "A 6-digit code you hold until the job is done",
+    ],
+    proofsEyebrow: "Why trust the pros",
+    proofsTitle: "Checked before they start",
+    proofsIntro: "Pros are invited by the office. Nobody signs up on their own.",
+    proofs: [
+      {
+        title: "Invite only",
+        body: "Every pro is invited by the office and cannot join on their own.",
+      },
+      {
+        title: "Documents checked",
+        body: "Citizenship, a selfie and trade proof are reviewed before a pro is activated.",
+      },
+      {
+        title: "Fixed price",
+        body: "The labour price is published before you book. Materials are listed separately.",
+      },
+      {
+        title: "Your code closes the job",
+        body: "The pro asks for the code and you share it only after inspection.",
+      },
+    ],
+    howEyebrow: "How it works",
+    howTitle: "Three steps, one phone",
+    howLink: "How booking works",
+    reviewsEyebrow: "Reviews",
+    reviewsTitle: "After the job, in their words",
+    areaEyebrow: "Service area",
+    areaTitle: "Damak wards 1–10",
+    areaBody:
+      "Book in any of the ten wards of Damak. A ward and a landmark are enough for the pro to find you.",
+    areaNote: "Outside wards 1–10 we cannot take a booking yet.",
+    faqEyebrow: "Before you book",
+    faqTitle: "Common questions",
+    faqLink: "All answers",
+    faq: [
+      {
+        q: "What does a booking include?",
+        a: "The labour for the service you picked, at the price shown. Anything to bring or buy is listed on the service page.",
+      },
+      {
+        q: "How soon can I book?",
+        a: "Two-hour slots from 8:00 to 18:00, Monday to Saturday. A booking needs two hours notice and same-day booking closes at 16:00.",
+      },
+      {
+        q: "When do I pay?",
+        a: "Cash to the pro after the work. Some services also take eSewa or Khalti, confirmed before the job is closed.",
+      },
+      {
+        q: "What if something goes wrong?",
+        a: "Open a support ticket from the booking. The office sees the booking, the pro and the full timeline.",
+      },
+    ],
+    ctaTitle: "Book a two-hour slot",
+    ctaBody:
+      "Pick a service, choose a time and an address. The office confirms within two hours.",
+    ctaAction: "Browse services",
+  },
+
+  howItWorks: {
+    title: "How booking works",
+    intro:
+      "One price, one verified pro and one code you control. Fixed-price work never starts with a quote.",
+    stepsTitle: "From search to finished job",
+    steps: [
+      {
+        title: "Find the service and the price",
+        body: "Search or browse six categories. Every fixed service shows the price and the duration before you book.",
+      },
+      {
+        title: "Pick a two-hour slot",
+        body: "Choose a day and a window between 8:00 and 18:00, Monday to Saturday, at least two hours ahead.",
+      },
+      {
+        title: "Share the code when it is done",
+        body: "The pro finishes, you inspect the work, then you share the 6-digit completion code. That closes the job.",
+      },
+    ],
+    afterTitle: "What happens after you request",
+    afterBody:
+      "The office reads the request and assigns a verified pro. The tracking page updates as the job moves.",
+    statuses: [
+      { title: "Requested", body: "You get a booking number and a completion code." },
+      { title: "Confirmed", body: "A verified pro is assigned to your slot." },
+      { title: "On the way", body: "The pro heads to your address. The page updates without a refresh." },
+      { title: "In progress", body: "Work has started. The price does not change without your agreement." },
+      { title: "Completed", body: "You inspected the work and shared the code. Pay the pro in cash." },
+    ],
+    codeTitle: "The completion code",
+    codeBody:
+      "A 6-digit code is shown once, when the booking is created. Share it only after you have inspected the work. If it is lost, the office can help from the booking page.",
+    paymentTitle: "Paying for the job",
+    paymentBody:
+      "Cash on completion is the default: pay the pro directly. eSewa and Khalti appear on some services and are confirmed before the job is closed.",
+    cancelTitle: "Cancelling and rescheduling",
+    cancelBody:
+      "Cancelling is free until the pro is on the way. After that, Rs 200 applies. You can also ask for a new slot and the office checks the pro's availability.",
+    areaTitle: "Where we work",
+    areaBody:
+      "Damak wards 1–10. Slots run in two-hour windows from 8:00 to 18:00, Monday to Saturday. The office is closed on Sundays.",
+    faqTitle: "More questions",
+    faq: [
+      {
+        q: "Is the price final?",
+        a: "A fixed price covers the labour listed on the service page. If the job needs parts or extra work, the pro asks first and a change needs your agreement.",
+      },
+      {
+        q: "What if the pro does not arrive?",
+        a: "Open a support ticket. A no-show is recorded against the pro and the office reviews it.",
+      },
+      {
+        q: "Can I book for someone else?",
+        a: "Yes. Add the contact name and phone on the address so the pro knows who is there.",
+      },
+      {
+        q: "Do you take bookings on Sunday?",
+        a: "No. Slots run Monday to Saturday, 8:00 to 18:00.",
+      },
+    ],
+    ctaAction: "See services and prices",
+  },
+
+  forPros: {
+    title: "Earn with Sajilo Damak",
+    intro:
+      "Pros are invited by the office, verified before the first job and settled weekly.",
+    inviteTitle: "Invite only",
+    inviteBody:
+      "There is no open signup. The office invites pros it can vouch for, then checks the documents before the first job.",
+    stepsTitle: "Getting verified",
+    steps: [
+      {
+        title: "Accept the invite",
+        body: "The office sends an invite link by SMS. Open it and sign in with your phone number.",
+      },
+      {
+        title: "Send your documents",
+        body: "Citizenship, a selfie and trade proof if you have it. Files stay private and are never public.",
+      },
+      {
+        title: "Get checked",
+        body: "A verification officer reviews the documents and calls you if something is unclear.",
+      },
+      {
+        title: "Set your hours",
+        body: "Choose the days and hours you work, so offers only match your week.",
+      },
+    ],
+    earningsTitle: "What you earn",
+    earningsBody:
+      "You keep the job price minus a 15% platform fee on labour. The fee is settled weekly.",
+    earnings: [
+      { label: "Platform fee", value: "15% of the job price" },
+      { label: "Payment", value: "Cash from the customer" },
+      { label: "Settlement", value: "Weekly, once the fee is due" },
+      { label: "Materials", value: "Not included in the price" },
+    ],
+    requirementsTitle: "What you need",
+    requirements: [
+      "A citizenship document and a selfie for verification",
+      "Trade proof for licensed work, if you have it",
+      "A phone number for job offers and the office",
+      "Availability that matches the slots you accept",
+    ],
+    contactTitle: "Already working with us?",
+    contactBody:
+      "Your invite link arrives by SMS. If it has expired, call the office and the invite is issued again.",
+    ctaTitle: "Ready to work with us?",
+    ctaBody: "Call the office and we review your documents before the first job.",
+    ctaAction: "Talk to the office",
+  },
+
+  contact: {
+    title: "Contact the office",
+    intro:
+      "One office in Damak answers the phone, confirms bookings and checks pros.",
+    phoneTitle: "Phone",
+    phoneBody: "Call for bookings, cancellations and pros.",
+    phoneLabel: "Call {phone}",
+    hoursTitle: "Office hours",
+    hoursBody: "9:00–18:00. Bookings run Monday to Saturday.",
+    supportTitle: "Support ticket",
+    supportBody:
+      "For an existing booking, open a ticket so the office can see the job, the pro and the timeline.",
+    supportAction: "Open a support ticket",
+    helpTitle: "Answers first",
+    helpBody: "Common questions about prices, slots, payments and codes.",
+    helpAction: "Read the answers",
+    proTitle: "Pros",
+    proBody: "Pros join by invitation. Call the office if you want to be considered.",
+    proAction: "How pros join",
+    areaNote: "We book jobs in Damak wards 1–10 only.",
   },
   catalog: {
     eyebrow: "Damak · Wards 1–10",
@@ -708,6 +911,7 @@ export const en = {
     bookings: "Bookings",
     alerts: "Alerts",
     account: "Me",
+    accountShort: "Account",
   },
   breadcrumb: {
     home: "Home",
@@ -872,7 +1076,16 @@ export const en = {
   },
   footer: {
     rights: "Sajilo Damak. A DMK Group product.",
+    tagline: "Verified pros. Fixed prices. A code you control.",
+    phoneLabel: "Call the office",
+    hours: "Office hours 9:00–18:00",
+    companyTitle: "Company",
+    supportTitle: "Support",
+    howItWorks: "How it works",
+    forPros: "For pros",
     about: "About",
+    contact: "Contact",
+    services: "All services",
     help: "Help",
     privacy: "Privacy",
     terms: "Terms",

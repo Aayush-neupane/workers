@@ -1,3 +1,4 @@
+import { PwaManager } from "@/components/app/pwa-manager";
 import { SiteHeader } from "@/components/app/site-header";
 import { WorkerNav } from "@/components/worker/worker-nav";
 
@@ -12,6 +13,7 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
         {children}
       </main>
       <WorkerNav />
+      <PwaManager />
     </>
   );
 }

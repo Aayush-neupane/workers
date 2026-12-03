@@ -143,4 +143,14 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+
+  /*
+   * Below-the-fold marketing sections: skip style and layout work until they
+   * scroll near the viewport. `contain-intrinsic-size` keeps the scrollbar and
+   * the scroll position stable while the section is skipped.
+   */
+  .section-lazy {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 640px;
+  }
 }

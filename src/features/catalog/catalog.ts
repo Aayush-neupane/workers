@@ -71,6 +71,19 @@ export async function listCategories(): Promise<CatalogCategory[]> {
   });
 }
 
+/** Active service count per category slug, for the home category cards. */
+export async function countActiveServicesByCategory(): Promise<Record<string, number>> {
+  const rows = await getPrisma().category.findMany({
+    where: { isActive: true },
+    select: {
+      slug: true,
+      _count: { select: { services: { where: { isActive: true } } } },
+    },
+  });
+
+  return Object.fromEntries(rows.map((row) => [row.slug, row._count.services]));
+}
+
 export async function getCategoryBySlug(slug: string): Promise<CatalogCategory | null> {
   return getPrisma().category.findFirst({
     where: { slug, isActive: true },

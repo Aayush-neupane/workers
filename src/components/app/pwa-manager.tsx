@@ -21,9 +21,17 @@ export function PwaManager() {
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
-      // Offline support is an enhancement; booking still needs a connection.
-    });
+
+    // Offline support is an enhancement: registering during load competes with
+    // the first paint on a slow connection, so wait for idle.
+    const register = () => {
+      void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+        // Offline support is an enhancement; booking still needs a connection.
+      });
+    };
+
+    const timer = window.setTimeout(register, 2000);
+    return () => window.clearTimeout(timer);
   }, []);
 
   if (online) return null;

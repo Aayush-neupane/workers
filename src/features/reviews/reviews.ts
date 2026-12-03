@@ -96,6 +96,51 @@ export type ServiceReviewSummary = {
   reviews: { rating: number; text: string; createdAt: string }[];
 };
 
+export type PublicReview = {
+  serviceName: string;
+  serviceSlug: string;
+  rating: number;
+  text: string;
+  createdAt: string;
+};
+
+export type PublicReviewSummary = {
+  average: number | null;
+  count: number;
+  reviews: PublicReview[];
+};
+
+/** Real reviews across the catalog for the public home page. Never invented. */
+export async function getPublicReviewSummary(limit = 3): Promise<PublicReviewSummary> {
+  const prisma = getPrisma();
+  const [aggregate, rows] = await Promise.all([
+    prisma.review.aggregate({ _avg: { rating: true }, _count: { _all: true } }),
+    prisma.review.findMany({
+      where: { text: { not: "" } },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      select: {
+        rating: true,
+        text: true,
+        createdAt: true,
+        booking: { select: { service: { select: { name: true, slug: true } } } },
+      },
+    }),
+  ]);
+
+  return {
+    average: aggregate._avg.rating,
+    count: aggregate._count._all,
+    reviews: rows.map((row) => ({
+      serviceName: row.booking.service.name,
+      serviceSlug: row.booking.service.slug,
+      rating: row.rating,
+      text: row.text,
+      createdAt: row.createdAt.toISOString(),
+    })),
+  };
+}
+
 export async function getServiceReviewSummary(
   serviceId: string,
   limit = 5,

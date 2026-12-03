@@ -20,6 +20,7 @@ export function SectionHeader({
       {href && linkLabel ? (
         <Link
           href={href as never}
+          prefetch={false}
           className="flex min-h-11 shrink-0 items-center text-body-sm text-ink-2 underline underline-offset-4"
         >
           {linkLabel}
