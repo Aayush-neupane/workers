@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import {
+  DEV_PERSONAS,
+  devLoginEnabled,
+  isDevPersonaKey,
+} from "@/features/auth/dev-bypass";
+import {
+  createWebSession,
+  SESSION_COOKIE,
+  sessionCookieOptions,
+} from "@/features/auth/session";
+import { getPrisma } from "@/lib/db";
+import { createLogger } from "@/lib/logger";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Sign in as a seeded account for local work only. It resolves the persona's
+ * seeded phone first, then any active account with the persona's role, and sets
+ * the normal web session cookie. Off unless `DEV_LOGIN=1`.
+ */
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  if (!devLoginEnabled()) {
+    return new NextResponse("Not found", { status: 404 });
+  }
+
+  const key = url.searchParams.get("as");
+  if (!isDevPersonaKey(key)) {
+    return NextResponse.redirect(new URL("/dev", url));
+  }
+
+  const persona = DEV_PERSONAS[key];
+  const prisma = getPrisma();
+  const seeded = await prisma.user.findFirst({
+    where: { phone: persona.phone, isActive: true },
+    select: { id: true },
+  });
+  const user =
+    seeded ??
+    (await prisma.user.findFirst({
+      where: { isActive: true, roles: { some: { role: { in: persona.roles } } } },
+      select: { id: true },
+      orderBy: { createdAt: "asc" },
+    }));
+
+  if (!user) {
+    return NextResponse.redirect(new URL("/dev?missing=1", url));
+  }
+
+  const session = await createWebSession(user.id, {
+    userAgent: request.headers.get("user-agent"),
+    ipHash: null,
+  });
+  const response = NextResponse.redirect(new URL(persona.home, url));
+  response.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(session.expiresAt));
+
+  createLogger("dev-login").warn("dev.session.minted", { persona: key });
+  return response;
+}

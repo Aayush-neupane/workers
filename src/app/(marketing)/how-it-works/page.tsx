@@ -41,10 +41,17 @@ export default function HowItWorksPage() {
         }}
       />
 
-      <section className="border-b border-line">
-        <div className="container-page pt-8 pb-10 md:pt-14 md:pb-16">
+      <section className="hero-wash relative overflow-hidden border-b border-line">
+        <div
+          aria-hidden="true"
+          className="blob pointer-events-none absolute -top-40 right-[-10%] size-[22rem] rounded-full bg-brick-100 blur-3xl"
+        />
+        <div className="container-page relative pt-8 pb-10 md:pt-14 md:pb-16">
           <div className="flex max-w-[46rem] flex-col gap-3">
-            <p className="mono-label">{en.catalog.eyebrow}</p>
+            <p className="mono-label flex items-center gap-2">
+              <span className="live-dot" aria-hidden="true" />
+              {en.catalog.eyebrow}
+            </p>
             <h1 className="font-display text-display-lg text-ink md:text-[44px] md:leading-[48px]">
               {en.howItWorks.title}
             </h1>
@@ -60,7 +67,7 @@ export default function HowItWorksPage() {
         <HowItWorksSteps />
       </section>
 
-      <section className="border-y border-line bg-surface-2">
+      <section className="section-lazy border-y border-line bg-surface-2">
         <div className="container-page flex flex-col gap-5 py-10 md:py-14">
           <div className="flex flex-col gap-2">
             <h2 className="font-display text-title text-ink">{en.howItWorks.afterTitle}</h2>
@@ -70,7 +77,7 @@ export default function HowItWorksPage() {
             {en.howItWorks.statuses.map((status, index) => (
               <li
                 key={status.title}
-                className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4"
+                className="reveal lift flex flex-col gap-2 rounded-card border border-line bg-surface p-4"
               >
                 <span className="font-mono text-caption text-brick-500">
                   {String(index + 1).padStart(2, "0")}
@@ -85,7 +92,7 @@ export default function HowItWorksPage() {
 
       <section className="container-page grid gap-4 py-10 md:grid-cols-2 md:py-16">
         {details.map((detail) => (
-          <Card key={detail.title} className="flex flex-col gap-2">
+          <Card key={detail.title} className="reveal lift flex flex-col gap-2">
             <h2 className="font-display text-heading text-ink">{detail.title}</h2>
             <p className="text-body-sm text-ink-2">{detail.body}</p>
           </Card>

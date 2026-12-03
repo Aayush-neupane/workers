@@ -2,7 +2,7 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-03 (M7 code parity built and committed; mobile Lighthouse pass on home + service detail, marketing redesign with three new pages, polish pass over 89 pages, build and load check done. Launch blockers left are production inputs, not code).
+Last updated: 2026-12-03 (M7 code parity built and committed; Thumbtack-led marketing redesign with CSS motion, a gated dev sign-in for the seeded accounts, mobile Lighthouse pass, polish pass over 89 pages, build and load check done. Launch blockers left are production inputs, not code).
 
 ---
 
@@ -25,7 +25,7 @@ Read `AGENTS.md` and `docs/` before coding. `frontend/` and `backend/` are the l
 | M4 worker experience | Done | `feat: M4 worker` |
 | M5 admin console | Done | `M5 admin console` |
 | M6 payments / notifications / PWA | Done (flagged) | `M6 payments notifications` |
-| M7 polish / cutover | Code parity + polish + mobile Lighthouse pass done; cutover blocked on production inputs | `d013a53` |
+| M7 polish / cutover | Code parity + polish + redesign + mobile Lighthouse pass done; cutover blocked on production inputs | `9ab395f` |
 
 ---
 
@@ -98,13 +98,19 @@ Polish / launch blockers (needs user/production decisions, not code):
 - Real service photos/copy, lawyer-reviewed legal pages, support rota/WhatsApp, re-inviting pros, old-app archive/rollback launch test.
 - Domain cutover, redirects, production cutover, live SMS/payments.
 
-**M7 verification state (2026-12-03):** typecheck 0, lint 0, tests **98/98**, build 0 (M7 routes dynamic except static marketing/PWA routes). Mobile Lighthouse (`390px`, `simulate`, 4× CPU, 150ms RTT / 1.6Mbps, `--only-categories=performance`): home perf **62 → 97**, LCP **3947ms → 2671ms**, TBT **1516ms → 57ms**; service detail perf **89 → 97**, LCP **3748ms → 2668ms**, TBT 34ms → 31ms.
+**M7 verification state (2026-12-03):** typecheck 0, lint 0, tests **98/98**, build 0 (M7 routes dynamic except static marketing/PWA routes). Mobile Lighthouse (`390px`, `simulate`, 4× CPU, 150ms RTT / 1.6Mbps, `--only-categories=performance`): home perf **62 → 93–95**, LCP **3947ms → 2790–2842ms**, TBT **1516ms → 56–130ms**; service detail perf **89 → 95–97**, LCP **3748ms → 2566–2820ms**, TBT 34ms → 29–45ms. The spread is run-to-run noise on this machine (the same build scored 2566ms and 2842ms in back-to-back runs).
 
 Polish audit (`.data/verify-m7.mjs`, run against the production build): 89 page checks — public, customer, admin and worker screens at 390/768/1440, including the new `/how-it-works`, `/for-pros` and `/contact` pages — **PASS** with no horizontal overflow, exactly one `h1` per page, `html lang`, alt text, accessible names, no unexpected failed request and no console error; every touch target meets 44px. Meta descriptions on public/customer pages, public pages indexable, `sitemap.xml` (29 URLs), `robots.txt`, `manifest.webmanifest` and `sw.js` all `200`. Screenshots: `.data/screens/m7-*.png` (68 files; the redesigned home and the three new public pages are not screenshotted yet).
 
-Lighthouse changes that got home 62 → 97 and service detail 89 → 97: Bricolage Grotesque and Instrument Sans are preloaded (JetBrains Mono is not; its static 400/600 files total 101KB across 3 fonts, down from 263KB across 7), all below-the-fold router prefetches are off (`prefetch={false}` on category cards, footer, CTA band and section-header links), service-worker registration is deferred 2s, below-the-fold home sections use `content-visibility: auto` with a `contain-intrinsic-size` hint, marketing pages no longer ship the client-side `/api/v1/me` probe (static "Account" link; the PWA manager mounts only in the customer, booking and worker layouts), and `inlineCss` was measured worse (2826ms) and not kept. The remaining ~170ms over the 2.5s target is the shared shell, not page content: an empty `/offline` page in the same shell scores LCP 2669ms, and home at `cpuSlowdownMultiplier=1` scores 2600ms, so the LCP is the framework chain (document → stylesheet → webfont) rather than hero markup or images. Removing it would need a design call: a single webfont family, `display: optional` on the display face, or dropping JetBrains Mono.
+The redesign follows Thumbtack: a centred hero with the location and search on one lifted card, six icon category tiles with real service counts, a marquee of real service names, a stat strip, then popular services, the three steps, proofs, reviews, wards, FAQ and the closing band. Icons are inline SVG (`category-icon.tsx`); there are no stock photos — the design doc's rule that a placeholder is a category label, never a photo from another country, still holds.
+
+Motion is CSS-only (no JavaScript, no dependency) and animates transform/opacity only: hero entrance stagger with the headline deliberately excluded so it never delays the LCP, one-time card fades, hover lifts and press scale, a light sheen on primary controls, a breathing hero wash, the floating “what you get” card, a duplicated-track ticker that pauses on hover, and a drawn connector line on the steps. `prefers-reduced-motion` turns all of it off and a print rule forces every block visible. The scroll-driven `.reveal` was replaced by a time-based fade after the scroll timeline stalled at opacity 0 in testing (real cards were invisible).
+
+Lighthouse changes that got home 62 → 95 and service detail 89 → 96: Bricolage Grotesque and Instrument Sans are preloaded (JetBrains Mono is not; its static 400/600 files total 101KB across 3 fonts, down from 263KB across 7), all below-the-fold router prefetches are off (`prefetch={false}` on category cards, footer, CTA band and section-header links), service-worker registration is deferred 2s, below-the-fold home sections use `content-visibility: auto` with a `contain-intrinsic-size` hint, marketing pages no longer ship the client-side `/api/v1/me` probe (static "Account" link; the PWA manager mounts only in the customer, booking and worker layouts), and `inlineCss` was measured worse (2826ms) and not kept. The remaining ~170ms over the 2.5s target is the shared shell, not page content: an empty `/offline` page in the same shell scores LCP 2669ms, and home at `cpuSlowdownMultiplier=1` scores 2600ms, so the LCP is the framework chain (document → stylesheet → webfont) rather than hero markup or images. Removing it would need a design call: a single webfont family, `display: optional` on the display face, or dropping JetBrains Mono.
 
 Polish fixes from that pass: footer/header/admin-shell/table links now 44px targets (they were 18–24px tall), canned admin reply chips 44px with the canned text as their accessible name, address delete controls 44px wide, worker profile page now has its single `h1`, and the admin CSV export is a plain anchor instead of a `next/link` (the router prefetch of `/api/v1/admin/finance/export?_rsc=…` never settled, so `/admin/finance` never reached network idle).
+
+Dev sign-in for the seeded accounts: `/dev` lists the customer, pro and admin; `/dev/login?as=user|pro|admin` mints a normal web session and redirects to `/bookings`, `/worker/jobs` or `/admin`. It resolves the persona's seeded phone first, then any active account with that role. It is off unless `DEV_LOGIN=1` **and** `APP_ORIGIN` is a loopback origin, and both the page and the route answer `404` otherwise — never set those on a deployment. `.env.local` (git-ignored) carries the local flag.
 
 Known and expected: an anonymous visitor's header probe of `/api/v1/me` returns `401`, which the browser prints as a failed request in the console. That is the API contract and is allowlisted in the audit, not a bug.
 

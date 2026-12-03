@@ -9,9 +9,9 @@ export function ServiceCard({ service }: { service: CatalogService }) {
   return (
     <Link
       href={`/services/${service.slug}`}
-      className="group flex flex-col gap-3 rounded-card border border-line bg-surface p-[var(--layout-card-padding-mobile)] transition-colors duration-[var(--motion-fast)] md:p-[var(--layout-card-padding-desktop)]"
+      className="lift press group flex flex-col gap-3 rounded-card border border-line bg-surface p-[var(--layout-card-padding-mobile)] md:p-[var(--layout-card-padding-desktop)]"
     >
-      <ServiceImage label={service.category.name} />
+      <ServiceImage label={service.category.name} aspect="16/9" />
       <div className="flex flex-col gap-1">
         <p className="mono-label">{service.category.name}</p>
         <h3 className="font-display text-heading text-ink underline-offset-4 group-hover:underline">

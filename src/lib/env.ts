@@ -24,6 +24,10 @@ const schema = z.object({
   CRON_SECRET: z.string().min(16).optional(),
   SENTRY_DSN: z.string().url().optional().or(z.literal("")),
   APP_VERSION: z.string().default("0.1.0"),
+  // Local-only account switcher for the seeded customer, pro and admin. Off by
+  // default; the page and route answer 404 unless this is exactly "1", and it
+  // must never be set on a deployment.
+  DEV_LOGIN: z.enum(["0", "1"]).default("0"),
 });
 
 export type Env = z.infer<typeof schema>;

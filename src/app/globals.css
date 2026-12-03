@@ -98,6 +98,20 @@
     color: var(--ink);
   }
 
+  /* Printing and saving to PDF: no entrance state, every block visible. */
+  @media print {
+    .section-lazy {
+      content-visibility: visible;
+    }
+
+    .reveal,
+    .stagger > * {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -152,5 +166,271 @@
   .section-lazy {
     content-visibility: auto;
     contain-intrinsic-size: auto 640px;
+  }
+
+  /* ---- Motion ------------------------------------------------------- */
+  /*
+   * Everything here animates transform or opacity only, so motion stays on the
+   * compositor. The reduced-motion rule in the base layer turns it all off.
+   */
+  :root {
+    /* Derived from the motion token: one easing curve for the whole site. */
+    --ease-out: cubic-bezier(var(--motion-ease));
+  }
+
+  @keyframes sd-rise {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 16px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes sd-drift {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      transform: translate3d(0, -8px, 0);
+    }
+  }
+
+  @keyframes sd-breathe {
+    0%,
+    100% {
+      opacity: 0.45;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.8;
+      transform: scale(1.07);
+    }
+  }
+
+  @keyframes sd-marquee {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  @keyframes sd-sheen {
+    from {
+      transform: translate3d(-140%, 0, 0);
+    }
+    to {
+      transform: translate3d(240%, 0, 0);
+    }
+  }
+
+  @keyframes sd-draw {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes sd-live {
+    0% {
+      box-shadow: 0 0 0 0 var(--brick-300);
+    }
+    70% {
+      box-shadow: 0 0 0 6px transparent;
+    }
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+
+  /* Staggered entrances: direct children rise in order on first paint. */
+  .stagger > * {
+    animation: sd-rise var(--motion-base) var(--ease-out) both;
+  }
+
+  .stagger > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  .stagger > :nth-child(3) {
+    animation-delay: 120ms;
+  }
+
+  .stagger > :nth-child(4) {
+    animation-delay: 180ms;
+  }
+
+  .stagger > :nth-child(5) {
+    animation-delay: 240ms;
+  }
+
+  .stagger > :nth-child(n + 6) {
+    animation-delay: 300ms;
+  }
+
+  /*
+   * Cards fade in once on load. Time-based on purpose: a scroll timeline can
+   * stall (it did in testing) and that would leave real cards at opacity 0.
+   */
+  .reveal {
+    animation: sd-rise var(--motion-base) var(--ease-out) both;
+  }
+
+  /* The headline stays out of the entrance: animating it would delay the LCP. */
+  .stagger > h1 {
+    animation: none;
+  }
+
+  .float-soft {
+    animation: sd-drift 7s ease-in-out infinite;
+  }
+
+  .blob {
+    animation: sd-breathe 9s ease-in-out infinite;
+  }
+
+  .live-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: var(--brick-500);
+    animation: sd-live 2400ms var(--ease-out) infinite;
+  }
+
+  /* Infinite ticker. The track holds the items twice, so -50% loops cleanly. */
+  .marquee {
+    overflow: hidden;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 6%,
+      black 94%,
+      transparent
+    );
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 6%,
+      black 94%,
+      transparent
+    );
+  }
+
+  .marquee-track {
+    display: flex;
+    width: max-content;
+    animation: sd-marquee 46s linear infinite;
+  }
+
+  .marquee-reverse .marquee-track {
+    animation-direction: reverse;
+    animation-duration: 58s;
+  }
+
+  .marquee:hover .marquee-track,
+  .marquee:focus-within .marquee-track {
+    animation-play-state: paused;
+  }
+
+  /* Hover and press feedback, only where a pointer exists. */
+  @media (hover: hover) {
+    .lift {
+      transition:
+        transform var(--motion-fast) var(--ease-out),
+        box-shadow var(--motion-fast) var(--ease-out),
+        border-color var(--motion-fast) var(--ease-out);
+    }
+
+    .lift:hover {
+      transform: translate3d(0, -3px, 0);
+      border-color: var(--line-strong);
+      box-shadow: 0 18px 30px -26px
+        color-mix(in oklab, var(--brand-900) 55%, transparent);
+    }
+
+    .nav-link {
+      position: relative;
+    }
+
+    .nav-link::after {
+      content: "";
+      position: absolute;
+      right: var(--space-1);
+      bottom: var(--space-2);
+      left: var(--space-1);
+      height: 2px;
+      border-radius: var(--radius-full);
+      background: var(--brick-500);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform var(--motion-fast) var(--ease-out);
+    }
+
+    .nav-link:hover::after {
+      transform: scaleX(1);
+    }
+  }
+
+  .press {
+    transition: transform var(--motion-fast) var(--ease-out);
+  }
+
+  .press:active {
+    transform: scale(0.985);
+  }
+
+  /* A single light sweep across a primary control on hover. */
+  .sheen {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      100deg,
+      transparent 25%,
+      color-mix(in oklab, var(--surface) 55%, transparent) 50%,
+      transparent 75%
+    );
+    transform: translate3d(-140%, 0, 0);
+  }
+
+  @media (hover: hover) {
+    .sheen:hover::after {
+      animation: sd-sheen 900ms var(--ease-out);
+    }
+  }
+
+  /* The hero search sits on its own lifted card, like a front door. */
+  .hero-search {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sheet);
+    background: var(--surface);
+    box-shadow: 0 26px 44px -34px color-mix(in oklab, var(--brand-900) 65%, transparent);
+  }
+
+  .draw-line {
+    transform-origin: left;
+    animation: sd-draw 700ms var(--ease-out) both;
+  }
+
+  /* Warm wash behind the hero; both layers are token colours. */
+  .hero-wash {
+    background-image:
+      radial-gradient(70% 55% at 10% 0%, var(--brick-100), transparent 65%),
+      radial-gradient(45% 45% at 95% 5%, var(--surface-2), transparent 70%);
   }
 }

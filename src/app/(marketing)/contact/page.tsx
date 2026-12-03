@@ -34,10 +34,17 @@ export default function ContactPage() {
         }}
       />
 
-      <section className="border-b border-line">
-        <div className="container-page pt-8 pb-10 md:pt-14 md:pb-16">
+      <section className="hero-wash relative overflow-hidden border-b border-line">
+        <div
+          aria-hidden="true"
+          className="blob pointer-events-none absolute -top-40 right-[-10%] size-[22rem] rounded-full bg-brick-100 blur-3xl"
+        />
+        <div className="container-page relative pt-8 pb-10 md:pt-14 md:pb-16">
           <div className="flex max-w-[46rem] flex-col gap-3">
-            <p className="mono-label">{en.catalog.eyebrow}</p>
+            <p className="mono-label flex items-center gap-2">
+              <span className="live-dot" aria-hidden="true" />
+              {en.catalog.eyebrow}
+            </p>
             <h1 className="font-display text-display-lg text-ink md:text-[44px] md:leading-[48px]">
               {en.contact.title}
             </h1>
@@ -49,7 +56,7 @@ export default function ContactPage() {
       </section>
 
       <section className="container-page grid gap-4 py-10 md:grid-cols-2 md:py-16">
-        <Card className="flex flex-col gap-3">
+        <Card className="reveal lift flex flex-col gap-3">
           <h2 className="font-display text-heading text-ink">{en.contact.phoneTitle}</h2>
           <p className="text-body-sm text-ink-2">{en.contact.phoneBody}</p>
           <a
@@ -60,13 +67,13 @@ export default function ContactPage() {
           </a>
         </Card>
 
-        <Card className="flex flex-col gap-2">
+        <Card className="reveal lift flex flex-col gap-2">
           <h2 className="font-display text-heading text-ink">{en.contact.hoursTitle}</h2>
           <p className="text-body-sm text-ink-2">{en.contact.hoursBody}</p>
           <p className="text-caption text-muted">{en.contact.areaNote}</p>
         </Card>
 
-        <Card className="flex flex-col gap-3">
+        <Card className="reveal lift flex flex-col gap-3">
           <h2 className="font-display text-heading text-ink">{en.contact.supportTitle}</h2>
           <p className="text-body-sm text-ink-2">{en.contact.supportBody}</p>
           <Link href="/support" className={buttonClasses("secondary", "md") + " self-start"}>
@@ -74,7 +81,7 @@ export default function ContactPage() {
           </Link>
         </Card>
 
-        <Card className="flex flex-col gap-3">
+        <Card className="reveal lift flex flex-col gap-3">
           <h2 className="font-display text-heading text-ink">{en.contact.helpTitle}</h2>
           <p className="text-body-sm text-ink-2">{en.contact.helpBody}</p>
           <Link href="/help" className={buttonClasses("secondary", "md") + " self-start"}>
@@ -82,7 +89,7 @@ export default function ContactPage() {
           </Link>
         </Card>
 
-        <Card className="flex flex-col gap-3 md:col-span-2">
+        <Card className="reveal lift flex flex-col gap-3 md:col-span-2">
           <h2 className="font-display text-heading text-ink">{en.contact.proTitle}</h2>
           <p className="text-body-sm text-ink-2">{en.contact.proBody}</p>
           <Link href="/for-pros" className={buttonClasses("ghost", "md") + " self-start"}>
