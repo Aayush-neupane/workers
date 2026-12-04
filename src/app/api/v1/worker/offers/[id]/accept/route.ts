@@ -1,6 +1,7 @@
 import { requireActor } from "@/features/auth/session";
 import { acceptOffer } from "@/features/booking/dispatch";
 import { notifyAssigned } from "@/features/booking/booking";
+import { scheduleReminders } from "@/features/booking/reminders";
 import { assertSameOrigin, handleRouteError, ok } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,15 @@ export async function POST(request: Request, { params }: Params) {
       bookingId: accepted.bookingId,
       bookingNo: accepted.bookingNo,
       workerName: accepted.workerName,
+    });
+
+    await scheduleReminders({
+      bookingId: accepted.bookingId,
+      bookingNo: accepted.bookingNo,
+      serviceName: accepted.serviceName,
+      phone: accepted.customerPhone,
+      slotStart: accepted.slotStart,
+      slotEnd: accepted.slotEnd,
     });
 
     return ok({ bookingId: accepted.bookingId, status: "CONFIRMED" });

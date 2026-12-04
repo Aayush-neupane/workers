@@ -6,6 +6,7 @@ import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { formatSlotRange } from "@/lib/time";
 import { notifyUser } from "@/features/notifications/notifications";
+import { cancelReminders, scheduleReminders } from "./reminders";
 import { canReschedule } from "./reschedule-rules";
 import { resolveBookableSlot } from "./slots";
 
@@ -210,6 +211,8 @@ export async function decideReschedule(input: {
           customerId: true,
           workerId: true,
           worker: { select: { userId: true } },
+          customer: { select: { phone: true } },
+          service: { select: { name: true } },
         },
       },
     },
@@ -260,6 +263,16 @@ export async function decideReschedule(input: {
         },
       }),
     ]);
+
+    await cancelReminders(request.booking.id);
+    await scheduleReminders({
+      bookingId: request.booking.id,
+      bookingNo: request.booking.bookingNo,
+      serviceName: request.booking.service.name,
+      phone: request.booking.customer.phone,
+      slotStart: request.slotStart,
+      slotEnd: request.slotEnd,
+    });
   } else {
     await prisma.$transaction([
       prisma.rescheduleRequest.update({

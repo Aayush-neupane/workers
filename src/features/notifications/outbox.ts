@@ -17,16 +17,19 @@ export async function enqueueOutbox(input: {
   body: string;
   type: string;
   dedupeKey: string;
+  /** Future send time for scheduled messages; due rows are picked up by the cron endpoint. */
+  sendAfter?: Date;
 }): Promise<string> {
   const row = await getPrisma().outbox.upsert({
     where: { dedupeKey: input.dedupeKey },
-    update: {},
+    update: input.sendAfter ? { nextAttemptAt: input.sendAfter } : {},
     create: {
       channel: input.channel,
       recipient: input.recipient,
       body: input.body,
       type: input.type,
       dedupeKey: input.dedupeKey,
+      ...(input.sendAfter ? { nextAttemptAt: input.sendAfter } : {}),
     },
     select: { id: true },
   });

@@ -202,6 +202,9 @@ export type AcceptedJob = {
   customerId: string;
   customerPhone: string;
   workerName: string;
+  slotStart: Date;
+  slotEnd: Date;
+  serviceName: string;
 };
 
 /** Locks the booking row so two simultaneous accepts cannot both win. */
@@ -301,6 +304,9 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
       customerId: full.customer.id,
       customerPhone: full.customer.phone,
       workerName: offer.worker.displayName,
+      slotStart: full.slotStart,
+      slotEnd: full.slotEnd,
+      serviceName: full.service.name,
     };
   });
 }
@@ -345,6 +351,9 @@ export async function assignWorker(input: {
   customerId: string;
   customerPhone: string;
   workerName: string;
+  slotStart: Date;
+  slotEnd: Date;
+  serviceName: string;
 }> {
   const prisma = getPrisma();
 
@@ -367,6 +376,7 @@ export async function assignWorker(input: {
         slotStart: true,
         slotEnd: true,
         ward: true,
+        service: { select: { name: true } },
         customer: { select: { id: true, phone: true } },
       },
     });
@@ -442,6 +452,9 @@ export async function assignWorker(input: {
       customerId: full.customer.id,
       customerPhone: full.customer.phone,
       workerName: worker.displayName,
+      slotStart: full.slotStart,
+      slotEnd: full.slotEnd,
+      serviceName: full.service.name,
     };
   });
 }

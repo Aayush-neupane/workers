@@ -19,6 +19,7 @@ import {
 } from "./notify";
 import { assertTransition, canTransition, customerMayCancel, type WorkerStatusAction, WORKER_STATUS_ACTIONS } from "./state";
 import { cancelWindowStart, customerCancelBlocked } from "./cancel-policy.ts";
+import { cancelReminders } from "./reminders";
 import { resolveBookableSlot } from "./slots";
 import { canReschedule as bookingCanReschedule } from "./reschedule-rules";
 import {
@@ -508,6 +509,8 @@ export async function cancelBooking(input: {
       });
     }
   });
+
+  await cancelReminders(input.bookingId);
 }
 
 /** Worker moves the job along: en route → started → finished. */
@@ -676,6 +679,8 @@ export async function completeBooking(input: {
     bookingNo: result.bookingNo,
     paymentMethod: result.paymentMethod,
   });
+
+  await cancelReminders(result.bookingId);
 }
 
 export async function notifyAssigned(input: {
