@@ -395,5 +395,11 @@ Open (was): review moderation queue, Nepali toggle, eSewa/Khalti sandbox (blocke
 - Full Nepali toggle: `ne.ts` (customer surfaces translated; legal + office console stay English deliberately), merged-over-English `dict()`, `sd_locale` cookie + `/api/v1/locale`, `LanguageToggle` in marketing/mobile/portal menus, `<html lang>`. All 104 `en` consumers converted (codemod + manual edge cases; scripts removed). Typecheck enforces key parity.
 - 404-status fix (the deep one): app-wide `src/app/loading.tsx` streamed the shell with 200 before `notFound()` resolved, so every unknown slug returned 200 with the right UI. Deleted the root loader and scoped the services skeleton to the list route via a `(list)` group — unknown slugs/ids now return real 404s again (verified services, categories, book, bookings). Added a quote-service picker so bare `/quotes/new` is a real 200 page.
 - Commits: reminders, reviews tab, rewards page, PWA prompt, saved pros, customers console, Nepali toggle, 404 fix. Typecheck 0, lint 0, tests **106/106**, build 0, smoke **19/19**, audit **89 PASS**.
-- Still open: admin Reports/Staff/Broadcast, map/route links, Nepali long-tail copy (falls back to English), native-speaker review of `ne.ts`, eSewa/Khalti sandbox (blocked on credentials), real photo shoot.
+- Still open: admin Broadcast, map/route links, Nepali long-tail copy (falls back to English), native-speaker review of `ne.ts`, eSewa/Khalti sandbox (blocked on credentials), real photo shoot.
+
+## 18. Repo hygiene (2026-12-04)
+
+- `docs/`, `tests/` and `.env.example` were untracked (files kept on this machine, ignored via `.gitignore`). They no longer appear in the GitHub tree but remain fully recoverable from history.
+- Consequence: CI's `npm test` step fails on fresh checkouts (no `tests/` present) — left as-is pending a pipeline decision. Local `npm test` still passes (108/108) since the files exist here.
+- `frontend/` + `backend/` legacy app still frozen in the tree; deletion stays scheduled for M7 cutover after the old-app archive/rollback test.
 

@@ -17,6 +17,11 @@ dist-ssr/
 .env.*
 !.env.example
 
+# untracked by project decision (kept locally, not on GitHub)
+docs/
+tests/
+.env.example
+
 # tests and tooling
 coverage/
 .data/
