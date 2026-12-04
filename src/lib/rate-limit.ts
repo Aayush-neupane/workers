@@ -59,6 +59,8 @@ export const LIMITS = {
   generalApi: { limit: 120, windowMs: 60_000 },
   adminApi: { limit: 300, windowMs: 60_000 },
   bookingCreate: { limit: 5, windowMs: 60 * 60_000 },
+  /** DB-backed abuse guard, not the in-process limiter: owner cancels per 24h. */
+  cancelPerDay: { limit: 5, windowMs: 24 * 60 * 60_000 },
   supportTicket: { limit: 5, windowMs: 60 * 60_000 },
   paymentInitiate: { limit: 10, windowMs: 60 * 60_000 },
   webhook: { limit: 120, windowMs: 60 * 60_000 },

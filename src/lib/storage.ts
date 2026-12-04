@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { getEnv } from "@/lib/env";
 import { AppError } from "@/lib/errors";
+import { assertSafeStorageKey } from "@/lib/storage-key";
 import { randomToken } from "@/lib/crypto";
 
 /**
@@ -76,12 +77,14 @@ export function documentKey(workerId: string, kind: string): string {
 
 /** Writes an object. Keys are generated server-side, never user supplied. */
 export async function putObject(key: string, body: Uint8Array): Promise<void> {
+  assertSafeStorageKey(key);
   const path = join(UPLOAD_ROOT, key);
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, body);
 }
 
 export async function readObject(key: string): Promise<Buffer> {
+  assertSafeStorageKey(key);
   try {
     return await readFile(join(UPLOAD_ROOT, key));
   } catch {

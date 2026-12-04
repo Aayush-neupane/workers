@@ -18,6 +18,7 @@ import {
   smsWorkerAssigned,
 } from "./notify";
 import { assertTransition, canTransition, customerMayCancel, type WorkerStatusAction, WORKER_STATUS_ACTIONS } from "./state";
+import { cancelWindowStart, customerCancelBlocked } from "./cancel-policy.ts";
 import { resolveBookableSlot } from "./slots";
 import { canReschedule as bookingCanReschedule } from "./reschedule-rules";
 import {
@@ -456,6 +457,22 @@ export async function cancelBooking(input: {
 
     if (isOwner && !isAdmin && !customerMayCancel(booking.status)) {
       throw new AppError("CONFLICT", "This booking can no longer be cancelled here. Contact support.", 409);
+    }
+    if (isOwner && !isAdmin) {
+      const recentCancels = await tx.bookingEvent.count({
+        where: {
+          actorUserId: input.userId,
+          type: "CANCELLED",
+          createdAt: { gte: cancelWindowStart() },
+        },
+      });
+      if (customerCancelBlocked(recentCancels)) {
+        throw new AppError(
+          "RATE_LIMITED",
+          "Too many cancellations in one day. Contact support to change this booking.",
+          429,
+        );
+      }
     }
     assertTransition(booking.status, "CANCELLED");
 
