@@ -18,6 +18,7 @@ const LINKS: Record<PortalRole, { href: string; label: string }[]> = {
   customer: [
     { href: "/services", label: "Services" },
     { href: "/bookings", label: "Bookings" },
+    { href: "/rewards", label: "Rewards" },
     { href: "/alerts", label: "Alerts" },
     { href: "/support", label: "Support" },
   ],
@@ -33,6 +34,7 @@ const LINKS: Record<PortalRole, { href: string; label: string }[]> = {
 const ACCOUNT_LINKS: Record<PortalRole, { href: string; label: string }[]> = {
   customer: [
     { href: "/bookings", label: "My bookings" },
+    { href: "/rewards", label: "Rewards" },
     { href: "/alerts", label: "Alerts" },
     { href: "/account", label: "Profile & addresses" },
     { href: "/support", label: "Support" },

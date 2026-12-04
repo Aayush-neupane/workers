@@ -6,7 +6,7 @@ import { DevAccess } from "@/components/app/dev-access";
 import { ProfileForm } from "@/components/app/profile-form";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { PortalPageHero } from "@/components/portal/portal-page-hero";
-import { ReferralForm } from "@/components/rewards/referral-form";
+import { RewardsPanel } from "@/components/rewards/rewards-panel";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,7 +21,6 @@ import {
 } from "@/features/rewards/rewards";
 import { en } from "@/i18n/en";
 import { maskPhone } from "@/lib/format";
-import { formatDateTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -137,72 +136,13 @@ export default async function AccountPage() {
           <aside className="flex flex-col gap-4 lg:sticky lg:top-24" id="rewards">
             {rewardsOn ? (
               <>
-                <div className="rounded-card bg-brand-900 p-5 text-white">
-                  <p className="mono-label text-brick-300">{en.portal.loyalty}</p>
-                  <p className="mt-1 font-display text-[42px] leading-none font-semibold text-white">
-                    {balance}
-                    <span className="ml-1 text-[18px] font-medium text-white/70">
-                      {en.rewards.points}
-                    </span>
-                  </p>
-                  <p className="mt-2 text-body-sm text-white/70">{en.rewards.earnNote}</p>
-                </div>
-
-                {referral ? (
-                  <Card className="flex flex-col gap-3 p-4">
-                    <h3 className="font-display text-[18px] font-semibold text-ink">
-                      {en.rewards.referralTitle}
-                    </h3>
-                    <p className="text-body-sm text-ink-2">{en.rewards.referralIntro}</p>
-                    <ReferralForm code={referral.code} />
-                    {referral.uses.length > 0 ? (
-                      <ul className="flex flex-col divide-y divide-line">
-                        {referral.uses.map((use) => (
-                          <li
-                            key={use.createdAt}
-                            className="flex items-center justify-between gap-3 py-2 text-body-sm"
-                          >
-                            <span className="text-ink-2">{use.refereeName}</span>
-                            <Badge tone={use.rewarded ? "success" : "neutral"}>
-                              {use.rewarded ? en.rewards.useRewarded : en.rewards.usePending}
-                            </Badge>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </Card>
-                ) : null}
-
-                <Card className="flex flex-col gap-2 p-4">
-                  <h3 className="font-display text-[18px] font-semibold text-ink">
-                    {en.rewards.historyTitle}
-                  </h3>
-                  <p className="text-caption text-muted">{en.rewards.earnNote}</p>
-                  {transactions.length === 0 ? (
-                    <p className="text-body-sm text-ink-2">{en.rewards.historyEmpty}</p>
-                  ) : (
-                    <ul className="flex max-h-72 flex-col divide-y divide-line overflow-y-auto">
-                      {transactions.map((entry) => (
-                        <li key={entry.id} className="flex items-start justify-between gap-3 py-2">
-                          <div className="flex flex-col">
-                            <span className="text-body-sm text-ink">{entry.reason}</span>
-                            <span className="text-caption text-muted">
-                              {formatDateTime(new Date(entry.createdAt))}
-                            </span>
-                          </div>
-                          <span
-                            className={`font-mono tabular text-body-sm ${
-                              entry.points >= 0 ? "text-success" : "text-danger"
-                            }`}
-                          >
-                            {entry.points >= 0 ? "+" : ""}
-                            {entry.points}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </Card>
+                <RewardsPanel balance={balance} referral={referral} transactions={transactions} />
+                <Link
+                  href="/rewards"
+                  className="inline-flex min-h-11 items-center text-body-sm font-medium text-brand-700 underline underline-offset-4"
+                >
+                  {en.rewards.openFull}
+                </Link>
               </>
             ) : null}
 

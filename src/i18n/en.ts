@@ -538,6 +538,8 @@ export const en = {
   },
   rewards: {
     title: "Rewards and referrals",
+    openFull: "Open full rewards page",
+    pageIntro: "Points for every finished job, discounts at checkout, and bonuses for inviting friends.",
     balance: "Your points",
     points: "points",
     earnNote: "Earn 1 point per Rs 100 on every completed job. 100 points = Rs 50 off.",

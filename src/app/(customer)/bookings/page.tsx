@@ -294,7 +294,7 @@ export default async function BookingsPage() {
                 Earn 1 point per Rs 100 completed. 100 points = Rs 50 off your next booking.
               </p>
               <Link
-                href="/account#rewards"
+                href="/rewards"
                 className="mt-4 inline-flex min-h-11 items-center justify-center rounded-pill bg-brick-300 px-4 text-body-sm font-semibold text-brand-900"
               >
                 {en.portal.viewRewards}
