@@ -25,7 +25,7 @@ Read `AGENTS.md` and `docs/` before coding. `frontend/` and `backend/` are the l
 | M4 worker experience | Done | `feat: M4 worker` |
 | M5 admin console | Done | `M5 admin console` |
 | M6 payments / notifications / PWA | Done (flagged) | `M6 payments notifications` |
-| M7 polish / cutover | Code parity + polish + Thumbtack 1:1 redesign done; LCP gate met; cutover blocked on production inputs | `8033836` |
+| M7 polish / cutover | Code parity + polish + Thumbtack 1:1 redesign + motion/system pass done; LCP gate met; cutover blocked on production inputs | `b6f43fc` |
 
 ---
 
