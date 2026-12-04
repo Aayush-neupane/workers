@@ -177,17 +177,33 @@ export async function nextBookingNumber(tx: Prisma.TransactionClient): Promise<s
     create: { key: "booking_counter", value: { n: 0 } },
   });
 
+  const year = new Date().getUTCFullYear();
+  const prefix = `SD-${year}-`;
+
+  // A restore, a seed or a booking written outside this function can leave the
+  // counter behind the rows already in the table. Take the higher of the two
+  // so a reset counter can never collide with an existing booking number.
+  const existing = await tx.$queryRaw<{ max: number }[]>`
+    SELECT COALESCE(MAX(CAST(SUBSTRING("bookingNo" FROM '([0-9]+)$') AS integer)), 0) AS max
+    FROM bookings
+    WHERE "bookingNo" LIKE ${`${prefix}%`}
+  `;
+  const floor = Number(existing[0]?.max ?? 0);
+
   const rows = await tx.$queryRaw<{ n: number }[]>`
     UPDATE settings
-    SET value = jsonb_set(value, '{n}', to_jsonb(COALESCE((value->>'n')::int, 0) + 1)),
+    SET value = jsonb_set(
+          value,
+          '{n}',
+          to_jsonb(GREATEST(COALESCE((value->>'n')::int, 0), ${floor}) + 1)
+        ),
         "updatedAt" = now()
     WHERE key = 'booking_counter'
     RETURNING COALESCE((value->>'n')::int, 0) AS n
   `;
 
-  const sequence = rows[0]?.n ?? 1;
-  const year = new Date().getUTCFullYear();
-  return `SD-${year}-${String(sequence).padStart(4, "0")}`;
+  const sequence = rows[0]?.n ?? floor + 1;
+  return `${prefix}${String(sequence).padStart(4, "0")}`;
 }
 
 export type CreatedBooking = {

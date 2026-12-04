@@ -2,7 +2,7 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-04 (booking e2e on the production build: SD-2026-0014 completed customer → pro → admin; prior: Thumbtack 1:1 redesign + motion/system pass, Lighthouse home 100 / LCP 1.4s; 89-page audit PASS, smoke 19/19, tests 98/98).
+Last updated: 2026-12-04 (booking e2e on the production build: SD-2026-0014 completed customer → pro → admin; booking-number counter now floors on existing rows after the observed collision; prior: Thumbtack 1:1 redesign + motion/system pass, Lighthouse home 100 / LCP 1.4s; 89-page audit PASS, smoke 19/19, tests 98/98).
 
 ---
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-04 (booking e2e on the production build: SD-2026-0014 comp
 
 **Do next, in order:**
 1. Replace the stock photo set with a real Damak shoot (`public/images/CREDITS.md` lists the temporary files). This is a user/production decision.
-2. **Done 2026-12-04:** manual end-to-end booking on the production build — SD-2026-0014 completed customer → pro → admin. See §13.
+2. **Done 2026-12-04:** manual end-to-end booking on the production build — SD-2026-0014 completed customer → pro → admin. See §13. The first attempt exposed counter drift; `nextBookingNumber` now floors on the highest existing row. After the next build, re-run one create to confirm no manual counter repair is needed.
 3. Live eSewa/Khalti sandbox and the full refund test only when credentials exist; enable `online_payments` after that passes.
 4. Lawyer-reviewed legal pages, support rota/WhatsApp, re-inviting pros, old-app archive/rollback test.
 5. Domain cutover, redirects, live SMS, production cutover. After cutover, delete the legacy `frontend/` + `backend/`.
@@ -322,6 +322,7 @@ System:
 - Styled 404, error and loading states; skip link is a real 44px control (offscreen until focused); mobile menu locks body scroll and closes on Escape; `#categories` reserves `scroll-mt-24` so the sticky search never covers the section heading.
 - `npm run smoke` (`scripts/smoke.mjs`): 19 checks across public pages, health, sitemap, robots, manifest, `sw.js` and two 404s.
 - `next.config.ts` allows image qualities `62, 72, 75` for the carousel.
+- **Booking number hardening:** a manual test produced `P2002` on `bookingNo` because the counter could lag the rows in the table. `nextBookingNumber` now takes `MAX(existing SD-<year>-NNNN)` as a floor inside the same atomic increment, so restored data, seeded data or a reset counter can never cause a collision. SQL simulation with the counter forced to `1` returned `SD-2026-0015`; the real counter stayed at `14`.
 
 Verification:
 - Typecheck 0, lint 0, tests **98/98**, build 0.
@@ -331,7 +332,7 @@ Verification:
 - `npm run load:check` 10s @ 50 concurrency: 3842 requests, 384 rps, p50 105ms, p95 259ms, max 417ms, statuses 200/404.
 - Playwright functional checks: carousel dots and pause, 8s pause stability, sticky bar visibility/tab order, arrow-key tabs, reveal classes, mobile menu scroll lock/Escape, reduced-motion (no auto-advance, no Ken Burns, no pause control). No console errors.
 
-Server: `npm run start` on port 3001 (listener PID 38893); health `http://127.0.0.1:3001/api/health`. Preview registered at `http://localhost:3001`.
+Server: `npm run start` on port 3001 (listener PID 43782); health `http://127.0.0.1:3001/api/health`. Preview registered at `http://localhost:3001`. For booking/OTP testing use `npm run dev` instead; the console SMS driver refuses production mode by design.
 
 ---
 
@@ -346,5 +347,5 @@ Ran the full customer → pro → admin flow against the running production buil
 Test-fixture notes:
 - The last slot is 16:00 and it was inside the 2-hour lead at 15:35, so the booking was created for Sat 10:00 and its `slotStart`/`slotEnd` were moved to today after acceptance to satisfy the same-day `en_route` rule. The completed job remains as test data.
 - Bikash's Friday availability was temporarily extended to 20:00 for dispatch, then restored to 18:00.
-- Local counter drift: `booking_counter` was 11 while **SD-2026-0012** already existed (a manually inserted test row), so the first create returned 500 on the unique booking number. Setting the counter to 12 fixed it; no code change. Any local DB with out-of-band booking rows needs the same repair.
+- Local counter drift: `booking_counter` was 11 while **SD-2026-0012** already existed (a manually inserted test row), so the first create returned 500 on the unique booking number. Setting the counter to 12 unblocked this run. The code now floors `nextBookingNumber` on the highest existing `SD-<year>-NNNN`, so future out-of-band rows cannot reproduce the 500; re-test one create after the next build.
 - **SD-2026-0013** (switchboard) was created and cancelled during routing because the offer went to Suraj, not the Bikash persona.
