@@ -19,6 +19,7 @@ import {
   getRewardBalance,
   listRewardTransactions,
 } from "@/features/rewards/rewards";
+import { listFavorites } from "@/features/favorites/favorites";
 import { en } from "@/i18n/en";
 import { maskPhone } from "@/lib/format";
 
@@ -62,6 +63,7 @@ export default async function AccountPage() {
   const balance = rewardsOn ? await getRewardBalance(actor.userId) : 0;
   const transactions = rewardsOn ? await listRewardTransactions(actor.userId) : [];
   const referral = rewardsOn ? await getReferralSummary(actor.userId) : null;
+  const favorites = await listFavorites(actor.userId);
 
   return (
     <div className="flex flex-col">
@@ -128,6 +130,45 @@ export default async function AccountPage() {
                 </h3>
                 <AddressForm />
               </Card>
+            </section>
+
+            <section className="flex flex-col gap-3">
+              <h2 className="font-display text-[22px] font-semibold text-ink">
+                {en.favorites.title}
+              </h2>
+              {favorites.length === 0 ? (
+                <p className="text-body-sm text-ink-2">{en.favorites.empty}</p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {favorites.map((pro) => (
+                    <li key={pro.workerId}>
+                      <Card className="flex flex-col gap-2 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-display text-[18px] font-semibold text-ink">
+                            {pro.name}
+                          </p>
+                          {pro.ratingCount > 0 ? (
+                            <span className="text-body-sm text-ink-2">
+                              ★ {pro.ratingAvg?.toFixed(1)} ({pro.ratingCount})
+                            </span>
+                          ) : null}
+                        </div>
+                        {pro.services.length > 0 ? (
+                          <div className="flex gap-2">
+                            <Link
+                              href={`/services/${pro.services[0]?.slug}`}
+                              prefetch={false}
+                              className="inline-flex min-h-11 items-center justify-center rounded-pill bg-brick-100 px-4 text-body-sm font-semibold text-brand-700"
+                            >
+                              {en.favorites.bookAgain}
+                            </Link>
+                          </div>
+                        ) : null}
+                      </Card>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
 
             <DevAccess />

@@ -80,6 +80,7 @@ model User {
   notifications       Notification[]
   pushSubscriptions   PushSubscription[]
   reviewsWritten      Review[]            @relation("CustomerReviews")
+  favorites           Favorite[]          @relation("CustomerFavorites")
   reschedulesAsked    RescheduleRequest[] @relation("RescheduleRequester")
   reschedulesReviewed RescheduleRequest[] @relation("RescheduleReviewer")
   rewards             RewardLedger[]
@@ -300,6 +301,7 @@ model WorkerProfile {
   settlements       Settlement[]
   invites           WorkerInvite[]
   reviews           Review[]
+  fans              Favorite[]          @relation("WorkerFans")
   quoteProposals    QuoteProposal[]
   bookingPhotos     BookingPhoto[]
 
@@ -677,6 +679,20 @@ model PushSubscription {
 
   @@index([userId, revokedAt])
   @@map("push_subscriptions")
+}
+
+/// A customer saves a pro for one-tap rebooking.
+model Favorite {
+  id         String        @id @default(uuid())
+  customerId String
+  workerId   String
+  createdAt  DateTime      @default(now())
+  customer   User          @relation("CustomerFavorites", fields: [customerId], references: [id], onDelete: Cascade)
+  worker     WorkerProfile @relation("WorkerFans", fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, workerId])
+  @@index([customerId])
+  @@map("favorites")
 }
 
 /// One verified review per completed booking.

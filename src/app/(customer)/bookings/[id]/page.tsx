@@ -9,6 +9,7 @@ import { PushOptIn } from "@/components/app/push-opt-in";
 import { PortalPageHero } from "@/components/portal/portal-page-hero";
 import { CancelBooking } from "@/components/booking/cancel-booking";
 import { ReportProblem } from "@/components/booking/report-problem";
+import { FavoriteButton } from "@/components/favorites/favorite-button";
 import { LiveStatus } from "@/components/booking/live-status";
 import { PayOnline } from "@/components/booking/pay-online";
 import { ReviewForm } from "@/components/booking/review-form";
@@ -16,6 +17,7 @@ import { RescheduleForm } from "@/components/booking/reschedule-form";
 import { getActor } from "@/features/auth/session";
 import { getAdminSettings } from "@/features/admin/settings";
 import { getBookingForViewer } from "@/features/booking/booking";
+import { isFavorite } from "@/features/favorites/favorites";
 import { STATUS_LABEL_KEYS } from "@/features/booking/state";
 import { en } from "@/i18n/en";
 import { getEnv } from "@/lib/env";
@@ -46,6 +48,10 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
   if (!found) notFound();
 
   const { booking, role } = found;
+  const favorite =
+    role === "customer" && booking.worker
+      ? await isFavorite(actor.userId, booking.worker.id)
+      : false;
   const statusLabel =
     en.booking.status[STATUS_LABEL_KEYS[booking.status] as keyof typeof en.booking.status];
   const settings = await getAdminSettings();
@@ -154,6 +160,11 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
                 ? en.booking.workerJobs.replace("{count}", String(booking.worker.completedJobs))
                 : en.home.trust[1]}
           </p>
+          {role === "customer" ? (
+            <div className="pt-1">
+              <FavoriteButton workerId={booking.worker.id} initialSaved={favorite} />
+            </div>
+          ) : null}
         </Card>
       ) : null}
 

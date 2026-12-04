@@ -1075,6 +1075,13 @@ export const en = {
     accountShort: "Account",
     bookService: "Book a service",
   },
+  favorites: {
+    save: "Save pro",
+    saved: "Saved",
+    title: "Saved pros",
+    empty: "No saved pros yet. Save a pro after a finished job to rebook in one tap.",
+    bookAgain: "Book again",
+  },
   dev: {
     title: "Dev sign-in",
     body: "Local shortcuts only. Each button mints a real session for a seeded account, so this page is off unless DEV_LOGIN=1 and must never be enabled on a deployment.",
