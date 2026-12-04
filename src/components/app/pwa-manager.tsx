@@ -1,7 +1,26 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { en } from "@/i18n/en";
+
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+};
+
+const DISMISS_KEY = "sd_install_dismissed";
+
+/** Hidden until we know the browser can install and the user has not dismissed. */
+function initiallyDismissed(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    if (window.localStorage.getItem(DISMISS_KEY)) return true;
+    if (window.matchMedia("(display-mode: standalone)").matches) return true;
+  } catch {
+    return true;
+  }
+  return false;
+}
 
 function subscribeOnline(callback: () => void) {
   window.addEventListener("online", callback);
@@ -18,6 +37,8 @@ function getOnline() {
 
 export function PwaManager() {
   const online = useSyncExternalStore(subscribeOnline, getOnline, () => true);
+  const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
+  const [dismissed, setDismissed] = useState(initiallyDismissed);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -34,14 +55,81 @@ export function PwaManager() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  if (online) return null;
+  useEffect(() => {
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallEvent(event as InstallPromptEvent);
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+  }, []);
+
+  async function install() {
+    if (!installEvent) return;
+    await installEvent.prompt().catch(() => {});
+    setInstallEvent(null);
+    setDismissed(true);
+    try {
+      localStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      // Dismissal memory is an enhancement.
+    }
+  }
+
+  function dismiss() {
+    setDismissed(true);
+    try {
+      localStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      // Dismissal memory is an enhancement.
+    }
+  }
 
   return (
-    <p
-      role="status"
-      className="fixed inset-x-0 bottom-0 z-50 bg-ink px-4 py-2 text-center text-caption text-surface"
-    >
-      {en.pwa.offline}
-    </p>
+    <>
+      {!online ? (
+        <p
+          role="status"
+          className="fixed inset-x-0 bottom-0 z-50 bg-ink px-4 py-2 text-center text-caption text-surface"
+        >
+          {en.pwa.offline}
+        </p>
+      ) : null}
+      {installEvent && !dismissed ? (
+        <div className="fixed inset-x-0 bottom-16 z-50 px-4 md:bottom-6">
+          <div className="mx-auto flex w-full max-w-[42rem] items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-[0_18px_40px_-24px_rgba(7,52,74,0.55)]">
+            <div className="flex min-w-0 flex-1 flex-col">
+              <p className="text-body-sm font-semibold text-ink">{en.pwa.install}</p>
+              <p className="text-caption text-ink-2">{en.pwa.installBody}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void install()}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-pill bg-brand-700 px-4 text-[14px] font-semibold text-brick-300"
+            >
+              {en.pwa.install}
+            </button>
+            <button
+              type="button"
+              onClick={dismiss}
+              aria-label="Dismiss"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control text-ink-2"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                aria-hidden="true"
+                className="size-5"
+              >
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
