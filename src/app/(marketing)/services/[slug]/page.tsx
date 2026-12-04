@@ -60,7 +60,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
   ];
 
   return (
-    <div className="container-page flex flex-col gap-6 py-6 pb-28 md:py-10 md:pb-16">
+    <div className="container-page flex flex-col gap-6 py-6 pb-[calc(64px+env(safe-area-inset-bottom)+7rem)] md:py-10 md:pb-24 lg:pb-16">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd(service, origin, reviews)) }}
@@ -217,8 +217,8 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
         </aside>
       </div>
 
-      {/* Sticky mobile CTA, above the safe area. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:hidden">
+      {/* Sticky mobile CTA, above the public tab bar and safe area. */}
+      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-paper px-4 pt-3 pb-3 md:bottom-0 md:pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:hidden">
         <div className="mx-auto flex w-full max-w-[var(--layout-max-width)] items-center gap-3">
           <div className="flex flex-col">
             <Price paisa={service.basePricePaisa} pricingModel={service.pricingModel} />
