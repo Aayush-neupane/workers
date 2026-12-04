@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LOCALES, type Locale } from "@/i18n/dict";
+import type { Locale } from "@/i18n/dict";
 
-/** EN | NE switch. Persists a cookie and re-renders the tree server-side. */
+/** One-tap EN ⇄ NE switch. Shows the language it will switch to. */
 export function LanguageToggle({ initial }: { initial: Locale }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const next: Locale = initial === "en" ? "ne" : "en";
 
-  async function setLocale(next: Locale) {
-    if (next === initial || busy) return;
+  async function switchLocale() {
+    if (busy) return;
     setBusy(true);
     await fetch("/api/v1/locale", {
       method: "POST",
@@ -23,25 +24,15 @@ export function LanguageToggle({ initial }: { initial: Locale }) {
   }
 
   return (
-    <div
-      role="group"
-      aria-label="Language / भाषा"
-      className="flex items-center rounded-pill border border-line p-0.5 text-[13px] font-semibold"
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => void switchLocale()}
+      aria-label={next === "ne" ? "नेपालीमा पढ्नुहोस्" : "Read in English"}
+      title={next === "ne" ? "नेपाली" : "English"}
+      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill border border-line px-2.5 text-[13px] font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink disabled:opacity-60"
     >
-      {LOCALES.map((code) => (
-        <button
-          key={code}
-          type="button"
-          disabled={busy}
-          aria-pressed={code === initial}
-          onClick={() => void setLocale(code)}
-          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill px-2 transition-colors disabled:opacity-60 ${
-            code === initial ? "bg-brick-100 text-brand-700" : "text-ink-2 hover:text-ink"
-          }`}
-        >
-          {code === "en" ? "EN" : "ने"}
-        </button>
-      ))}
-    </div>
+      {next === "ne" ? "ने" : "EN"}
+    </button>
   );
 }

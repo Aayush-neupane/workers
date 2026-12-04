@@ -69,7 +69,6 @@ export async function PortalHeader({  role,
     customer: [
       { href: "/services", label: t.nav.services },
       { href: "/bookings", label: t.nav.bookings },
-      { href: "/rewards", label: t.portal.navRewards },
       { href: "/alerts", label: t.nav.alerts },
       { href: "/support", label: t.support.title },
     ],
@@ -77,7 +76,6 @@ export async function PortalHeader({  role,
       { href: "/worker/jobs", label: t.worker.navJobs },
       { href: "/worker/availability", label: t.worker.navAvailability },
       { href: "/worker/earnings", label: t.worker.navEarnings },
-      { href: "/worker/reviews", label: t.worker.navReviews },
       { href: "/worker/profile", label: t.worker.navProfile },
     ],
   };
@@ -127,9 +125,6 @@ export async function PortalHeader({  role,
         <PortalNav items={LINKS[role]} label={roleLabel} />
 
         <div className="flex shrink-0 items-center gap-1">
-          <div className="hidden md:block">
-            <LanguageToggle initial={current} />
-          </div>
           <details className="group relative">
             <summary
               className="relative flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-pill text-ink-2 transition-colors duration-[var(--motion-fast)] hover:bg-surface-2 hover:text-ink [&::-webkit-details-marker]:hidden"
@@ -197,6 +192,9 @@ export async function PortalHeader({  role,
                 </Link>
               ))}
               <div className="mx-4 my-1.5 h-px bg-line" />
+              <div className="px-4 py-1">
+                <LanguageToggle initial={current} />
+              </div>
               <div className="px-4 py-1">
                 <SignOutButton />
               </div>

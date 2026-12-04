@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { listAddresses } from "@/features/auth/addresses";
 import { getActor } from "@/features/auth/session";
 import { getAdminSettings } from "@/features/admin/settings";
-import { getServiceBySlug } from "@/features/catalog/catalog";
+import { getServiceBySlug, searchServices } from "@/features/catalog/catalog";
 import { dict } from "@/i18n/server";
 import { bookableDates, nepalDateKey, slotsForDate } from "@/lib/time";
 
@@ -24,7 +24,39 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Sea
   const { service: slug } = await searchParams;
   const settings = await getAdminSettings();
   if (!settings.featureFlags.quotes) notFound();
-  if (!slug) notFound();
+  if (!slug) {
+    const services = await searchServices({ limit: 50 });
+    const quotable = services.filter((entry) =>
+      ["INSPECTION_QUOTE", "CUSTOM_QUOTE"].includes(entry.pricingModel),
+    );
+    return (
+      <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
+        <h1 className="font-display text-display-lg text-ink">{t.quotes.chooseService}</h1>
+        <p className="text-body-sm text-ink-2">{t.quotes.chooseIntro}</p>
+        {quotable.length === 0 ? (
+          <p className="text-body-sm text-ink-2">{t.quotes.empty}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {quotable.map((entry) => (
+              <li key={entry.slug}>
+                <Card>
+                  <Link
+                    href={`/quotes/new?service=${entry.slug}` as never}
+                    className="flex min-h-11 items-center justify-between gap-3 p-4"
+                  >
+                    <span className="font-display text-heading text-ink">{entry.name}</span>
+                    <span className="text-body-sm font-medium text-brand-700 underline underline-offset-4">
+                      {t.quotes.cta}
+                    </span>
+                  </Link>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
 
   const service = await getServiceBySlug(slug);
   if (!service || !["INSPECTION_QUOTE", "CUSTOM_QUOTE"].includes(service.pricingModel)) {

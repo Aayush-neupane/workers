@@ -53,7 +53,7 @@ export async function SiteHeader({
           </span>
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-7 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-4 md:flex lg:gap-7">
           {withServicesMenu ? (
             <ServicesMenu categories={categories} />
           ) : null}
