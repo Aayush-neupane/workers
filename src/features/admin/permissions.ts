@@ -25,6 +25,7 @@ export const PERMISSIONS = [
   "settings.view",
   "settings.edit",
   "reviews.moderate",
+  "customers.view",
   "audit.view",
 ] as const;
 
@@ -41,6 +42,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "support.reply",
     "support.resolve",
     "reviews.moderate",
+    "customers.view",
   ],
   VERIFICATION: [
     "dashboard.view",

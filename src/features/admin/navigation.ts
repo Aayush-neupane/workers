@@ -11,6 +11,7 @@ const ITEMS: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin/quotes", label: en.admin.nav.quotes, permission: "bookings.view" },
   { href: "/admin/workers", label: en.admin.nav.workers, permission: "workers.view" },
   { href: "/admin/verification", label: en.admin.nav.verification, permission: "workers.verify" },
+  { href: "/admin/customers", label: en.admin.nav.customers, permission: "customers.view" },
   { href: "/admin/reviews", label: en.admin.nav.reviews, permission: "reviews.moderate" },
   { href: "/admin/catalog", label: en.admin.nav.catalog, permission: "catalog.view" },
   { href: "/admin/finance", label: en.admin.nav.finance, permission: "finance.view" },
