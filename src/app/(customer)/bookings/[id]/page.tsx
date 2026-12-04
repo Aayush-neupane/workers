@@ -226,13 +226,21 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
       {role === "customer" && booking.review ? (
         <Card className="flex flex-col gap-2">
           <h2 className="font-display text-heading text-ink">{en.booking.reviewYour}</h2>
-          <p className="text-[22px] text-gold" aria-label={`${booking.review.rating} / 5`}>
-            {"★".repeat(booking.review.rating)}
-            <span className="text-line">{"★".repeat(5 - booking.review.rating)}</span>
-          </p>
-          {booking.review.text ? (
-            <p className="text-body-sm text-ink-2">{booking.review.text}</p>
+          {booking.review.status === "APPROVED" ? (
+            <p className="text-[22px] text-gold" aria-label={`${booking.review.rating} / 5`}>
+              {"★".repeat(booking.review.rating)}
+              <span className="text-line">{"★".repeat(5 - booking.review.rating)}</span>
+            </p>
           ) : null}
+          {booking.review.status === "APPROVED" && booking.review.text ? (
+            <p className="text-body-sm text-ink-2">{booking.review.text}</p>
+          ) : (
+            <p className="text-body-sm text-ink-2">
+              {booking.review.status === "PENDING"
+                ? en.booking.reviewPending
+                : en.booking.reviewRejected}
+            </p>
+          )}
         </Card>
       ) : role === "customer" && booking.canReview ? (
         <Card className="flex flex-col gap-2">

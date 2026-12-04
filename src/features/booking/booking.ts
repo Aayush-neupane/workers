@@ -43,7 +43,7 @@ const bookingInclude = {
   },
   events: { orderBy: { createdAt: "asc" as const } },
   address: { select: { label: true, street: true, landmark: true, ward: true } },
-  review: { select: { rating: true, text: true, createdAt: true } },
+  review: { select: { rating: true, text: true, createdAt: true, status: true } },
   rescheduleRequests: {
     where: { status: "PENDING" as const },
     orderBy: { createdAt: "desc" as const },
@@ -83,7 +83,7 @@ export type BookingView = {
   } | null;
   service: { slug: string; name: string; durationMinutes: number };
   events: { type: BookingEventType; note: string | null; createdAt: string }[];
-  review: { rating: number; text: string; createdAt: string } | null;
+  review: { rating: number; text: string; createdAt: string; status: "PENDING" | "APPROVED" | "REJECTED" } | null;
   canReview: boolean;
   reschedule: {
     requestId: string;
@@ -134,6 +134,7 @@ function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin"
           rating: row.review.rating,
           text: row.review.text,
           createdAt: row.review.createdAt.toISOString(),
+          status: row.review.status,
         }
       : null,
     canReview:

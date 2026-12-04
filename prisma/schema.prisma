@@ -687,13 +687,22 @@ model Review {
   customerId String
   rating     Int
   text       String        @default("")
+  status     ReviewStatus  @default(PENDING)
+  reviewedAt DateTime?
   createdAt  DateTime      @default(now())
   booking    Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   worker     WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
   customer   User          @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Cascade)
 
   @@index([workerId, createdAt])
+  @@index([status, createdAt])
   @@map("reviews")
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum RescheduleStatus {

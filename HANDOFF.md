@@ -362,7 +362,6 @@ Test-fixture notes:
 - Commit `eec213e`.
 
 ## 15. Logged-in portal redesign (2026-12-04)
-
 - Landing page untouched. `.portal` scopes the existing token variables to warm paper `#F7F4ED`, pine `#0B1F16`, brass `#F2C76A`, warm outlines and serif display; marketing keeps navy/sky and Figtree. Added Fraunces + JetBrains Mono as portal-only fonts (`preload: false`).
 - New `PortalShell` for customer and pro: role-aware sticky header, desktop nav, notification bell with unread count/recent items, account menu with sign-out. Admin shell recoloured and `AdminPageHeader` turned into an editorial hero.
 - Customer `/bookings` is now a dashboard: hero, upcoming/completed/quotes/points stats, rich upcoming cards, open/past quotes, history receipts, loyalty, notifications and support sidebar.
@@ -371,5 +370,17 @@ Test-fixture notes:
 - Verification: typecheck 0, lint 0, tests **98/98**, build 0, smoke **19/19**, `.data/verify-m7.mjs` **89 pages PASS**. Screens at 390/768/1440: no overflow, no console errors, all three dev logins signed in.
 - Commits `bcd8580` (portal) and `6e4d36e` (CTA offset).
 - Still missing from the legacy system (features, not styling): map/route views, customer report-a-problem, standalone rewards page, worker reviews tab, and the admin Customers/Rewards/Reviews/Broadcast/Reports/Staff workflows.
-- Header auth fix: `SiteHeader`/`MobileNav` always rendered Sign in because the marketing layout is static/ISR and never reads the session. New `HeaderAccountLink` client island renders Sign in at SSR, then swaps to the role home (customer `/bookings`, pro `/worker/jobs`, office `/admin`) only when an `sd_session` cookie exists; anonymous visitors make zero extra requests. `/signin` already redirected logged-in users. Typecheck 0, lint 0, tests **98/98**.
+- Header auth fix: `HeaderAccountLink` client island renders Sign in at SSR, then swaps to the role home (customer `/bookings`, pro `/worker/jobs`, office `/admin`) only when an `sd_session` cookie exists; anonymous visitors make zero extra requests. `/signin` already redirected logged-in users. Typecheck 0, lint 0, tests **98/98**. Commit `7881c34`.
+
+## 16. Phase A — trust + money (in progress, 2026-12-04)
+
+User approved: dispute = ticket + DISPUTED, cancel-abuse guard, review moderation queue, full Nepali toggle, additive schema allowed. Background audits (booking lifecycle, money paths, UI consistency) landed and are folded in below.
+
+Done:
+- Storage `..` guard: `src/lib/storage-key.ts` (`assertSafeStorageKey`, 404-safe), wired into `putObject`/`readObject`; tests `storage-key.test.ts`.
+- Cancel-abuse guard: `LIMITS.cancelPerDay` (5 owner cancels / rolling 24h, DB-backed via `bookingEvent`, admin exempt) in `cancelBooking`; pure policy in `cancel-policy.ts` with tests.
+- Report-a-problem: `POST /api/v1/bookings/[id]/report` creates a support ticket + flips `COMPLETED -> DISPUTED` + `DISPUTED` booking event in one txn; one open problem per booking; `ReportProblem` form on the customer booking page for `COMPLETED`, dispute card with support link for `DISPUTED`. New `BookingEventType.DISPUTED` (migration `report_problem`) + `eventLabels.DISPUTED`; `event-labels.test.ts` pins every event type to a label. Office resolves with existing actions (`override-complete` DISPUTED -> COMPLETED, admin cancel DISPUTED -> CANCELLED).
+- Commits `Phase A guards`, `Customer dispute flow`. Typecheck 0, lint 0, tests **103/103**, build 0.
+
+Open (in order): review moderation queue, Nepali toggle, eSewa/Khalti sandbox (blocked on credentials).
 

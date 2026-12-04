@@ -1,11 +1,31 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import type { CreateReviewInput } from "@/contracts/reviews";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { writeAudit } from "@/lib/audit";
 import { notifyUser } from "@/features/notifications/notifications";
 import { canReviewBooking } from "./rules";
 
 export { REVIEW_WINDOW_DAYS, canReviewBooking } from "./rules";
+
+type Tx = Prisma.TransactionClient;
+
+/** Worker aggregates count approved reviews only, so hidden reviews never move pay or rank. */
+async function recomputeWorkerRating(tx: Tx, workerId: string): Promise<void> {
+  const aggregate = await tx.review.aggregate({
+    where: { workerId, status: "APPROVED" },
+    _avg: { rating: true },
+    _count: { _all: true },
+  });
+  await tx.workerProfile.update({
+    where: { id: workerId },
+    data: {
+      ratingAvg: aggregate._avg.rating,
+      ratingCount: aggregate._count._all,
+    },
+  });
+}
 
 export async function createReview(input: {
   bookingId: string;
@@ -19,12 +39,10 @@ export async function createReview(input: {
       where: { id: input.bookingId, customerId: input.customerId },
       select: {
         id: true,
-        bookingNo: true,
         status: true,
         completedAt: true,
         workerId: true,
         review: { select: { id: true } },
-        worker: { select: { userId: true, displayName: true } },
       },
     });
     if (!booking) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
@@ -43,7 +61,7 @@ export async function createReview(input: {
         409,
       );
     }
-    if (!booking.workerId || !booking.worker) {
+    if (!booking.workerId) {
       throw new AppError("CONFLICT", "This booking has no pro to review.", 409);
     }
 
@@ -58,36 +76,104 @@ export async function createReview(input: {
       select: { id: true },
     });
 
-    const aggregate = await tx.review.aggregate({
-      where: { workerId: booking.workerId },
-      _avg: { rating: true },
-      _count: { _all: true },
-    });
-    await tx.workerProfile.update({
-      where: { id: booking.workerId },
-      data: {
-        ratingAvg: aggregate._avg.rating,
-        ratingCount: aggregate._count._all,
-      },
-    });
-
-    return {
-      reviewId: review.id,
-      bookingNo: booking.bookingNo,
-      workerUserId: booking.worker.userId,
-    };
-  });
-
-  await notifyUser({
-    userId: result.workerUserId,
-    type: "review_received",
-    title: "New review",
-    body: `You received a ${input.payload.rating}-star review for ${result.bookingNo}.`,
-    href: "/worker/jobs",
-    bookingId: input.bookingId,
+    return { reviewId: review.id };
   });
 
   return { reviewId: result.reviewId };
+}
+
+export type ReviewQueueItem = {
+  id: string;
+  rating: number;
+  text: string;
+  createdAt: string;
+  bookingNo: string;
+  serviceName: string;
+  workerName: string;
+  customerName: string;
+};
+
+/** Pending reviews for the office queue, newest first. */
+export async function listReviewQueue(limit = 30): Promise<ReviewQueueItem[]> {
+  const rows = await getPrisma().review.findMany({
+    where: { status: "PENDING" },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: {
+      id: true,
+      rating: true,
+      text: true,
+      createdAt: true,
+      booking: { select: { bookingNo: true, service: { select: { name: true } } } },
+      worker: { select: { displayName: true, userId: true } },
+      customer: { select: { name: true } },
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    rating: row.rating,
+    text: row.text,
+    createdAt: row.createdAt.toISOString(),
+    bookingNo: row.booking.bookingNo,
+    serviceName: row.booking.service.name,
+    workerName: row.worker.displayName,
+    customerName: row.customer.name,
+  }));
+}
+
+/** Approve publishes the review (aggregate + pro notification); reject hides it for good. */
+export async function decideReview(input: {
+  reviewId: string;
+  actorUserId: string;
+  decision: "approve" | "reject";
+}): Promise<void> {
+  const prisma = getPrisma();
+
+  await prisma.$transaction(async (tx) => {
+    const review = await tx.review.findUnique({
+      where: { id: input.reviewId },
+      select: {
+        id: true,
+        status: true,
+        rating: true,
+        bookingId: true,
+        workerId: true,
+        booking: { select: { bookingNo: true } },
+        worker: { select: { userId: true } },
+      },
+    });
+    if (!review) throw new AppError("NOT_FOUND", "That review does not exist.", 404);
+    if (review.status !== "PENDING") {
+      throw new AppError("CONFLICT", "That review is already decided.", 409);
+    }
+
+    await tx.review.update({
+      where: { id: review.id },
+      data: { status: input.decision === "approve" ? "APPROVED" : "REJECTED", reviewedAt: new Date() },
+    });
+
+    if (input.decision === "approve") {
+      await recomputeWorkerRating(tx, review.workerId);
+    }
+
+    await writeAudit(tx, {
+      actorUserId: input.actorUserId,
+      action: input.decision === "approve" ? "REVIEW_APPROVE" : "REVIEW_REJECT",
+      entityType: "review",
+      entityId: review.id,
+    });
+
+    if (input.decision === "approve") {
+      await notifyUser({
+        userId: review.worker.userId,
+        type: "review_received",
+        title: "New review",
+        body: `You received a ${review.rating}-star review for ${review.booking.bookingNo}.`,
+        href: "/worker/jobs",
+        bookingId: review.bookingId,
+      });
+    }
+  });
 }
 
 export type ServiceReviewSummary = {
@@ -113,10 +199,15 @@ export type PublicReviewSummary = {
 /** Real reviews across the catalog for the public home page. Never invented. */
 export async function getPublicReviewSummary(limit = 3): Promise<PublicReviewSummary> {
   const prisma = getPrisma();
+  const approved = { status: "APPROVED" } as const;
   const [aggregate, rows] = await Promise.all([
-    prisma.review.aggregate({ _avg: { rating: true }, _count: { _all: true } }),
+    prisma.review.aggregate({
+      where: approved,
+      _avg: { rating: true },
+      _count: { _all: true },
+    }),
     prisma.review.findMany({
-      where: { text: { not: "" } },
+      where: { ...approved, text: { not: "" } },
       orderBy: { createdAt: "desc" },
       take: limit,
       select: {
@@ -148,12 +239,12 @@ export async function getServiceReviewSummary(
   const prisma = getPrisma();
   const [aggregate, rows] = await Promise.all([
     prisma.review.aggregate({
-      where: { booking: { serviceId } },
+      where: { booking: { serviceId }, status: "APPROVED" },
       _avg: { rating: true },
       _count: { _all: true },
     }),
     prisma.review.findMany({
-      where: { booking: { serviceId }, text: { not: "" } },
+      where: { booking: { serviceId }, status: "APPROVED", text: { not: "" } },
       orderBy: { createdAt: "desc" },
       take: limit,
       select: { rating: true, text: true, createdAt: true },
