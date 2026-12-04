@@ -6,6 +6,26 @@ Last updated: 2026-12-04 (Thumbtack 1:1 redesign + motion/system pass: hero caro
 
 ---
 
+## 0. Start here for the next session
+
+**State:** M0–M7 code is complete. The public design (Thumbtack 1:1) and the motion/system pass are committed in `882055e`. Nothing is mid-edit. Last green checks: typecheck 0, lint 0, tests **98/98**, build 0, 89-page polish audit PASS, smoke **19/19**, Lighthouse home **100 / LCP 1.4s**.
+
+**Do next, in order:**
+1. Replace the stock photo set with a real Damak shoot (`public/images/CREDITS.md` lists the temporary files). This is a user/production decision.
+2. Run a manual end-to-end booking flow on the production build (customer → worker → admin). The shared header changed for every layout, so this is the one functional check not repeated after the redesign. Use the `.data` scripts plus the dev SMS log.
+3. Live eSewa/Khalti sandbox and the full refund test only when credentials exist; enable `online_payments` after that passes.
+4. Lawyer-reviewed legal pages, support rota/WhatsApp, re-inviting pros, old-app archive/rollback test.
+5. Domain cutover, redirects, live SMS, production cutover. After cutover, delete the legacy `frontend/` + `backend/`.
+6. After real photos and cutover, re-run `npm run smoke`, `node .data/verify-m7.mjs` and Lighthouse.
+
+**Do not:** edit or stage `frontend/`, `backend/`, `.data/`, `.agents/`, `.claude/`, `.opencode/` or `netlify.toml`. No new dependency, schema change or design-token change without asking. No live payments until the sandbox refund test passes.
+
+**Gotchas:** the server is usually started with `npm run start` on port 3001 (background command; the listener PID changes). Service and category pages are SSG with 5m ISR, so a new catalog row can take up to 5 minutes to appear. The header category menu is cached for 5 minutes. When replacing an image, use a new filename — Next's image optimiser caches by URL. Start with `lsof -nP -iTCP:3001 -sTCP:LISTEN` if port 3001 is busy.
+
+**Last known good commit:** `882055e` (`fix: anchor offset`, on top of `b6f43fc` motion/system and the 1:1 redesign).
+
+---
+
 ## 1. What this project is
 
 Damak-only services marketplace: verified pros, fixed prices, phone OTP, a customer-held completion code, cash-first payment, 15% commission. One **Next.js 16 App Router** app at the repo root, mobile-first (390px), API-first (`/api/v1`) for future iOS/Android.
@@ -25,7 +45,7 @@ Read `AGENTS.md` and `docs/` before coding. `frontend/` and `backend/` are the l
 | M4 worker experience | Done | `feat: M4 worker` |
 | M5 admin console | Done | `M5 admin console` |
 | M6 payments / notifications / PWA | Done (flagged) | `M6 payments notifications` |
-| M7 polish / cutover | Code parity + polish + Thumbtack 1:1 redesign + motion/system pass done; LCP gate met; cutover blocked on production inputs | `b6f43fc` |
+| M7 polish / cutover | Code parity + polish + Thumbtack 1:1 redesign + motion/system pass done; LCP gate met; cutover blocked on production inputs | `882055e` |
 
 ---
 
