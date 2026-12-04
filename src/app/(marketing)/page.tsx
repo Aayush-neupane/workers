@@ -200,7 +200,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div id="categories">
+      <div id="categories" className="scroll-mt-24">
         <CategoryShowcase categories={showcaseCategories} />
       </div>
 

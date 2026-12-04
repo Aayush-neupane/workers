@@ -299,7 +299,7 @@ System:
 - `generateStaticParams` on `/services/[slug]` and `/categories/[slug]` → 20 pages SSG with 5m ISR. Unknown slugs now return a real **404** (they previously streamed a 200 with the not-found UI).
 - Header categories cached 5 minutes process-local (`features/catalog/header-categories.ts`) so the menu does not add a DB round-trip to every marketing request.
 - Service worker now caches `/_next/image` responses too; cache version remains `sajilo-v2`.
-- Styled 404, error and loading states; skip link is a real 44px control (offscreen until focused); mobile menu locks body scroll and closes on Escape.
+- Styled 404, error and loading states; skip link is a real 44px control (offscreen until focused); mobile menu locks body scroll and closes on Escape; `#categories` reserves `scroll-mt-24` so the sticky search never covers the section heading.
 - `npm run smoke` (`scripts/smoke.mjs`): 19 checks across public pages, health, sitemap, robots, manifest, `sw.js` and two 404s.
 - `next.config.ts` allows image qualities `62, 72, 75` for the carousel.
 
@@ -311,4 +311,4 @@ Verification:
 - `npm run load:check` 10s @ 50 concurrency: 3842 requests, 384 rps, p50 105ms, p95 259ms, max 417ms, statuses 200/404.
 - Playwright functional checks: carousel dots and pause, 8s pause stability, sticky bar visibility/tab order, arrow-key tabs, reveal classes, mobile menu scroll lock/Escape, reduced-motion (no auto-advance, no Ken Burns, no pause control). No console errors.
 
-Server: `npm run start` on port 3001 (listener PID 38325); health `http://127.0.0.1:3001/api/health`. Preview registered at `http://localhost:3001`.
+Server: `npm run start` on port 3001 (listener PID 38893); health `http://127.0.0.1:3001/api/health`. Preview registered at `http://localhost:3001`.
