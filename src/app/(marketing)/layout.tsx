@@ -1,5 +1,6 @@
 import { SiteFooter } from "@/components/app/site-footer";
 import { SiteHeader } from "@/components/app/site-header";
+import { PublicTabBar } from "@/components/marketing/public-tab-bar";
 import { StickySearch } from "@/components/marketing/sticky-search";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
@@ -11,6 +12,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         {children}
       </main>
       <SiteFooter />
+      <PublicTabBar />
     </>
   );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DevAccess } from "@/components/app/dev-access";
 import { OnboardingForm } from "@/components/worker/onboarding-form";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getActor } from "@/features/auth/session";
@@ -36,6 +37,7 @@ export default async function WorkerProfilePage() {
   return (
     <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
       <OnboardingForm profile={profile} />
+      <DevAccess />
     </div>
   );
 }

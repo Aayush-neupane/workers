@@ -58,6 +58,24 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Native-feeling controls: no tap delay, no long-press selection. */
+  button,
+  [role="button"],
+  .press {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Keep iOS from zooming into a field; utilities can still opt into larger type. */
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
   }
 
   body {

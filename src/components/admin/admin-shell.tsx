@@ -15,9 +15,11 @@ function isActive(pathname: string, href: string): boolean {
 export function AdminShell({
   items,
   children,
+  dev = false,
 }: {
   items: AdminNavItem[];
   children: React.ReactNode;
+  dev?: boolean;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -61,6 +63,14 @@ export function AdminShell({
           >
             {en.admin.viewSite}
           </Link>
+          {dev ? (
+            <a
+              href="/dev"
+              className="flex min-h-11 items-center rounded-control px-3 text-body-sm text-ink-2 underline underline-offset-4"
+            >
+              {en.dev.quickTitle}
+            </a>
+          ) : null}
         </div>
       </aside>
 
@@ -100,6 +110,14 @@ export function AdminShell({
                   );
                 })}
               </ul>
+              {dev ? (
+                <a
+                  href="/dev"
+                  className="mt-2 flex min-h-11 items-center rounded-control px-3 text-body-sm text-ink-2 underline underline-offset-4"
+                >
+                  {en.dev.quickTitle}
+                </a>
+              ) : null}
             </nav>
           ) : null}
         </header>

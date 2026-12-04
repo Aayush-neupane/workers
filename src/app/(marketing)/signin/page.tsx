@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { DevAccess } from "@/components/app/dev-access";
 import { SignInForm } from "@/components/app/sign-in-form";
 import { getActor } from "@/features/auth/session";
 import { en } from "@/i18n/en";
@@ -38,6 +39,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
       <SignInForm next={target} />
 
       <p className="text-caption text-muted">{en.auth.consentNote}</p>
+
+      <DevAccess />
     </div>
   );
 }

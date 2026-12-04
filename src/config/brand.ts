@@ -17,9 +17,16 @@ export const navigation = {
     { href: "/contact", label: "Contact" },
   ],
   customer: [
-    { href: "/", labelKey: "home" },
-    { href: "/bookings", labelKey: "bookings" },
-    { href: "/alerts", labelKey: "alerts" },
-    { href: "/account", labelKey: "account" },
+    { href: "/", labelKey: "home", icon: "home" },
+    { href: "/services", labelKey: "services", icon: "services" },
+    { href: "/bookings", labelKey: "bookings", icon: "bookings" },
+    { href: "/alerts", labelKey: "alerts", icon: "alerts" },
+    { href: "/account", labelKey: "account", icon: "account" },
+  ],
+  publicTabs: [
+    { href: "/", labelKey: "home", icon: "home" },
+    { href: "/services", labelKey: "services", icon: "services" },
+    { href: "/bookings", labelKey: "bookings", icon: "bookings" },
+    { href: "/account", labelKey: "accountShort", icon: "account" },
   ],
 } as const;

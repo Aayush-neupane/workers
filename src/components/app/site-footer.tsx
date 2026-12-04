@@ -43,7 +43,7 @@ function Column({ title, links }: { title: string; links: readonly { href: strin
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t border-line bg-paper pb-[env(safe-area-inset-bottom)]">
+    <footer className="mt-auto border-t border-line bg-paper pb-[calc(var(--layout-bottom-nav-height)+env(safe-area-inset-bottom)+0.5rem)] md:pb-0">
       <div className="mx-auto grid w-full max-w-[1200px] gap-8 px-4 py-10 sm:grid-cols-2 md:px-6 md:py-14 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
         <div className="flex flex-col gap-2">
           <Link

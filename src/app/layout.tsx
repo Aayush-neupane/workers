@@ -34,8 +34,8 @@ export const metadata: Metadata = {
   applicationName: brand.name,
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
-    apple: "/apple-touch-icon.png",
+    icon: [{ url: "/icon-v2.svg", type: "image/svg+xml" }, { url: "/icon-192-v2.png", sizes: "192x192", type: "image/png" }],
+    apple: "/apple-touch-icon-v2.png",
   },
   formatDetection: { telephone: false },
   openGraph: {

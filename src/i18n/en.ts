@@ -100,6 +100,16 @@ export const en = {
     ctaBody:
       "Pick a service, choose a time and an address. The office confirms within two hours.",
     ctaAction: "Browse services",
+    app: {
+      eyebrow: "The Sajilo Damak app",
+      title: "Your home help, in your pocket.",
+      body: "Book a verified pro, follow the job and keep your completion code. Coming soon to iOS and Android.",
+      comingSoon: "Coming soon",
+      appStore: "App Store",
+      googlePlay: "Google Play",
+      note: "Damak first.",
+      updates: "Get launch updates",
+    },
     searchNote: "No booking fee. Every price is fixed before you book.",
     ratingFrom: "{count} reviews from completed bookings",
     heroImageAlt:
@@ -1005,6 +1015,7 @@ export const en = {
   },
   nav: {
     home: "Home",
+    services: "Services",
     bookings: "Bookings",
     alerts: "Alerts",
     account: "Me",
@@ -1017,6 +1028,9 @@ export const en = {
     missing: "That seeded account is not in this database. Run the seed first.",
     signIn: "Sign in as",
     backHome: "Back to the site",
+    quickTitle: "Developer access",
+    quickBody: "Local builds only. Skip the SMS code and open a seeded session.",
+    quickLink: "All dev tools",
   },
   breadcrumb: {
     home: "Home",

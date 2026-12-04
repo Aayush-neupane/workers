@@ -61,7 +61,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/_next/image") ||
     url.pathname.startsWith("/icon-") ||
-    url.pathname === "/icon.svg";
+    url.pathname === "/icon-v2.svg";
 
   if (!isAsset) return;
 
@@ -92,8 +92,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      icon: "/icon-192-v2.png",
+      badge: "/icon-192-v2.png",
       data: { href: payload.href },
     }),
   );

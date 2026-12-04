@@ -25,7 +25,7 @@ export default async function BookingsPage() {
         <EmptyState
           title={en.account.signIn}
           body={en.bookings.signIn}
-          action={{ href: "/services", label: en.catalog.browseAll }}
+          action={{ href: "/signin?next=/bookings", label: en.account.signIn }}
         />
       </div>
     );

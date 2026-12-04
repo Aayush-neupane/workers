@@ -5,6 +5,7 @@ import { HeroSearch } from "@/components/app/hero-search";
 import { CategoryShowcase } from "@/components/marketing/category-showcase";
 import { CtaBand } from "@/components/marketing/cta-band";
 import { ExploreProjects } from "@/components/marketing/explore-projects";
+import { AppPromo } from "@/components/marketing/app-promo";
 import { HeroCarousel } from "@/components/marketing/hero-carousel";
 import { Reveal } from "@/components/marketing/reveal";
 import { brand } from "@/config/brand";
@@ -381,6 +382,8 @@ export default async function HomePage() {
           <p className="text-[13px] text-muted">{en.home.wardNote}</p>
         </Reveal>
       </section>
+
+      <AppPromo />
 
       <CtaBand
         title={en.home.ctaTitle}

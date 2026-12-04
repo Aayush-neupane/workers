@@ -1,5 +1,6 @@
 import { AdminShell } from "@/components/admin/admin-shell";
 import { SiteHeader } from "@/components/app/site-header";
+import { devLoginEnabled } from "@/features/auth/dev-bypass";
 import { getActor } from "@/features/auth/session";
 import { adminNav } from "@/features/admin/navigation";
 
@@ -18,5 +19,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     );
   }
 
-  return <AdminShell items={items}>{children}</AdminShell>;
+  return (
+    <AdminShell items={items} dev={devLoginEnabled()}>
+      {children}
+    </AdminShell>
+  );
 }

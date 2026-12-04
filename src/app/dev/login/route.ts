@@ -52,7 +52,16 @@ export async function GET(request: Request) {
     userAgent: request.headers.get("user-agent"),
     ipHash: null,
   });
-  const response = NextResponse.redirect(new URL(persona.home, url));
+
+  // Keep the redirect on the host the developer opened. Request.url can be
+  // rewritten to APP_ORIGIN, which would strand a 127.0.0.1 cookie on localhost.
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const protocol = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
+  const destination = host
+    ? new URL(persona.home, `${protocol}://${host}`)
+    : new URL(persona.home, url);
+
+  const response = NextResponse.redirect(destination);
   response.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(session.expiresAt));
 
   createLogger("dev-login").warn("dev.session.minted", { persona: key });

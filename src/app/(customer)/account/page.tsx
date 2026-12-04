@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AddressForm } from "@/components/app/address-form";
 import { DeleteAddressButton } from "@/components/app/delete-address-button";
+import { DevAccess } from "@/components/app/dev-access";
 import { ProfileForm } from "@/components/app/profile-form";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { ReferralForm } from "@/components/rewards/referral-form";
@@ -170,6 +171,8 @@ export default async function AccountPage() {
           <AddressForm />
         </Card>
       </section>
+
+      <DevAccess />
     </div>
   );
 }
