@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { buttonClasses } from "@/components/ui/button";
+
 export default function Error({
   error,
   reset,
@@ -8,18 +11,22 @@ export default function Error({
   reset: () => void;
 }) {
   return (
-    <div className="container-page flex flex-col gap-4 py-16" role="alert">
-      <h1 className="font-display text-display-lg text-ink">Something went wrong</h1>
-      <p className="max-w-[38rem] text-body text-ink-2">
-        That page could not load. Try again, or go back to the home page.
+    <div className="container-page flex min-h-[70vh] flex-col justify-center gap-5 py-16" role="alert">
+      <p className="mono-label">Something broke</p>
+      <h1 className="max-w-[18ch] text-[36px] leading-[1.06] font-semibold tracking-[-0.04em] text-ink md:text-[52px]">
+        We could not load that page.
+      </h1>
+      <p className="max-w-[46ch] text-body text-ink-2">
+        Try again. If it keeps happening, the office can take the booking by phone.
       </p>
-      <button
-        type="button"
-        onClick={reset}
-        className="min-h-12 w-full max-w-[18rem] rounded-control bg-brand-700 px-6 text-body font-medium text-white"
-      >
-        Try again
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={reset} className={buttonClasses("primary", "md")}>
+          Try again
+        </button>
+        <Link href="/" className={buttonClasses("secondary", "md")}>
+          Go to home
+        </Link>
+      </div>
       {error.digest ? (
         <p className="text-caption text-muted">Reference: {error.digest}</p>
       ) : null}

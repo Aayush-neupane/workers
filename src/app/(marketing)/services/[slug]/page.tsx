@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Rating } from "@/components/ui/rating";
 import { buttonClasses } from "@/components/ui/button";
 import { breadcrumbJsonLd, serviceJsonLd } from "@/features/catalog/json-ld";
-import { getServiceBySlug } from "@/features/catalog/catalog";
+import { getServiceBySlug, searchServices } from "@/features/catalog/catalog";
 import { getAdminSettings } from "@/features/admin/settings";
 import { getServiceReviewSummary } from "@/features/reviews/reviews";
 import { formatDuration } from "@/lib/money";
@@ -17,10 +17,15 @@ export const revalidate = 300;
 
 type Params = Promise<{ slug: string }>;
 
+export async function generateStaticParams() {
+  const services = await searchServices({ limit: 50 });
+  return services.map((service) => ({ slug: service.slug }));
+}
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
   const service = await getServiceBySlug(slug);
-  if (!service) return { title: "Service not found" };
+  if (!service) notFound();
 
   return {
     title: service.name,
@@ -180,7 +185,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
         </article>
 
         <aside className="hidden lg:block">
-          <div className="sticky top-24 flex flex-col gap-4 rounded-sheet border border-line bg-surface p-5">
+          <div className="sticky top-6 flex flex-col gap-4 rounded-sheet border border-line bg-surface p-5">
             <Price paisa={service.basePricePaisa} pricingModel={service.pricingModel} size="lg" />
             <p className="text-body-sm text-ink-2">{ctaNote}</p>
             <Link

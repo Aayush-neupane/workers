@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { brand } from "@/config/brand";
 import { en } from "@/i18n/en";
@@ -10,6 +10,22 @@ type LinkItem = { href: string; label: string };
 /** Thumbtack-style mobile menu: a small disclosure under the header. */
 export function MobileNav({ links }: { links: readonly LinkItem[] }) {
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   return (
     <div className="md:hidden">

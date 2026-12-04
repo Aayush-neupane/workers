@@ -2,7 +2,7 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-04 (Thumbtack 1:1 redesign across all public pages; navy/sky palette, single Figtree webfont, 27 local photos, photo hero and image-led cards; Lighthouse mobile home perf 99, LCP 2.3s, services 98/1.6s, detail 100/1.7s; polish audit 89 pages PASS; typecheck/lint/tests/build clean).
+Last updated: 2026-12-04 (Thumbtack 1:1 redesign + motion/system pass: hero carousel with Ken Burns, scroll reveals, sticky search, services menu, animated tabs; all public pages; SSG service/category pages with real 404s; Lighthouse home 100 / LCP 1.4s; 89-page audit PASS, smoke 19/19, tests 98/98).
 
 ---
 
@@ -98,7 +98,7 @@ Polish / launch blockers (needs user/production decisions, not code):
 - Real service photos/copy, lawyer-reviewed legal pages, support rota/WhatsApp, re-inviting pros, old-app archive/rollback launch test.
 - Domain cutover, redirects, production cutover, live SMS/payments.
 
-**M7 verification state (2026-12-04, latest):** typecheck 0, lint 0, tests **98/98**, build 0. Lighthouse mobile (production build): home **99 / LCP 2.3s**, services **98 / 1.6s**, service detail **100 / 1.7s**, CLS 0. Polish audit 89 pages PASS. The earlier 2026-12-03 pass is superseded; section 11 is the current design pass.
+**M7 verification state (2026-12-04, latest):** typecheck 0, lint 0, tests **98/98**, build 0. Lighthouse mobile (production build): home **100 / LCP 1.4s**, service detail **100 / LCP 1.4s**, CLS 0. Polish audit 89 pages PASS, smoke 19/19. Section 12 is the current motion/system pass; section 11 is the visual redesign it builds on.
 
 Polish audit (`.data/verify-m7.mjs`, run against the production build): 89 page checks — public, customer, admin and worker screens at 390/768/1440, including the new `/how-it-works`, `/for-pros` and `/contact` pages — **PASS** with no horizontal overflow, exactly one `h1` per page, `html lang`, alt text, accessible names, no unexpected failed request and no console error; every touch target meets 44px. Meta descriptions on public/customer pages, public pages indexable, `sitemap.xml` (29 URLs), `robots.txt`, `manifest.webmanifest` and `sw.js` all `200`. Screenshots: `.data/screens/m7-*.png` (68 files; the redesigned home and the three new public pages are not screenshotted yet).
 
@@ -280,4 +280,35 @@ Verification:
 - Dev images can stay stale in Next's image optimiser after a same-name file swap; the closing and booking photos were renamed to fresh paths. Prefer a new filename when replacing an image.
 
 
-Server: `npm run start` on port 3001 (listener PID 30691); health `http://127.0.0.1:3001/api/health`. Preview registered at `http://localhost:3001`.
+---
+
+## 12. Motion + system pass (2026-12-04)
+
+Motion was added on top of the 1:1 redesign, then the public surface was hardened.
+
+Motion:
+- **Hero carousel** — three slides (warm living room, bright refresh, fireplace dusk) with service/price captions. Auto-advance 7s, crossfade 700ms `cubic-bezier(0.4,0,0.2,1)`, Ken Burns scale 1→1.075 over 12s, caption enters over 700ms. Pauses on hover, focus, hidden tab, offscreen, or the 44px pause button; never auto-advances (and no zoom) under `prefers-reduced-motion`; manual 44px dots. First slide is priority; the other two are lazy quality 62.
+- **Sticky search** — full-width white bar slides in after 700px with a 200ms transform/opacity transition, 44px input/button, hidden and inert when out of view, suppressed on `/signin`, `/privacy`, `/terms`.
+- **Marketing header is static** (app layouts stay sticky). Services opens a hover/click panel of the six categories; closes on Escape, outside pointerdown, blur or link click.
+- **Scroll reveals** — 600ms opacity + 16px rise, only armed for elements that start below 92% of the viewport, 60–120ms stagger. Above-the-fold and no-JS content stays visible; reduced motion leaves it static.
+- **Tabs** — 260ms panel fade/rise, 240ms scaleX underline, Arrow/Home/End keyboard navigation and roving tabindex on both category and project tablists.
+- Scroll cue bounces 1.6s; hover lifts animate transform/border only (box-shadow animation removed); heading weight 560.
+- Design improvement: the category wordmark strip became a split “Checked before they start” trust section with a 4:5 photo, document-checked badge and three proof rows. Service-detail sidebar sticky offset is now `top-6` because the marketing header no longer sticks.
+
+System:
+- `generateStaticParams` on `/services/[slug]` and `/categories/[slug]` → 20 pages SSG with 5m ISR. Unknown slugs now return a real **404** (they previously streamed a 200 with the not-found UI).
+- Header categories cached 5 minutes process-local (`features/catalog/header-categories.ts`) so the menu does not add a DB round-trip to every marketing request.
+- Service worker now caches `/_next/image` responses too; cache version remains `sajilo-v2`.
+- Styled 404, error and loading states; skip link is a real 44px control (offscreen until focused); mobile menu locks body scroll and closes on Escape.
+- `npm run smoke` (`scripts/smoke.mjs`): 19 checks across public pages, health, sitemap, robots, manifest, `sw.js` and two 404s.
+- `next.config.ts` allows image qualities `62, 72, 75` for the carousel.
+
+Verification:
+- Typecheck 0, lint 0, tests **98/98**, build 0.
+- `.data/verify-m7.mjs`: **89 pages PASS** at 390/768/1440 — no overflow, one h1, alt text, accessible names, 44px targets, no unexpected failures.
+- `npm run smoke`: **19/19**.
+- Lighthouse mobile (production): home **100 / LCP 1.4s / FCP 0.9s / TBT 30ms / CLS 0**; service detail **100 / LCP 1.4s / TBT 60ms / CLS 0**. Services list was 98 / 1.6s before the final static-params change.
+- `npm run load:check` 10s @ 50 concurrency: 3842 requests, 384 rps, p50 105ms, p95 259ms, max 417ms, statuses 200/404.
+- Playwright functional checks: carousel dots and pause, 8s pause stability, sticky bar visibility/tab order, arrow-key tabs, reveal classes, mobile menu scroll lock/Escape, reduced-motion (no auto-advance, no Ken Burns, no pause control). No console errors.
+
+Server: `npm run start` on port 3001 (listener PID 38325); health `http://127.0.0.1:3001/api/health`. Preview registered at `http://localhost:3001`.

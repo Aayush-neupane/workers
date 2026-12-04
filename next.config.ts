@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   typedRoutes: true,
   turbopack: { root: projectRoot },
+  images: { qualities: [62, 72, 75] },
   async headers() {
     return [
       {

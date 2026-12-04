@@ -18,6 +18,8 @@ export function ServiceCard({ service, priority = false }: { service: CatalogSer
           alt=""
           fill
           priority={priority}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
           sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 300px"
           className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />

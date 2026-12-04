@@ -2,6 +2,8 @@ import Link from "next/link";
 import { brand } from "@/config/brand";
 import { en } from "@/i18n/en";
 import { MobileNav } from "@/components/app/mobile-nav";
+import { ServicesMenu } from "@/components/app/services-menu";
+import { getHeaderCategories } from "@/features/catalog/header-categories";
 
 const links = [
   { href: "/services", label: "Services" },
@@ -10,9 +12,21 @@ const links = [
   { href: "/contact", label: "Contact" },
 ] as const;
 
-export function SiteHeader() {
+export async function SiteHeader({
+  sticky = true,
+  withServicesMenu = false,
+}: {
+  sticky?: boolean;
+  withServicesMenu?: boolean;
+}) {
+  const categories = withServicesMenu ? await getHeaderCategories() : [];
+
   return (
-    <header className="sticky top-0 z-30 border-b border-line/70 bg-paper pt-[env(safe-area-inset-top)]">
+    <header
+      className={`${
+        sticky ? "sticky top-0" : "relative"
+      } z-30 border-b border-line/70 bg-paper pt-[env(safe-area-inset-top)]`}
+    >
       <div className="relative mx-auto flex min-h-[64px] w-full max-w-[1440px] items-center justify-between gap-4 px-4 py-2 md:px-6">
         <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2">
           <svg
@@ -34,11 +48,14 @@ export function SiteHeader() {
         </Link>
 
         <nav aria-label="Main" className="hidden items-center gap-7 md:flex">
-          {links.map((item) => (
+          {withServicesMenu ? (
+            <ServicesMenu categories={categories} />
+          ) : null}
+          {(withServicesMenu ? links.slice(1) : links).map((item) => (
             <Link
               key={item.href}
               href={item.href as never}
-              className="inline-flex min-h-11 items-center text-[15px] font-medium text-ink-2 transition-colors duration-[var(--motion-fast)] hover:text-ink"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center text-[15px] font-medium text-ink-2 transition-colors duration-[var(--motion-fast)] hover:text-ink"
             >
               {item.label}
             </Link>

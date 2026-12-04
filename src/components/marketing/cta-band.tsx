@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Reveal } from "@/components/marketing/reveal";
 import { photos } from "@/config/photos";
 
 /**
@@ -29,7 +30,7 @@ export function CtaBand({
         className="object-cover object-center"
       />
       <div aria-hidden="true" className="absolute inset-0 bg-brand-900/60" />
-      <div className="relative mx-auto flex w-full max-w-[1000px] flex-col gap-6 px-4 py-16 md:flex-row md:items-end md:justify-between md:gap-10 md:px-6 md:py-24">
+      <Reveal className="relative mx-auto flex w-full max-w-[1000px] flex-col gap-6 px-4 py-16 md:flex-row md:items-end md:justify-between md:gap-10 md:px-6 md:py-24">
         <div className="flex flex-col gap-3">
           <h2 className="max-w-[18ch] text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-white md:text-[44px]">
             {title}
@@ -57,7 +58,7 @@ export function CtaBand({
             <path d="M4 12h15m0 0-5-5m5 5-5 5" />
           </svg>
         </Link>
-      </div>
+      </Reveal>
     </section>
   );
 }

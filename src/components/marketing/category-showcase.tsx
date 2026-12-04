@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CategoryIcon } from "@/components/app/category-icon";
+import { Reveal } from "@/components/marketing/reveal";
 import { en, fill } from "@/i18n/en";
 
 export type ShowcaseService = {
@@ -29,23 +30,59 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
   const [activeSlug, setActiveSlug] = useState(categories[0]?.slug ?? "");
   const active = categories.find((category) => category.slug === activeSlug) ?? categories[0];
 
+  function moveTab(delta: number) {
+    const index = categories.findIndex((category) => category.slug === active?.slug);
+    if (index < 0) return;
+    const next = categories[(index + delta + categories.length) % categories.length];
+    if (!next) return;
+    setActiveSlug(next.slug);
+    document.getElementById(`category-tab-${next.slug}`)?.focus();
+  }
+
+  function onTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      moveTab(1);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      moveTab(-1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      const first = categories[0];
+      if (first) {
+        setActiveSlug(first.slug);
+        document.getElementById(`category-tab-${first.slug}`)?.focus();
+      }
+    } else if (event.key === "End") {
+      event.preventDefault();
+      const last = categories[categories.length - 1];
+      if (last) {
+        setActiveSlug(last.slug);
+        document.getElementById(`category-tab-${last.slug}`)?.focus();
+      }
+    }
+  }
+
   if (!active) return null;
 
   return (
     <section className="border-b border-line bg-paper">
       <div className="container-marketing section-pad flex flex-col gap-6 md:gap-8">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <h2 className="max-w-[20ch] text-[32px] leading-[1.12] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
-            {en.home.categoryTitleLead}{" "}
-            <span className="text-brick-600">{en.home.categoryTitleAccent}</span>
-          </h2>
-          <p className="max-w-[52ch] text-body text-ink-2">{en.home.categoryIntro}</p>
-        </div>
+        <Reveal>
+          <div className="flex flex-col items-center gap-3 text-center">
+            <h2 className="max-w-[20ch] text-[32px] leading-[1.12] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
+              {en.home.categoryTitleLead}{" "}
+              <span className="text-brick-600">{en.home.categoryTitleAccent}</span>
+            </h2>
+            <p className="max-w-[52ch] text-body text-ink-2">{en.home.categoryIntro}</p>
+          </div>
+        </Reveal>
 
         <div className="md:overflow-visible">
           <div
             role="tablist"
             aria-label="Service categories"
+            onKeyDown={onTabKeyDown}
             className="grid grid-cols-3 items-stretch md:flex md:justify-between md:gap-4 md:border-b md:border-line"
           >
             {categories.map((category) => {
@@ -59,6 +96,7 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
                   aria-selected={selected}
                   aria-controls="category-showcase-panel"
                   id={`category-tab-${category.slug}`}
+                  tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveSlug(category.slug)}
                   className={`press relative flex min-h-[76px] min-w-0 flex-1 flex-col items-center justify-center gap-2 px-2 pb-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-[var(--motion-fast)] md:px-3 md:text-[13px] ${
                     selected ? "text-brick-600" : "text-ink-2 hover:text-ink"
@@ -69,7 +107,7 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
                   <span
                     aria-hidden="true"
                     className={`absolute inset-x-2 bottom-0 h-[3px] rounded-t-full ${
-                      selected ? "bg-brick-500" : "bg-transparent"
+                      selected ? "tab-underline bg-brick-500" : "bg-transparent"
                     }`}
                   />
                 </button>
@@ -78,12 +116,14 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
           </div>
         </div>
 
-        <div
-          role="tabpanel"
-          id="category-showcase-panel"
-          aria-labelledby={`category-tab-${active.slug}`}
-          className="grid grid-cols-2 gap-3 md:grid-cols-4"
-        >
+        <Reveal delay={80}>
+          <div
+            key={active.slug}
+            role="tabpanel"
+            id="category-showcase-panel"
+            aria-labelledby={`category-tab-${active.slug}`}
+            className="panel-in grid grid-cols-2 gap-3 md:grid-cols-4"
+          >
           {active.services.map((service) => (
             <Link
               key={service.slug}
@@ -144,16 +184,22 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
           <Link
             href={`/services?category=${active.slug}` as never}
             prefetch={false}
-            className="lift flex min-h-[220px] flex-col justify-between rounded-card bg-brand-700 p-4 md:aspect-[4/5]"
+            className="lift group relative flex min-h-[220px] flex-col justify-between overflow-hidden rounded-card bg-brand-700 p-4 md:aspect-[4/5]"
           >
-            <span className="text-[11px] font-semibold tracking-[0.08em] text-brick-300 uppercase">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-2 -bottom-2 origin-bottom-right scale-[4.5] text-white/[0.06]"
+            >
+              <CategoryIcon slug={active.slug} />
+            </span>
+            <span className="relative text-[11px] font-semibold tracking-[0.08em] text-brick-300 uppercase">
               {active.name}
             </span>
-            <span className="flex items-end justify-between gap-3">
+            <span className="relative flex items-end justify-between gap-3">
               <span className="text-[17px] leading-[1.3] font-semibold text-white">
                 {fill(en.home.exploreAll, { category: active.name })}
               </span>
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-brick-300">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-brick-300 transition-transform duration-200 group-hover:translate-x-0.5">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -169,7 +215,8 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
               </span>
             </span>
           </Link>
-        </div>
+          </div>
+        </Reveal>
       </div>
     </section>
   );

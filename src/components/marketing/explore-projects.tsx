@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { Reveal } from "@/components/marketing/reveal";
 import { en } from "@/i18n/en";
 
 export type ExploreCard = {
@@ -29,6 +30,45 @@ export function ExploreProjects({ groups }: { groups: ExploreGroup[] }) {
   const [activeTitle, setActiveTitle] = useState(groups[0]?.title ?? "");
   const active = groups.find((group) => group.title === activeTitle) ?? groups[0];
 
+  function moveTab(delta: number) {
+    const index = groups.findIndex((group) => group.title === active?.title);
+    if (index < 0) return;
+    const next = groups[(index + delta + groups.length) % groups.length];
+    if (!next) return;
+    setActiveTitle(next.title);
+    document
+      .getElementById(`explore-tab-${next.title.replace(/\s+/g, "-").toLowerCase()}`)
+      ?.focus();
+  }
+
+  function onTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      moveTab(1);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      moveTab(-1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      const first = groups[0];
+      if (first) {
+        setActiveTitle(first.title);
+        document
+          .getElementById(`explore-tab-${first.title.replace(/\s+/g, "-").toLowerCase()}`)
+          ?.focus();
+      }
+    } else if (event.key === "End") {
+      event.preventDefault();
+      const last = groups[groups.length - 1];
+      if (last) {
+        setActiveTitle(last.title);
+        document
+          .getElementById(`explore-tab-${last.title.replace(/\s+/g, "-").toLowerCase()}`)
+          ?.focus();
+      }
+    }
+  }
+
   if (!active) return null;
 
   return (
@@ -39,17 +79,20 @@ export function ExploreProjects({ groups }: { groups: ExploreGroup[] }) {
         style={{ clipPath: "polygon(18% 0, 100% 0, 100% 100%, 0 100%)" }}
       />
       <div className="container-marketing section-pad relative flex flex-col gap-6 md:gap-8">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <h2 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
-            {en.home.exploreTitle}
-          </h2>
-          <p className="max-w-[52ch] text-body text-ink-2">{en.home.exploreIntro}</p>
-        </div>
+        <Reveal>
+          <div className="flex flex-col items-center gap-2 text-center">
+            <h2 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
+              {en.home.exploreTitle}
+            </h2>
+            <p className="max-w-[52ch] text-body text-ink-2">{en.home.exploreIntro}</p>
+          </div>
+        </Reveal>
 
         <div className="overflow-visible">
           <div
             role="tablist"
             aria-label="Project groups"
+            onKeyDown={onTabKeyDown}
             className="flex w-full flex-wrap items-center justify-center gap-x-6 gap-y-1 md:border-b md:border-line/80"
           >
             {groups.map((group) => {
@@ -62,6 +105,7 @@ export function ExploreProjects({ groups }: { groups: ExploreGroup[] }) {
                   aria-selected={selected}
                   aria-controls="explore-panel"
                   id={`explore-tab-${group.title.replace(/\s+/g, "-").toLowerCase()}`}
+                  tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveTitle(group.title)}
                   className={`press relative min-h-12 px-1 pb-3 text-[15px] whitespace-nowrap transition-colors duration-[var(--motion-fast)] md:text-[17px] ${
                     selected
@@ -73,7 +117,7 @@ export function ExploreProjects({ groups }: { groups: ExploreGroup[] }) {
                   <span
                     aria-hidden="true"
                     className={`absolute inset-x-0 bottom-0 h-[3px] rounded-t-full ${
-                      selected ? "bg-brick-500" : "bg-transparent"
+                      selected ? "tab-underline bg-brick-500" : "bg-transparent"
                     }`}
                   />
                 </button>
@@ -82,12 +126,14 @@ export function ExploreProjects({ groups }: { groups: ExploreGroup[] }) {
           </div>
         </div>
 
-        <div
-          role="tabpanel"
-          id="explore-panel"
-          aria-labelledby={`explore-tab-${active.title.replace(/\s+/g, "-").toLowerCase()}`}
-          className="flex flex-col gap-3"
-        >
+        <Reveal delay={80}>
+          <div
+            key={active.title}
+            role="tabpanel"
+            id="explore-panel"
+            aria-labelledby={`explore-tab-${active.title.replace(/\s+/g, "-").toLowerCase()}`}
+            className="panel-in flex flex-col gap-3"
+          >
           <Link
             href={active.feature.href as never}
             prefetch={false}
@@ -160,6 +206,7 @@ export function ExploreProjects({ groups }: { groups: ExploreGroup[] }) {
             ))}
           </div>
         </div>
+        </Reveal>
       </div>
     </section>
   );

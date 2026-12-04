@@ -59,6 +59,7 @@ self.addEventListener("fetch", (event) => {
 
   const isAsset =
     url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/_next/image") ||
     url.pathname.startsWith("/icon-") ||
     url.pathname === "/icon.svg";
 

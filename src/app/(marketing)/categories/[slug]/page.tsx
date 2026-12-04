@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ServiceCard } from "@/components/app/service-card";
+import { notFound } from "next/navigation";import { ServiceCard } from "@/components/app/service-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CategoryChipRow } from "@/components/ui/category-chip";
 import { categoryPhoto } from "@/config/photos";
@@ -14,10 +13,15 @@ export const revalidate = 300;
 
 type Params = Promise<{ slug: string }>;
 
+export async function generateStaticParams() {
+  const categories = await listCategories();
+  return categories.map((category) => ({ slug: category.slug }));
+}
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
   const category = await getCategoryBySlug(slug);
-  if (!category) return { title: "Category not found" };
+  if (!category) notFound();
 
   return {
     title: `${category.name} in Damak`,

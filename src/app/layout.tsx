@@ -65,7 +65,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${figtree.variable} ${mukta.variable}`}
     >
-      <body className="flex min-h-dvh flex-col">{children}</body>
+      <body className="flex min-h-dvh flex-col">
+        <a
+          href="#main"
+          className="fixed -top-20 left-3 z-[100] inline-flex min-h-11 min-w-44 items-center justify-center rounded-pill bg-brand-700 px-5 text-body-sm font-semibold text-white focus:top-3"
+        >
+          Skip to content
+        </a>
+        {children}
+      </body>
     </html>
   );
 }
