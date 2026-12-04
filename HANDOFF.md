@@ -2,17 +2,17 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-04 (Thumbtack 1:1 redesign + motion/system pass: hero carousel with Ken Burns, scroll reveals, sticky search, services menu, animated tabs; all public pages; SSG service/category pages with real 404s; Lighthouse home 100 / LCP 1.4s; 89-page audit PASS, smoke 19/19, tests 98/98).
+Last updated: 2026-12-04 (booking e2e on the production build: SD-2026-0014 completed customer → pro → admin; prior: Thumbtack 1:1 redesign + motion/system pass, Lighthouse home 100 / LCP 1.4s; 89-page audit PASS, smoke 19/19, tests 98/98).
 
 ---
 
 ## 0. Start here for the next session
 
-**State:** M0–M7 code is complete. The public design (Thumbtack 1:1) and the motion/system pass are committed in `882055e`. Nothing is mid-edit. Last green checks: typecheck 0, lint 0, tests **98/98**, build 0, 89-page polish audit PASS, smoke **19/19**, Lighthouse home **100 / LCP 1.4s**.
+**State:** M0–M7 code is complete. The public design (Thumbtack 1:1) and the motion/system pass are committed in `882055e`. Nothing is mid-edit. The missing post-redesign functional check is done: a full booking ran customer → pro → admin on the production build (§13). Last green checks: typecheck 0, lint 0, tests **98/98**, build 0, 89-page polish audit PASS, smoke **19/19**, Lighthouse home **100 / LCP 1.4s**.
 
 **Do next, in order:**
 1. Replace the stock photo set with a real Damak shoot (`public/images/CREDITS.md` lists the temporary files). This is a user/production decision.
-2. Run a manual end-to-end booking flow on the production build (customer → worker → admin). The shared header changed for every layout, so this is the one functional check not repeated after the redesign. Use the `.data` scripts plus the dev SMS log.
+2. **Done 2026-12-04:** manual end-to-end booking on the production build — SD-2026-0014 completed customer → pro → admin. See §13.
 3. Live eSewa/Khalti sandbox and the full refund test only when credentials exist; enable `online_payments` after that passes.
 4. Lawyer-reviewed legal pages, support rota/WhatsApp, re-inviting pros, old-app archive/rollback test.
 5. Domain cutover, redirects, live SMS, production cutover. After cutover, delete the legacy `frontend/` + `backend/`.
@@ -332,3 +332,19 @@ Verification:
 - Playwright functional checks: carousel dots and pause, 8s pause stability, sticky bar visibility/tab order, arrow-key tabs, reveal classes, mobile menu scroll lock/Escape, reduced-motion (no auto-advance, no Ken Burns, no pause control). No console errors.
 
 Server: `npm run start` on port 3001 (listener PID 38893); health `http://127.0.0.1:3001/api/health`. Preview registered at `http://localhost:3001`.
+
+---
+
+## 13. Booking e2e on the production build (2026-12-04)
+
+Ran the full customer → pro → admin flow against the running production build with the dev personas, driving the API with real sessions and then loading each role screen in the browser. No source changes.
+
+- Customer `9800000004` created **SD-2026-0014** (Toilet flush repair, CASH, Ward 5) → offered to and accepted by Bikash T. (`9800000101`) → **EN_ROUTE → IN_PROGRESS → AWAITING_CONFIRMATION → COMPLETED** with the customer-held code.
+- Completion wrote one `commission_ledger` row: gross 70000, commission 10500, unsettled. Customer notifications and SMS outbox rows exist for requested/assigned/en-route/completed; the admin booking page shows Completed, Rs 700 and the booking number.
+- `/bookings/[id]`, `/worker/jobs`, `/worker/earnings`, `/admin/bookings/[id]` and `/admin/finance` all return `200`. At 390px: no horizontal overflow, no console errors. Screenshots: `sd-e2e-*.png` in the OS temp `opencode` directory.
+
+Test-fixture notes:
+- The last slot is 16:00 and it was inside the 2-hour lead at 15:35, so the booking was created for Sat 10:00 and its `slotStart`/`slotEnd` were moved to today after acceptance to satisfy the same-day `en_route` rule. The completed job remains as test data.
+- Bikash's Friday availability was temporarily extended to 20:00 for dispatch, then restored to 18:00.
+- Local counter drift: `booking_counter` was 11 while **SD-2026-0012** already existed (a manually inserted test row), so the first create returned 500 on the unique booking number. Setting the counter to 12 fixed it; no code change. Any local DB with out-of-band booking rows needs the same repair.
+- **SD-2026-0013** (switchboard) was created and cancelled during routing because the offer went to Suraj, not the Bikash persona.
