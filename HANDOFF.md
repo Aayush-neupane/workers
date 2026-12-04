@@ -2,7 +2,7 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-03 (M7 code parity built and committed; marketing home rebuilt to Thumbtack's section order with a photo hero and white/green marketplace palette, gated dev sign-in for the seeded accounts, mobile Lighthouse pass, polish pass over 89 pages, build and load check done. Launch blockers left are production inputs, not code).
+Last updated: 2026-12-04 (Thumbtack home committed as `0fe444e`; LCP gate still unmet — simulated LCP 3.0–3.1s, dominated by ~1.7s render delay in the shared shell; preview 'Loading' hang diagnosed as stale service worker (`sajilo-v1-pages`/`sajilo-v1-assets` caches) and cleared; new page verified in a clean incognito tab with all sections present and no horizontal overflow).
 
 ---
 
@@ -204,9 +204,11 @@ Verified M3 runtime: create + idempotent replay (same booking), offer → accept
 
 1. Done: M7 polish (accessibility/SEO audit, screenshots at 390/768/1440 in `.data/screens/m7-*.png`), full build, typecheck/lint/test and the M7 commit.
 2. Done: `npm run load:check` after the final build, results recorded above.
-3. Implement real eSewa/Khalti drivers behind the existing provider interface only when sandbox credentials exist, and run the full refund test before enabling `online_payments`.
-4. Stop before domain cutover, live SMS/payments, lawyer-reviewed legal pages, support rota and old-app archival; those need user/production decisions.
-5. M7 cutover deletes the legacy `frontend/` + `backend/`; do not touch them before then.
+3. Done: Thumbtack-led home rebuild (commit `0fe444e`) — white/green marketplace palette, photo hero, section order matching thumbtack.com, pill buttons, live catalog prices; Lighthouse perf 94, LCP 3.0–3.1s (gate unmet).
+4. Open: LCP under 2.5s — needs a design decision (one webfont, `font-display: optional`, or no above-the-fold photo). Ask the user which to take before implementing.
+5. Implement real eSewa/Khalti drivers behind the existing provider interface only when sandbox credentials exist, and run the full refund test before enabling `online_payments`.
+6. Stop before domain cutover, live SMS/payments, lawyer-reviewed legal pages, support rota and old-app archival; those need user/production decisions.
+7. M7 cutover deletes the legacy `frontend/` + `backend/`; do not touch them before then.
 
 ---
 
@@ -251,3 +253,9 @@ The public home now follows thumbtack.com's section order: a split photo hero wi
 Removed with the old layout: `src/components/marketing/stat-strip.tsx`, `src/components/app/category-card.tsx` (`category-icon.tsx` is still used). `en.home` gained the new copy blocks; `trust`, `ctaTitle`/`ctaBody` stay because booking and how-it-works pages read them.
 
 Verified: typecheck 0, lint 0, tests 98/98, build 0. Lighthouse at 390px (simulated 4G): perf 94, TBT 30–40ms, CLS 0, LCP 3.0–3.1s with observed LCP 0.17–0.48s. The simulated LCP is dominated by the ~1.7s render delay in the shared shell; the hero photo transfer is small. Getting simulated LCP under 2.5s needs a font/hero-weight decision (one webfont, `font-display: optional`, or no above-the-fold photo), which is a design-direction call rather than a code fix.
+
+Preview/cache note: old preview tabs hung on "Loading" because of a stale service worker and HTTP cache; the default-profile SW was unregistered and its caches (`sajilo-v1-pages`, `sajilo-v1-assets`) were deleted. A clean incognito tab (`0746853a-44de-418f-96de-481eaa5ff9ea`) renders correctly. The panel may need a hard reload.
+
+DOM verification (clean incognito, 390px): h1 "For everything your home could be."; all sections present (hero, book-instead card, why, explore groups, marquee, resources, ward map, closing CTA); hero photo loaded; 17 `/services/` links; ticker present; no horizontal overflow.
+
+Server: `npm run start` on port 3001 (listener PID 1216, wrapper 1200); health `http://127.0.0.1:3001/api/health`. Preview registered at `http://localhost:3001`.
