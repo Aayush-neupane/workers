@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { brand } from "@/config/brand";
 import { en } from "@/i18n/en";
+import { HeaderAccountLink } from "@/components/app/header-account-link";
 import { MobileNav } from "@/components/app/mobile-nav";
 import { ServicesMenu } from "@/components/app/services-menu";
 import { getHeaderCategories } from "@/features/catalog/header-categories";
@@ -63,12 +64,7 @@ export async function SiteHeader({
         </nav>
 
         <div className="hidden shrink-0 items-center gap-3 md:flex">
-          <Link
-            href="/signin"
-            className="inline-flex min-h-11 items-center px-2 text-[15px] font-medium text-ink hover:underline hover:underline-offset-4"
-          >
-            {en.account.signIn}
-          </Link>
+          <HeaderAccountLink variant="desktop" />
           <Link
             href="/services"
             prefetch={false}

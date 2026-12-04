@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { brand } from "@/config/brand";
 import { en } from "@/i18n/en";
+import { HeaderAccountLink } from "@/components/app/header-account-link";
 
 type LinkItem = { href: string; label: string };
 
@@ -70,13 +71,7 @@ export function MobileNav({ links }: { links: readonly LinkItem[] }) {
                 {item.label}
               </Link>
             ))}
-            <Link
-              href="/signin"
-              onClick={() => setOpen(false)}
-              className="flex min-h-12 items-center border-b border-line text-body font-medium text-ink"
-            >
-              {en.account.signIn}
-            </Link>
+            <HeaderAccountLink variant="mobile" onNavigate={() => setOpen(false)} />
             <Link
               href="/services"
               onClick={() => setOpen(false)}

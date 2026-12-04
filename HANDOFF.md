@@ -2,7 +2,7 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-04 (logged-in portal redesign: warm paper/pine/brass, serif display, role header/account/bell, customer/worker/admin dashboards; public landing page unchanged. Prior: booking e2e, Thumbtack 1:1 redesign, motion/system pass.)
+Last updated: 2026-12-04 (header auth fix: static-safe session-aware Sign in/Account link; portal redesign, booking e2e, Thumbtack 1:1 redesign, motion/system pass.)
 
 ---
 
@@ -371,4 +371,5 @@ Test-fixture notes:
 - Verification: typecheck 0, lint 0, tests **98/98**, build 0, smoke **19/19**, `.data/verify-m7.mjs` **89 pages PASS**. Screens at 390/768/1440: no overflow, no console errors, all three dev logins signed in.
 - Commits `bcd8580` (portal) and `6e4d36e` (CTA offset).
 - Still missing from the legacy system (features, not styling): map/route views, customer report-a-problem, standalone rewards page, worker reviews tab, and the admin Customers/Rewards/Reviews/Broadcast/Reports/Staff workflows.
+- Header auth fix: `SiteHeader`/`MobileNav` always rendered Sign in because the marketing layout is static/ISR and never reads the session. New `HeaderAccountLink` client island renders Sign in at SSR, then swaps to the role home (customer `/bookings`, pro `/worker/jobs`, office `/admin`) only when an `sd_session` cookie exists; anonymous visitors make zero extra requests. `/signin` already redirected logged-in users. Typecheck 0, lint 0, tests **98/98**.
 
