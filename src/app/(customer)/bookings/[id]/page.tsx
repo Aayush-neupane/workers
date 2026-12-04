@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { PushOptIn } from "@/components/app/push-opt-in";
 import { PortalPageHero } from "@/components/portal/portal-page-hero";
 import { CancelBooking } from "@/components/booking/cancel-booking";
+import { ReportProblem } from "@/components/booking/report-problem";
 import { LiveStatus } from "@/components/booking/live-status";
 import { PayOnline } from "@/components/booking/pay-online";
 import { ReviewForm } from "@/components/booking/review-form";
@@ -283,7 +284,20 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
         </ol>
       </Card>
 
+      {role === "customer" && booking.status === "DISPUTED" ? (
+        <Card className="flex flex-col gap-2 border-brick-300 bg-brick-100">
+          <h2 className="font-display text-heading text-ink">{en.booking.reportTitle}</h2>
+          <p className="text-body-sm text-ink-2">{en.booking.reportBody}</p>
+          <Link href="/support" className={buttonClasses("secondary", "sm")}>
+            {en.booking.reportSupportCta}
+          </Link>
+        </Card>
+      ) : null}
+
       {role === "customer" && booking.canCancel ? <CancelBooking bookingId={booking.id} /> : null}
+      {role === "customer" && booking.status === "COMPLETED" ? (
+        <ReportProblem bookingId={booking.id} />
+      ) : null}
 
         <p className="text-caption text-muted">{en.booking.supportNote}</p>
       </div>

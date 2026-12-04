@@ -14,6 +14,11 @@ export const cancelBookingSchema = z.object({
   reason: z.string().trim().min(3, "Tell us why.").max(200),
 });
 
+export const reportProblemSchema = z.object({
+  subject: z.string().trim().min(4, "Add a subject.").max(120),
+  message: z.string().trim().min(4, "Tell us what happened.").max(2000),
+});
+
 export const workerStatusSchema = z.object({
   action: z.enum(["en_route", "start", "finish"]),
 });
