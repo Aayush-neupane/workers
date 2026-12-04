@@ -26,6 +26,7 @@ export const PERMISSIONS = [
   "settings.edit",
   "reviews.moderate",
   "customers.view",
+  "reports.view",
   "audit.view",
 ] as const;
 

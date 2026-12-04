@@ -13,6 +13,7 @@ test("support can run bookings and tickets but not money or catalog", () => {
   assert.equal(can(["SUPPORT"], "support.resolve"), true);
   assert.equal(can(["SUPPORT"], "reviews.moderate"), true);
   assert.equal(can(["SUPPORT"], "customers.view"), true);
+  assert.equal(can(["SUPPORT"], "reports.view"), false);
   assert.equal(can(["SUPPORT"], "finance.view"), false);
   assert.equal(can(["SUPPORT"], "catalog.edit"), false);
   assert.equal(can(["SUPPORT"], "workers.verify"), false);

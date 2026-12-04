@@ -14,6 +14,7 @@ export function adminNav(roles: readonly Role[], t: Dict): AdminNavItem[] {
     { href: "/admin/verification", label: t.admin.nav.verification, permission: "workers.verify" },
     { href: "/admin/customers", label: t.admin.nav.customers, permission: "customers.view" },
     { href: "/admin/reviews", label: t.admin.nav.reviews, permission: "reviews.moderate" },
+  { href: "/admin/reports", label: t.admin.nav.reports, permission: "reports.view" },
     { href: "/admin/catalog", label: t.admin.nav.catalog, permission: "catalog.view" },
     { href: "/admin/finance", label: t.admin.nav.finance, permission: "finance.view" },
     { href: "/admin/support", label: t.admin.nav.support, permission: "support.view" },

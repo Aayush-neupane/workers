@@ -1,0 +1,95 @@
+import type { Metadata } from "next";
+import { AdminForbidden } from "@/components/admin/admin-forbidden";
+import { AdminPageHeader } from "@/components/admin/page-header";
+import { Card } from "@/components/ui/card";
+import { pageActor } from "@/features/admin/guard";
+import { getReportsSummary } from "@/features/admin/reports";
+import { dict } from "@/i18n/server";
+
+export const metadata: Metadata = { title: "Reports", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <Card className="flex min-w-0 flex-col gap-1 p-4">
+      <span className="mono-label text-muted">{label}</span>
+      <span className="font-display text-[26px] leading-none font-semibold text-ink">{value}</span>
+    </Card>
+  );
+}
+
+export default async function AdminReportsPage() {
+  const actor = await pageActor("reports.view");
+  const t = await dict();
+  if (!actor) return <AdminForbidden title={t.admin.reportsTitle} />;
+  const report = await getReportsSummary(30);
+
+  const percent = (ratio: number | null) =>
+    ratio === null ? "—" : `${Math.round(ratio * 100)}%`;
+  const hours = (value: number | null) =>
+    value === null ? "—" : `${value < 10 ? value.toFixed(1) : Math.round(value)}h`;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <AdminPageHeader title={t.admin.reportsTitle} intro={t.admin.reportsIntro} />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label={t.admin.reportsBookings} value={String(report.totals.bookings)} />
+        <Stat label={t.admin.reportsCompleted} value={String(report.totals.completed)} />
+        <Stat label={t.admin.reportsCancelRate} value={percent(report.cancelRate)} />
+        <Stat label={t.admin.reportsRepeatRate} value={percent(report.repeatRate)} />
+        <Stat label={t.admin.reportsDisputes} value={String(report.totals.disputed)} />
+        <Stat label={t.admin.reportsAvgCompletion} value={hours(report.avgCompletionHours)} />
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Card className="flex flex-col gap-2 p-4">
+          <h2 className="font-display text-heading text-ink">{t.admin.reportsByStatus}</h2>
+          <ul className="flex flex-col divide-y divide-line">
+            {report.byStatus.map((row) => (
+              <li key={row.status} className="flex items-center justify-between gap-3 py-2">
+                <span className="text-body-sm text-ink">
+                  {t.admin.status[row.status as keyof typeof t.admin.status] ?? row.status}
+                </span>
+                <span className="font-mono tabular text-body-sm text-ink-2">{row.count}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card className="flex flex-col gap-2 p-4">
+          <h2 className="font-display text-heading text-ink">{t.admin.reportsByWard}</h2>
+          <ul className="flex flex-col divide-y divide-line">
+            {report.byWard.map((row) => (
+              <li key={row.ward} className="flex items-center justify-between gap-3 py-2">
+                <span className="text-body-sm text-ink">
+                  {t.booking.wardLabel} {row.ward}
+                </span>
+                <span className="font-mono tabular text-body-sm text-ink-2">{row.count}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      <Card className="flex flex-col gap-2 p-4">
+        <h2 className="font-display text-heading text-ink">{t.admin.reportsTopPros}</h2>
+        {report.topPros.length === 0 ? (
+          <p className="text-body-sm text-ink-2">{t.admin.reportsEmpty}</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line">
+            {report.topPros.map((pro) => (
+              <li key={pro.workerId} className="flex items-center justify-between gap-3 py-2">
+                <span className="text-body-sm font-medium text-ink">{pro.name}</span>
+                <span className="text-caption text-muted">
+                  {pro.completed} {t.admin.reportsJobsDone}
+                  {pro.ratingAvg != null ? ` · ★ ${pro.ratingAvg.toFixed(1)}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}
