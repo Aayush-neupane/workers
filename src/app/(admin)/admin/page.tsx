@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { getDashboard } from "@/features/admin/bookings";
 import { pageActor } from "@/features/admin/guard";
 import { can } from "@/features/admin/permissions";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
 
@@ -16,18 +16,19 @@ export const metadata: Metadata = { title: "Dashboard", robots: { index: false, 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
+  const t = await dict();
   const actor = await pageActor("dashboard.view");
-  if (!actor) return <AdminForbidden title={en.admin.dashboardTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.dashboardTitle} />;
 
   const data = await getDashboard();
   const stats: { label: string; value: string; href: string | null }[] = [
     {
-      label: en.admin.todayJobs,
+      label: t.admin.todayJobs,
       value: String(data.today),
       href: can(actor.roles, "bookings.view") ? "/admin/bookings" : null,
     },
     {
-      label: en.admin.unassignedStat,
+      label: t.admin.unassignedStat,
       value: String(data.unassigned),
       href: can(actor.roles, "bookings.assign")
         ? "/admin/dispatch"
@@ -36,22 +37,22 @@ export default async function AdminDashboardPage() {
           : null,
     },
     {
-      label: en.admin.inProgressStat,
+      label: t.admin.inProgressStat,
       value: String(data.inProgress),
       href: can(actor.roles, "bookings.view") ? "/admin/bookings?status=IN_PROGRESS" : null,
     },
     {
-      label: en.admin.disputesStat,
+      label: t.admin.disputesStat,
       value: String(data.disputes),
       href: can(actor.roles, "bookings.view") ? "/admin/bookings?status=DISPUTED" : null,
     },
     {
-      label: en.admin.commissionDueStat,
+      label: t.admin.commissionDueStat,
       value: formatNpr(data.commissionDuePaisa),
       href: can(actor.roles, "finance.view") ? "/admin/finance" : null,
     },
     {
-      label: en.admin.openTicketsStat,
+      label: t.admin.openTicketsStat,
       value: String(data.openTickets),
       href: can(actor.roles, "support.view") ? "/admin/support" : null,
     },
@@ -60,9 +61,9 @@ export default async function AdminDashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader
-        title={en.admin.dashboardTitle}
-        intro={en.admin.dashboardIntro}
-        action={{ href: "/admin/bookings", label: en.admin.openBookings }}
+        title={t.admin.dashboardTitle}
+        intro={t.admin.dashboardIntro}
+        action={{ href: "/admin/bookings", label: t.admin.openBookings }}
       />
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -90,13 +91,13 @@ export default async function AdminDashboardPage() {
       <section className="grid gap-4 xl:grid-cols-2">
         <Card className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-heading text-ink">{en.admin.todaySchedule}</h2>
+            <h2 className="font-display text-heading text-ink">{t.admin.todaySchedule}</h2>
             <Link href="/admin/bookings" className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
-              {en.admin.openBookings}
+              {t.admin.openBookings}
             </Link>
           </div>
           {data.todayBookings.length === 0 ? (
-            <EmptyState title={en.admin.todaySchedule} body={en.admin.todayEmpty} />
+            <EmptyState title={t.admin.todaySchedule} body={t.admin.todayEmpty} />
           ) : (
             <ul className="flex flex-col divide-y divide-line">
               {data.todayBookings.map((booking) => (
@@ -123,15 +124,15 @@ export default async function AdminDashboardPage() {
 
         <Card className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-heading text-ink">{en.admin.waitingTitle}</h2>
+            <h2 className="font-display text-heading text-ink">{t.admin.waitingTitle}</h2>
             {can(actor.roles, "bookings.assign") ? (
               <Link href="/admin/dispatch" className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
-                {en.admin.dispatchLink}
+                {t.admin.dispatchLink}
               </Link>
             ) : null}
           </div>
           {data.queue.length === 0 ? (
-            <EmptyState title={en.admin.waitingTitle} body={en.admin.waitingEmpty} />
+            <EmptyState title={t.admin.waitingTitle} body={t.admin.waitingEmpty} />
           ) : (
             <ul className="flex flex-col divide-y divide-line">
               {data.queue.map((booking) => (

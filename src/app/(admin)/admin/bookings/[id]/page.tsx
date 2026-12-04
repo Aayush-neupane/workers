@@ -18,7 +18,7 @@ import {
 import { pageActor } from "@/features/admin/guard";
 import { can } from "@/features/admin/permissions";
 import { canTransition } from "@/features/booking/state";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 import { formatDateTime, formatSlotRange } from "@/lib/time";
 
@@ -39,8 +39,9 @@ export default async function AdminBookingDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const t = await dict();
   const actor = await pageActor("bookings.view");
-  if (!actor) return <AdminForbidden title={en.admin.bookingsTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.bookingsTitle} />;
 
   const { id } = await params;
   const booking = await getAdminBooking(id);
@@ -58,7 +59,7 @@ export default async function AdminBookingDetailPage({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Link href="/admin/bookings" className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
-          {en.admin.detailBack}
+          {t.admin.detailBack}
         </Link>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-display-lg text-ink">{booking.bookingNo}</h1>
@@ -72,13 +73,13 @@ export default async function AdminBookingDetailPage({
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-4">
           <Card>
-            <h2 className="mb-2 font-display text-heading text-ink">{en.admin.bookingDetails}</h2>
+            <h2 className="mb-2 font-display text-heading text-ink">{t.admin.bookingDetails}</h2>
             <dl>
-              <Row label={en.admin.tableCustomer}>
+              <Row label={t.admin.tableCustomer}>
                 {booking.customerName || "—"}
                 <span className="block text-caption text-muted">{booking.customerPhone}</span>
               </Row>
-              <Row label={en.admin.detailPro}>
+              <Row label={t.admin.detailPro}>
                 {booking.worker ? (
                   <Link
                     href={`/admin/workers/${booking.worker.id}` as never}
@@ -87,49 +88,49 @@ export default async function AdminBookingDetailPage({
                     {booking.worker.name}
                   </Link>
                 ) : (
-                  en.admin.unassigned
+                  t.admin.unassigned
                 )}
               </Row>
-              <Row label={en.admin.detailAddress}>
+              <Row label={t.admin.detailAddress}>
                 {booking.addressText}
               </Row>
-              <Row label={en.admin.detailNote}>{booking.customerNote || "—"}</Row>
-              <Row label={en.admin.detailPayment}>
+              <Row label={t.admin.detailNote}>{booking.customerNote || "—"}</Row>
+              <Row label={t.admin.detailPayment}>
                 {booking.paymentMethod === "CASH"
-                  ? en.booking.paymentCash
+                  ? t.booking.paymentCash
                   : `${
                       booking.paymentMethod === "ESEWA"
-                        ? en.booking.paymentEsewa
+                        ? t.booking.paymentEsewa
                         : booking.paymentMethod === "KHALTI"
-                          ? en.booking.paymentKhalti
+                          ? t.booking.paymentKhalti
                           : booking.paymentMethod
                     } · ${
-                      en.booking.paymentStatusLabels[
-                        booking.paymentStatus as keyof typeof en.booking.paymentStatusLabels
+                      t.booking.paymentStatusLabels[
+                        booking.paymentStatus as keyof typeof t.booking.paymentStatusLabels
                       ] ?? booking.paymentStatus
                     }`}
               </Row>
-              <Row label={en.admin.detailAmount}>{formatNpr(booking.estimatePaisa)}</Row>
-              <Row label={en.admin.detailCommission}>
+              <Row label={t.admin.detailAmount}>{formatNpr(booking.estimatePaisa)}</Row>
+              <Row label={t.admin.detailCommission}>
                 {formatNpr(commissionPaisa)} ({booking.commissionBps / 100}%)
               </Row>
-              <Row label={en.admin.detailCode}>
-                {booking.completionCodeSet ? en.admin.codeSet : "—"}
+              <Row label={t.admin.detailCode}>
+                {booking.completionCodeSet ? t.admin.codeSet : "—"}
               </Row>
-              <Row label={en.admin.auditWhen}>{formatDateTime(new Date(booking.createdAt))}</Row>
+              <Row label={t.admin.auditWhen}>{formatDateTime(new Date(booking.createdAt))}</Row>
             </dl>
           </Card>
 
           <Card className="flex flex-col gap-3">
-            <h2 className="font-display text-heading text-ink">{en.admin.detailEvents}</h2>
+            <h2 className="font-display text-heading text-ink">{t.admin.detailEvents}</h2>
             {booking.events.length === 0 ? (
-              <p className="text-body-sm text-muted">{en.admin.eventsEmpty}</p>
+              <p className="text-body-sm text-muted">{t.admin.eventsEmpty}</p>
             ) : (
               <ol className="flex flex-col">
                 {booking.events.map((event) => (
                   <li key={event.id} className="flex gap-3 border-l border-line pb-3 pl-4 last:pb-0">
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-body-sm text-ink">{en.booking.eventLabels[event.type]}</span>
+                      <span className="text-body-sm text-ink">{t.booking.eventLabels[event.type]}</span>
                       {event.note ? <span className="text-body-sm text-ink-2">{event.note}</span> : null}
                       <span className="text-caption text-muted">
                         {formatDateTime(new Date(event.createdAt))}
@@ -144,9 +145,9 @@ export default async function AdminBookingDetailPage({
 
           <div className="grid gap-4 md:grid-cols-2">
             <Card className="flex flex-col gap-2">
-              <h2 className="font-display text-heading text-ink">{en.admin.detailOffers}</h2>
+              <h2 className="font-display text-heading text-ink">{t.admin.detailOffers}</h2>
               {booking.offers.length === 0 ? (
-                <p className="text-body-sm text-muted">{en.admin.offersEmpty}</p>
+                <p className="text-body-sm text-muted">{t.admin.offersEmpty}</p>
               ) : (
                 <ul className="flex flex-col divide-y divide-line">
                   {booking.offers.map((offer) => (
@@ -165,7 +166,7 @@ export default async function AdminBookingDetailPage({
             </Card>
 
             <Card className="flex flex-col gap-2">
-              <h2 className="font-display text-heading text-ink">{en.admin.detailLedger}</h2>
+              <h2 className="font-display text-heading text-ink">{t.admin.detailLedger}</h2>
               {booking.ledger ? (
                 <div className="flex flex-col gap-1">
                   <span className="font-mono tabular text-price text-ink">
@@ -173,27 +174,27 @@ export default async function AdminBookingDetailPage({
                   </span>
                   {booking.ledger.adjustmentPaisa !== 0 ? (
                     <span className="text-caption text-muted">
-                      {en.admin.paymentRefunded} {formatNpr(-booking.ledger.adjustmentPaisa)} ·{" "}
+                      {t.admin.paymentRefunded} {formatNpr(-booking.ledger.adjustmentPaisa)} ·{" "}
                       {formatNpr(booking.ledger.commissionPaisa)}
                     </span>
                   ) : null}
                   <span className="text-caption text-muted">
-                    {booking.ledger.isSettled ? en.admin.ledgerSettled : en.admin.ledgerOpen}
+                    {booking.ledger.isSettled ? t.admin.ledgerSettled : t.admin.ledgerOpen}
                     {booking.ledger.settledAt
                       ? ` · ${formatDateTime(new Date(booking.ledger.settledAt))}`
                       : ""}
                   </span>
                 </div>
               ) : (
-                <p className="text-body-sm text-muted">{en.admin.ledgerEmpty}</p>
+                <p className="text-body-sm text-muted">{t.admin.ledgerEmpty}</p>
               )}
             </Card>
           </div>
 
           <Card className="flex flex-col gap-3">
-            <h2 className="font-display text-heading text-ink">{en.admin.paymentsTitle}</h2>
+            <h2 className="font-display text-heading text-ink">{t.admin.paymentsTitle}</h2>
             {booking.payments.length === 0 ? (
-              <p className="text-body-sm text-muted">{en.admin.paymentsEmpty}</p>
+              <p className="text-body-sm text-muted">{t.admin.paymentsEmpty}</p>
             ) : (
               <ul className="flex flex-col divide-y divide-line">
                 {booking.payments.map((payment) => {
@@ -221,8 +222,8 @@ export default async function AdminBookingDetailPage({
                                 : "accent"
                           }
                         >
-                          {en.booking.paymentStatusLabels[
-                            payment.status as keyof typeof en.booking.paymentStatusLabels
+                          {t.booking.paymentStatusLabels[
+                            payment.status as keyof typeof t.booking.paymentStatusLabels
                           ] ?? payment.status}
                         </Badge>
                       </div>
@@ -230,7 +231,7 @@ export default async function AdminBookingDetailPage({
                         <ul className="flex flex-col gap-1">
                           {payment.refunds.map((refund) => (
                             <li key={refund.id} className="text-caption text-muted">
-                              {en.admin.paymentRefunded} {formatNpr(refund.amountPaisa)} · {refund.reason}
+                              {t.admin.paymentRefunded} {formatNpr(refund.amountPaisa)} · {refund.reason}
                             </li>
                           ))}
                         </ul>
@@ -249,7 +250,7 @@ export default async function AdminBookingDetailPage({
         <div className="flex flex-col gap-4">
           {booking.reschedule ? (
             <Card className="flex flex-col gap-2 border-brick-300 bg-brick-100">
-              <h2 className="font-display text-heading text-ink">{en.admin.rescheduleTitle}</h2>
+              <h2 className="font-display text-heading text-ink">{t.admin.rescheduleTitle}</h2>
               <p className="text-body-sm text-ink-2">
                 {booking.reschedule.requestedByName} ·{" "}
                 {formatSlotRange(
@@ -264,7 +265,7 @@ export default async function AdminBookingDetailPage({
 
           {canAssign ? (
             <Card className="flex flex-col gap-3">
-              <h2 className="font-display text-heading text-ink">{en.admin.assign}</h2>
+              <h2 className="font-display text-heading text-ink">{t.admin.assign}</h2>
               <AssignWorkerForm bookingId={booking.id} workers={workers} />
             </Card>
           ) : null}
@@ -276,7 +277,7 @@ export default async function AdminBookingDetailPage({
               canOverride={canOverride}
             />
           ) : !canAssign ? (
-            <EmptyState title={en.admin.detailActions} body={en.admin.noActions} />
+            <EmptyState title={t.admin.detailActions} body={t.admin.noActions} />
           ) : null}
         </div>
       </div>

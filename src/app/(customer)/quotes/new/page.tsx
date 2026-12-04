@@ -8,7 +8,7 @@ import { listAddresses } from "@/features/auth/addresses";
 import { getActor } from "@/features/auth/session";
 import { getAdminSettings } from "@/features/admin/settings";
 import { getServiceBySlug } from "@/features/catalog/catalog";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { bookableDates, nepalDateKey, slotsForDate } from "@/lib/time";
 
 export const metadata: Metadata = {
@@ -20,6 +20,7 @@ export const dynamic = "force-dynamic";
 type Search = Promise<{ service?: string }>;
 
 export default async function NewQuotePage({ searchParams }: { searchParams: Search }) {
+  const t = await dict();
   const { service: slug } = await searchParams;
   const settings = await getAdminSettings();
   if (!settings.featureFlags.quotes) notFound();
@@ -37,9 +38,9 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Sea
   return (
     <div className="container-page flex max-w-[42rem] flex-col gap-4 py-8">
       <Link href={`/services/${service.slug}`} className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
-        {en.booking.backToService}
+        {t.booking.backToService}
       </Link>
-      <h1 className="font-display text-display-lg text-ink">{en.quotes.cta}</h1>
+      <h1 className="font-display text-display-lg text-ink">{t.quotes.cta}</h1>
 
       {actor ? (
         <QuoteRequestForm
@@ -51,10 +52,10 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Sea
         />
       ) : (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-display text-heading text-ink">{en.auth.signInTitle}</h2>
-          <p className="text-body-sm text-ink-2">{en.account.signedOut}</p>
+          <h2 className="font-display text-heading text-ink">{t.auth.signInTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.account.signedOut}</p>
           <Link href="/signin" className={buttonClasses("primary", "sm")}>
-            {en.account.signIn}
+            {t.account.signIn}
           </Link>
         </Card>
       )}

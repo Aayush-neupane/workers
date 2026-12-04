@@ -5,34 +5,35 @@ import { Table, Td, Th } from "@/components/admin/table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { pageActor } from "@/features/admin/guard";
 import { listAudit } from "@/features/admin/audit";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatDateTime } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Audit log", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function AdminAuditPage() {
+  const t = await dict();
   const actor = await pageActor("audit.view");
-  if (!actor) return <AdminForbidden title={en.admin.auditTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.auditTitle} />;
 
   const entries = await listAudit();
 
   return (
     <div className="flex flex-col gap-6">
-      <AdminPageHeader title={en.admin.auditTitle} intro={en.admin.auditIntro} />
+      <AdminPageHeader title={t.admin.auditTitle} intro={t.admin.auditIntro} />
 
       {entries.length === 0 ? (
-        <EmptyState title={en.admin.auditTitle} body={en.admin.auditEmpty} />
+        <EmptyState title={t.admin.auditTitle} body={t.admin.auditEmpty} />
       ) : (
         <>
-          <Table label={en.admin.auditTitle}>
+          <Table label={t.admin.auditTitle}>
             <thead>
               <tr>
-                <Th>{en.admin.auditActor}</Th>
-                <Th>{en.admin.auditAction}</Th>
-                <Th>{en.admin.auditEntity}</Th>
-                <Th>{en.admin.auditReason}</Th>
-                <Th>{en.admin.auditWhen}</Th>
+                <Th>{t.admin.auditActor}</Th>
+                <Th>{t.admin.auditAction}</Th>
+                <Th>{t.admin.auditEntity}</Th>
+                <Th>{t.admin.auditReason}</Th>
+                <Th>{t.admin.auditWhen}</Th>
               </tr>
             </thead>
             <tbody>

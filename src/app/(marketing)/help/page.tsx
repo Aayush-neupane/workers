@@ -6,7 +6,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { photos } from "@/config/photos";
 import { getAdminSettings } from "@/features/admin/settings";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -16,13 +16,14 @@ export const metadata: Metadata = {
 };
 
 export default async function HelpPage() {
+  const t = await dict();
   const settings = await getAdminSettings();
 
   return (
     <div className="flex flex-col">
       <PageHero
-        title={en.help.title}
-        intro={en.help.intro}
+        title={t.help.title}
+        intro={t.help.intro}
         image={photos.resourceBooking}
         imageAlt="A person booking a two-hour slot on a phone"
         crumbs={[
@@ -35,17 +36,17 @@ export default async function HelpPage() {
         {settings.featureFlags.assistant ? (
           <Card className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
-              <h2 className="text-[20px] font-semibold text-ink">{en.help.assistantTitle}</h2>
-              <p className="text-body-sm text-ink-2">{en.help.assistantIntro}</p>
+              <h2 className="text-[20px] font-semibold text-ink">{t.help.assistantTitle}</h2>
+              <p className="text-body-sm text-ink-2">{t.help.assistantIntro}</p>
             </div>
             <AssistantChat />
           </Card>
         ) : null}
 
         <section className="flex flex-col gap-3">
-          <h2 className="text-[22px] font-semibold text-ink">{en.help.faqTitle}</h2>
+          <h2 className="text-[22px] font-semibold text-ink">{t.help.faqTitle}</h2>
           <div className="flex flex-col gap-2">
-            {en.help.faq.map((item) => (
+            {t.help.faq.map((item) => (
               <details key={item.q} className="rounded-card border border-line bg-surface p-4">
                 <summary className="min-h-11 cursor-pointer text-body font-medium text-ink">
                   {item.q}
@@ -57,10 +58,10 @@ export default async function HelpPage() {
         </section>
 
         <Card className="flex flex-col gap-2 bg-brick-100">
-          <h2 className="text-[20px] font-semibold text-brand-700">{en.help.contactTitle}</h2>
-          <p className="text-body-sm text-ink-2">{en.help.contactBody}</p>
+          <h2 className="text-[20px] font-semibold text-brand-700">{t.help.contactTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.help.contactBody}</p>
           <Link href="/support" className={buttonClasses("primary", "sm") + " self-start"}>
-            {en.help.supportCta}
+            {t.help.supportCta}
           </Link>
         </Card>
       </div>

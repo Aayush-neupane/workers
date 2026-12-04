@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 /** 44px category chip. Selection is a link state, so it works without JS. */
 export function CategoryChip({
@@ -28,18 +28,19 @@ export function CategoryChip({
   );
 }
 
-export function CategoryChipRow({
+export async function CategoryChipRow({
   categories,
   activeSlug,
 }: {
   categories: Array<{ slug: string; name: string }>;
   activeSlug?: string;
 }) {
+  const t = await dict();
   return (
     <div className="-mx-[var(--layout-gutter-mobile)] overflow-x-auto px-[var(--layout-gutter-mobile)] md:mx-0 md:px-0">
       <ul className="flex w-max gap-2 md:w-auto md:flex-wrap">
         <li>
-          <CategoryChip label={en.catalog.allCategories} selected={!activeSlug} />
+          <CategoryChip label={t.catalog.allCategories} selected={!activeSlug} />
         </li>
         {categories.map((category) => (
           <li key={category.slug}>

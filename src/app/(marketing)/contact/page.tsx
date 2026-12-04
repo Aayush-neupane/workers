@@ -6,7 +6,8 @@ import { Card } from "@/components/ui/card";
 import { brand } from "@/config/brand";
 import { photos } from "@/config/photos";
 import { breadcrumbJsonLd } from "@/features/catalog/json-ld";
-import { en, fill } from "@/i18n/en";
+import { fill } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = {
   title: "Contact the office",
@@ -17,7 +18,8 @@ export const metadata: Metadata = {
 
 const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const t = await dict();
   return (
     <div className="flex flex-col">
       <script
@@ -37,8 +39,8 @@ export default function ContactPage() {
       />
 
       <PageHero
-        title={en.contact.title}
-        intro={en.contact.intro}
+        title={t.contact.title}
+        intro={t.contact.intro}
         image={photos.contact}
         imageAlt="A desk with a calendar, phone and laptop"
         crumbs={[
@@ -50,49 +52,49 @@ export default function ContactPage() {
           href={`tel:+977${brand.supportPhone}`}
           className={buttonClasses("primary", "md") + " w-fit"}
         >
-          {fill(en.contact.phoneLabel, { phone: brand.supportPhone })}
+          {fill(t.contact.phoneLabel, { phone: brand.supportPhone })}
         </a>
       </PageHero>
 
       <section className="container-page grid gap-4 py-10 md:grid-cols-2 md:py-16">
         <Card className="reveal lift flex flex-col gap-3">
-          <h2 className="font-display text-heading text-ink">{en.contact.phoneTitle}</h2>
-          <p className="text-body-sm text-ink-2">{en.contact.phoneBody}</p>
+          <h2 className="font-display text-heading text-ink">{t.contact.phoneTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.contact.phoneBody}</p>
           <a
             href={`tel:+977${brand.supportPhone}`}
             className={buttonClasses("primary", "md") + " self-start"}
           >
-            {fill(en.contact.phoneLabel, { phone: brand.supportPhone })}
+            {fill(t.contact.phoneLabel, { phone: brand.supportPhone })}
           </a>
         </Card>
 
         <Card className="reveal lift flex flex-col gap-2">
-          <h2 className="font-display text-heading text-ink">{en.contact.hoursTitle}</h2>
-          <p className="text-body-sm text-ink-2">{en.contact.hoursBody}</p>
-          <p className="text-caption text-muted">{en.contact.areaNote}</p>
+          <h2 className="font-display text-heading text-ink">{t.contact.hoursTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.contact.hoursBody}</p>
+          <p className="text-caption text-muted">{t.contact.areaNote}</p>
         </Card>
 
         <Card className="reveal lift flex flex-col gap-3">
-          <h2 className="font-display text-heading text-ink">{en.contact.supportTitle}</h2>
-          <p className="text-body-sm text-ink-2">{en.contact.supportBody}</p>
+          <h2 className="font-display text-heading text-ink">{t.contact.supportTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.contact.supportBody}</p>
           <Link href="/support" className={buttonClasses("secondary", "md") + " self-start"}>
-            {en.contact.supportAction}
+            {t.contact.supportAction}
           </Link>
         </Card>
 
         <Card className="reveal lift flex flex-col gap-3">
-          <h2 className="font-display text-heading text-ink">{en.contact.helpTitle}</h2>
-          <p className="text-body-sm text-ink-2">{en.contact.helpBody}</p>
+          <h2 className="font-display text-heading text-ink">{t.contact.helpTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.contact.helpBody}</p>
           <Link href="/help" className={buttonClasses("secondary", "md") + " self-start"}>
-            {en.contact.helpAction}
+            {t.contact.helpAction}
           </Link>
         </Card>
 
         <Card className="reveal lift flex flex-col gap-3 md:col-span-2">
-          <h2 className="font-display text-heading text-ink">{en.contact.proTitle}</h2>
-          <p className="text-body-sm text-ink-2">{en.contact.proBody}</p>
+          <h2 className="font-display text-heading text-ink">{t.contact.proTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.contact.proBody}</p>
           <Link href="/for-pros" className={buttonClasses("ghost", "md") + " self-start"}>
-            {en.contact.proAction}
+            {t.contact.proAction}
           </Link>
         </Card>
       </section>

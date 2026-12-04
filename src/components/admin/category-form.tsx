@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { patchJson, postJson } from "@/lib/client-api";
 
 export type CategoryFormValue = {
@@ -18,6 +18,7 @@ export type CategoryFormValue = {
 };
 
 export function CategoryForm({ category }: { category?: CategoryFormValue }) {
+  const t = useDict();
   const router = useRouter();
   const [name, setName] = useState(category?.name ?? "");
   const [slug, setSlug] = useState("");
@@ -63,7 +64,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
     <Card className="flex max-w-[42rem] flex-col gap-3">
       {!category ? (
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.slug}</span>
+          <span className="text-caption text-muted">{t.admin.slug}</span>
           <input
             value={slug}
             onChange={(event) => setSlug(event.target.value)}
@@ -73,7 +74,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
       ) : null}
 
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.name}</span>
+        <span className="text-caption text-muted">{t.admin.name}</span>
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -82,7 +83,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
       </label>
 
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.nameNe}</span>
+        <span className="text-caption text-muted">{t.admin.nameNe}</span>
         <input
           value={nameNe}
           onChange={(event) => setNameNe(event.target.value)}
@@ -91,7 +92,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
       </label>
 
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.summary}</span>
+        <span className="text-caption text-muted">{t.admin.summary}</span>
         <input
           value={summary}
           onChange={(event) => setSummary(event.target.value)}
@@ -101,18 +102,18 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.commissionOverride}</span>
+          <span className="text-caption text-muted">{t.admin.commissionOverride}</span>
           <input
             value={commission}
             inputMode="numeric"
             onChange={(event) => setCommission(event.target.value)}
             className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
           />
-          <span className="text-caption text-muted">{en.admin.commissionDefault}</span>
+          <span className="text-caption text-muted">{t.admin.commissionDefault}</span>
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.sortOrder}</span>
+          <span className="text-caption text-muted">{t.admin.sortOrder}</span>
           <input
             value={sortOrder}
             inputMode="numeric"
@@ -129,7 +130,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
           onChange={(event) => setIsActive(event.target.checked)}
           className="h-5 w-5"
         />
-        <span className="text-body-sm text-ink">{en.admin.active}</span>
+        <span className="text-body-sm text-ink">{t.admin.active}</span>
       </label>
 
       {error ? (
@@ -139,7 +140,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
       ) : null}
 
       <Button size="sm" disabled={busy || name.trim().length < 2 || summary.trim().length < 2} onClick={() => void submit()}>
-        {busy ? en.admin.saving : en.admin.save}
+        {busy ? t.admin.saving : t.admin.save}
       </Button>
     </Card>
   );

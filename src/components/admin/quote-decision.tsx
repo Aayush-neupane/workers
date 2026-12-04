@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
 export function QuoteDecision({ proposalId }: { proposalId: string }) {
+  const t = useDict();
   const router = useRouter();
   const [note, setNote] = useState("");
   const [pending, setPending] = useState<"approve" | "reject" | null>(null);
@@ -30,7 +31,7 @@ export function QuoteDecision({ proposalId }: { proposalId: string }) {
   return (
     <div className="flex flex-col gap-2">
       <label className="flex flex-col gap-1">
-        <span className="text-body-sm text-ink-2">{en.admin.rescheduleNote}</span>
+        <span className="text-body-sm text-ink-2">{t.admin.rescheduleNote}</span>
         <input
           value={note}
           maxLength={200}
@@ -45,7 +46,7 @@ export function QuoteDecision({ proposalId }: { proposalId: string }) {
       ) : null}
       <div className="flex gap-2">
         <Button size="sm" disabled={pending !== null} onClick={() => void decide("approve")}>
-          {en.admin.quoteApprove}
+          {t.admin.quoteApprove}
         </Button>
         <Button
           variant="danger"
@@ -53,7 +54,7 @@ export function QuoteDecision({ proposalId }: { proposalId: string }) {
           disabled={pending !== null || note.trim().length < 3}
           onClick={() => void decide("reject")}
         >
-          {en.admin.quoteReject}
+          {t.admin.quoteReject}
         </Button>
       </div>
     </div>

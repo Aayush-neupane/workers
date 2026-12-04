@@ -3,13 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { brand } from "@/config/brand";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
+import type { Locale } from "@/i18n/dict";
 import { HeaderAccountLink } from "@/components/app/header-account-link";
+import { LanguageToggle } from "@/components/app/language-toggle";
 
 type LinkItem = { href: string; label: string };
 
 /** Thumbtack-style mobile menu: a small disclosure under the header. */
-export function MobileNav({ links }: { links: readonly LinkItem[] }) {
+export function MobileNav({ links, locale }: { links: readonly LinkItem[]; locale: Locale }) {
+  const t = useDict();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -72,19 +75,22 @@ export function MobileNav({ links }: { links: readonly LinkItem[] }) {
               </Link>
             ))}
             <HeaderAccountLink variant="mobile" onNavigate={() => setOpen(false)} />
+            <div className="flex min-h-12 items-center border-b border-line">
+              <LanguageToggle initial={locale} />
+            </div>
             <Link
               href="/services"
               onClick={() => setOpen(false)}
               prefetch={false}
               className="mt-4 flex min-h-12 items-center justify-center rounded-pill bg-brand-700 px-5 text-body font-semibold text-brick-300"
             >
-              {en.nav.bookService}
+              {t.nav.bookService}
             </Link>
           </nav>
 
           <div className="mt-auto flex flex-col gap-1 pt-10">
             <p className="text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
-              {en.footer.phoneLabel}
+              {t.footer.phoneLabel}
             </p>
             <a
               href={`tel:+977${brand.supportPhone}`}
@@ -92,7 +98,7 @@ export function MobileNav({ links }: { links: readonly LinkItem[] }) {
             >
               {brand.supportPhone}
             </a>
-            <p className="text-[13px] text-muted">{en.footer.hours}</p>
+            <p className="text-[13px] text-muted">{t.footer.hours}</p>
             <p className="text-[13px] text-muted">Damak, Jhapa · Wards 1–10</p>
           </div>
         </div>

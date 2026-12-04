@@ -13,7 +13,8 @@ import { categoryPhoto, categoryPhotos, photos, servicePhoto } from "@/config/ph
 import { searchServices, type CatalogService } from "@/features/catalog/catalog";
 import { localBusinessJsonLd } from "@/features/catalog/json-ld";
 import { getPublicReviewSummary } from "@/features/reviews/reviews";
-import { en, fill } from "@/i18n/en";
+import { fill } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { priceLabel } from "@/lib/money";
 
 export const revalidate = 300;
@@ -29,6 +30,7 @@ const WARDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const resourceImages = [photos.resourcePrices, photos.resourceBooking, photos.resourceAnswers];
 
 export default async function HomePage() {
+  const t = await dict();
   const [services, reviews] = await Promise.all([
     searchServices({ limit: 50 }),
     getPublicReviewSummary(3),
@@ -60,7 +62,7 @@ export default async function HomePage() {
     })),
   }));
 
-  const exploreGroups = en.home.exploreGroups.map((group, index) => {
+  const exploreGroups = t.home.exploreGroups.map((group, index) => {
     const groupServices = group.categories.flatMap((slug) => byCategory.get(slug) ?? []);
     const featureImage = [categoryPhotos.cleaning, photos.projectRefresh, categoryPhotos.carpentry][index];
 
@@ -69,8 +71,8 @@ export default async function HomePage() {
       feature: {
         image: featureImage ?? categoryPhoto(group.categories[0]),
         eyebrow: group.title,
-        title: en.home.exploreFeatureTitle,
-        action: fill(en.home.exploreFeatureAction, { category: group.title.toLowerCase() }),
+        title: t.home.exploreFeatureTitle,
+        action: fill(t.home.exploreFeatureAction, { category: group.title.toLowerCase() }),
         href: `/services?category=${group.categories[0]}`,
       },
       cards: groupServices.slice(0, 3).map((service) => ({
@@ -133,10 +135,10 @@ export default async function HomePage() {
           <div className="container-marketing py-7 md:py-20">
             <div className="stagger flex max-w-[590px] flex-col gap-5">
               <h1 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.04em] text-ink md:text-[48px] md:leading-[1.05] md:text-white">
-                {en.home.headline}
+                {t.home.headline}
               </h1>
               <p className="max-w-[46ch] text-[16px] leading-[24px] text-ink-2 md:text-[17px] md:leading-[26px] md:text-white/85">
-                {en.home.subhead}
+                {t.home.subhead}
               </p>
 
               <HeroSearch />
@@ -155,14 +157,14 @@ export default async function HomePage() {
                   <rect x="5" y="10" width="14" height="10" rx="2" />
                   <path d="M8 10V7a4 4 0 0 1 8 0v3" />
                 </svg>
-                {en.home.heroTrust}
+                {t.home.heroTrust}
               </p>
 
               <dl className="flex flex-wrap gap-x-8 gap-y-3 md:gap-x-10">
                 {rating !== null && reviewCount > 0 ? (
                   <div className="flex flex-col-reverse gap-0.5">
                     <dt className="text-[12px] text-muted md:text-white/65">
-                      {fill(en.home.ratingFrom, { count: reviewCount })}
+                      {fill(t.home.ratingFrom, { count: reviewCount })}
                     </dt>
                     <dd className="text-[22px] leading-[26px] font-semibold text-ink md:text-white">
                       {rating.toFixed(1)}{" "}
@@ -172,10 +174,10 @@ export default async function HomePage() {
                     </dd>
                   </div>
                 ) : (
-                  <Stat value={String(serviceCount)} label={en.home.stats.services} />
+                  <Stat value={String(serviceCount)} label={t.home.stats.services} />
                 )}
-                <Stat value={String(WARDS.length)} label={en.home.stats.wards} />
-                <Stat value={String(showcaseCategories.length)} label={en.home.stats.categories} />
+                <Stat value={String(WARDS.length)} label={t.home.stats.wards} />
+                <Stat value={String(showcaseCategories.length)} label={t.home.stats.categories} />
               </dl>
             </div>
           </div>
@@ -239,19 +241,19 @@ export default async function HomePage() {
           <div className="flex flex-col gap-5">
             <Reveal>
               <p className="text-[11px] font-semibold tracking-[0.08em] text-brick-600 uppercase">
-                {en.home.proofsEyebrow}
+                {t.home.proofsEyebrow}
               </p>
               <h2 className="mt-2 max-w-[20ch] text-[30px] leading-[1.12] font-semibold tracking-[-0.03em] text-ink md:text-[40px]">
-                {en.home.proofsTitle}
+                {t.home.proofsTitle}
               </h2>
               <p className="mt-2 max-w-[50ch] text-body text-ink-2">
-                {en.home.proofsIntro}
+                {t.home.proofsIntro}
               </p>
             </Reveal>
 
             <Reveal delay={120}>
               <ul className="flex flex-col divide-y divide-line border-y border-line">
-                {en.home.proofs.slice(0, 3).map((proof, index) => (
+                {t.home.proofs.slice(0, 3).map((proof, index) => (
                   <li key={proof.title} className="flex gap-3 py-4">
                     <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-brick-100 text-brick-600">
                       <ProofIcon index={index} />
@@ -271,7 +273,7 @@ export default async function HomePage() {
                 prefetch={false}
                 className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[15px] font-medium text-brick-600 underline underline-offset-4"
               >
-                {en.home.bookInstead.how}
+                {t.home.bookInstead.how}
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -295,14 +297,14 @@ export default async function HomePage() {
           <Reveal>
             <div className="flex flex-col items-center gap-2 text-center">
               <h2 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
-                {en.home.resourcesTitle}
+                {t.home.resourcesTitle}
               </h2>
-              <p className="max-w-[52ch] text-body text-ink-2">{en.home.resourcesIntro}</p>
+              <p className="max-w-[52ch] text-body text-ink-2">{t.home.resourcesIntro}</p>
             </div>
           </Reveal>
 
           <ul className="grid gap-3 md:grid-cols-3">
-            {en.home.resources.map((item, index) => (
+            {t.home.resources.map((item, index) => (
               <li key={item.href} className="flex">
                 <Reveal className="flex w-full" delay={index * 70}>
                   <Link
@@ -358,9 +360,9 @@ export default async function HomePage() {
         />
         <Reveal className="container-marketing section-pad relative flex flex-col items-center gap-4 text-center">
           <h2 className="max-w-[22ch] text-[30px] leading-[1.12] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
-            {en.home.areaTitle}
+            {t.home.areaTitle}
           </h2>
-          <p className="max-w-[54ch] text-body text-ink-2">{en.home.areaBody}</p>
+          <p className="max-w-[54ch] text-body text-ink-2">{t.home.areaBody}</p>
           <ul className="mt-2 flex max-w-[540px] flex-wrap justify-center gap-2">
             {WARDS.map((ward) => (
               <li
@@ -377,19 +379,19 @@ export default async function HomePage() {
             prefetch={false}
             className="mt-2 inline-flex min-h-11 items-center text-[15px] font-medium text-brick-600 underline underline-offset-4"
           >
-            {en.home.ctaAction}
+            {t.home.ctaAction}
           </Link>
-          <p className="text-[13px] text-muted">{en.home.wardNote}</p>
+          <p className="text-[13px] text-muted">{t.home.wardNote}</p>
         </Reveal>
       </section>
 
       <AppPromo />
 
       <CtaBand
-        title={en.home.ctaTitle}
-        body={en.home.ctaBody}
+        title={t.home.ctaTitle}
+        body={t.home.ctaBody}
         href="/services"
-        label={en.home.ctaAction}
+        label={t.home.ctaAction}
       />
     </div>
   );

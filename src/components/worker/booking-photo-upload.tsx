@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
 type Ticket = { photoId: string; uploadUrl: string; method: "PUT" };
 
 export function BookingPhotoUpload({ bookingId }: { bookingId: string }) {
+  const t = useDict();
   const router = useRouter();
   const [kind, setKind] = useState<"BEFORE" | "AFTER">("BEFORE");
   const [file, setFile] = useState<File | null>(null);
@@ -40,7 +41,7 @@ export function BookingPhotoUpload({ bookingId }: { bookingId: string }) {
     });
     setPending(false);
     if (!response.ok) {
-      setError(en.worker.photoFailed);
+      setError(t.worker.photoFailed);
       return;
     }
     setFile(null);
@@ -50,7 +51,7 @@ export function BookingPhotoUpload({ bookingId }: { bookingId: string }) {
 
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-3">
-      <h3 className="text-body font-medium text-ink">{en.worker.photoTitle}</h3>
+      <h3 className="text-body font-medium text-ink">{t.worker.photoTitle}</h3>
       <div className="flex gap-2">
         {(["BEFORE", "AFTER"] as const).map((value) => (
           <button
@@ -64,7 +65,7 @@ export function BookingPhotoUpload({ bookingId }: { bookingId: string }) {
                 : "border-control-line bg-surface text-ink"
             }`}
           >
-            {value === "BEFORE" ? en.worker.photoBefore : en.worker.photoAfter}
+            {value === "BEFORE" ? t.worker.photoBefore : t.worker.photoAfter}
           </button>
         ))}
       </div>
@@ -79,9 +80,9 @@ export function BookingPhotoUpload({ bookingId }: { bookingId: string }) {
           {error}
         </p>
       ) : null}
-      {done ? <p className="text-body-sm text-success">{en.worker.photoDone}</p> : null}
+      {done ? <p className="text-body-sm text-success">{t.worker.photoDone}</p> : null}
       <Button size="sm" disabled={pending || !file} onClick={() => void upload()}>
-        {pending ? en.worker.photoUploading : en.worker.photoUpload}
+        {pending ? t.worker.photoUploading : t.worker.photoUpload}
       </Button>
     </div>
   );

@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { pageActor } from "@/features/admin/guard";
 import { can } from "@/features/admin/permissions";
 import { getAdminWorker } from "@/features/admin/workers";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 import { formatDateTime, formatSlotRange } from "@/lib/time";
 
@@ -42,8 +42,9 @@ export default async function AdminWorkerDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const t = await dict();
   const actor = await pageActor("workers.view");
-  if (!actor) return <AdminForbidden title={en.admin.workersTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.workersTitle} />;
 
   const { id } = await params;
   const worker = await getAdminWorker(id);
@@ -57,7 +58,7 @@ export default async function AdminWorkerDetailPage({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Link href="/admin/workers" className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
-          {en.admin.workerBack}
+          {t.admin.workerBack}
         </Link>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-display-lg text-ink">{worker.name}</h1>
@@ -73,33 +74,33 @@ export default async function AdminWorkerDetailPage({
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-4">
           <Card>
-            <h2 className="mb-2 font-display text-heading text-ink">{en.admin.workerDetails}</h2>
+            <h2 className="mb-2 font-display text-heading text-ink">{t.admin.workerDetails}</h2>
             <dl>
               <div className="grid gap-1 border-b border-line py-2 sm:grid-cols-[10rem_1fr]">
-                <dt className="text-caption text-muted">{en.admin.workerPayout}</dt>
+                <dt className="text-caption text-muted">{t.admin.workerPayout}</dt>
                 <dd className="text-body-sm text-ink">
                   {worker.payoutMethod ? (PAYOUT_LABELS[worker.payoutMethod] ?? worker.payoutMethod) : "—"}
                   {worker.payoutAccountNoMasked ? ` · ${worker.payoutAccountNoMasked}` : ""}
                 </dd>
               </div>
               <div className="grid gap-1 border-b border-line py-2 sm:grid-cols-[10rem_1fr]">
-                <dt className="text-caption text-muted">{en.admin.workerSubmitted}</dt>
+                <dt className="text-caption text-muted">{t.admin.workerSubmitted}</dt>
                 <dd className="text-body-sm text-ink">
                   {worker.submittedAt ? formatDateTime(new Date(worker.submittedAt)) : "—"}
                 </dd>
               </div>
               <div className="grid gap-1 border-b border-line py-2 sm:grid-cols-[10rem_1fr]">
-                <dt className="text-caption text-muted">{en.admin.workerVerified}</dt>
+                <dt className="text-caption text-muted">{t.admin.workerVerified}</dt>
                 <dd className="text-body-sm text-ink">
                   {worker.verifiedAt ? formatDateTime(new Date(worker.verifiedAt)) : "—"}
                 </dd>
               </div>
               <div className="grid gap-1 border-b border-line py-2 sm:grid-cols-[10rem_1fr]">
-                <dt className="text-caption text-muted">{en.admin.workerReviewNote}</dt>
+                <dt className="text-caption text-muted">{t.admin.workerReviewNote}</dt>
                 <dd className="text-body-sm text-ink">{worker.reviewNote ?? "—"}</dd>
               </div>
               <div className="grid gap-1 py-2 sm:grid-cols-[10rem_1fr]">
-                <dt className="text-caption text-muted">{en.admin.workerCommissionDue}</dt>
+                <dt className="text-caption text-muted">{t.admin.workerCommissionDue}</dt>
                 <dd className="font-mono tabular text-price text-ink">{formatNpr(worker.openCommissionPaisa)}</dd>
               </div>
             </dl>
@@ -107,7 +108,7 @@ export default async function AdminWorkerDetailPage({
 
           <div className="grid gap-4 md:grid-cols-2">
             <Card className="flex flex-col gap-2">
-              <h2 className="font-display text-heading text-ink">{en.admin.workerAvailability}</h2>
+              <h2 className="font-display text-heading text-ink">{t.admin.workerAvailability}</h2>
               {worker.availability.length === 0 ? (
                 <p className="text-body-sm text-muted">—</p>
               ) : (
@@ -122,9 +123,9 @@ export default async function AdminWorkerDetailPage({
             </Card>
 
             <Card className="flex flex-col gap-2">
-              <h2 className="font-display text-heading text-ink">{en.admin.workerDocuments}</h2>
+              <h2 className="font-display text-heading text-ink">{t.admin.workerDocuments}</h2>
               {worker.documents.length === 0 ? (
-                <p className="text-body-sm text-muted">{en.worker.noDocuments}</p>
+                <p className="text-body-sm text-muted">{t.worker.noDocuments}</p>
               ) : (
                 <ul className="flex flex-col gap-2">
                   {worker.documents.map((document) => (
@@ -149,9 +150,9 @@ export default async function AdminWorkerDetailPage({
           </div>
 
           <Card className="flex flex-col gap-2">
-            <h2 className="font-display text-heading text-ink">{en.admin.workerRecent}</h2>
+            <h2 className="font-display text-heading text-ink">{t.admin.workerRecent}</h2>
             {worker.recentBookings.length === 0 ? (
-              <p className="text-body-sm text-muted">{en.admin.workerNoRecent}</p>
+              <p className="text-body-sm text-muted">{t.admin.workerNoRecent}</p>
             ) : (
               <ul className="flex flex-col divide-y divide-line">
                 {worker.recentBookings.map((booking) => (

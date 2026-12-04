@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { brand } from "@/config/brand";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import type { AdminNavItem } from "@/features/admin/navigation";
 
 function isActive(pathname: string, href: string): boolean {
@@ -21,6 +21,7 @@ export function AdminShell({
   children: React.ReactNode;
   dev?: boolean;
 }) {
+  const t = useDict();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -40,9 +41,9 @@ export function AdminShell({
             </span>
             {brand.name}
           </Link>
-          <p className="mono-label mt-1">{en.admin.shellLabel}</p>
+          <p className="mono-label mt-1">{t.admin.shellLabel}</p>
         </div>
-        <nav aria-label={en.admin.shellLabel} className="flex-1 overflow-y-auto p-3">
+        <nav aria-label={t.admin.shellLabel} className="flex-1 overflow-y-auto p-3">
           <ul className="flex flex-col gap-1">
             {items.map((item) => {
               const active = isActive(pathname, item.href);
@@ -67,14 +68,14 @@ export function AdminShell({
             href="/"
             className="flex min-h-11 items-center rounded-control px-3 text-body-sm text-ink-2 underline underline-offset-4"
           >
-            {en.admin.viewSite}
+            {t.admin.viewSite}
           </Link>
           {dev ? (
             <a
               href="/dev"
               className="flex min-h-11 items-center rounded-control px-3 text-body-sm text-ink-2 underline underline-offset-4"
             >
-              {en.dev.quickTitle}
+              {t.dev.quickTitle}
             </a>
           ) : null}
         </div>
@@ -98,11 +99,11 @@ export function AdminShell({
               onClick={() => setOpen((value) => !value)}
               className="min-h-11 rounded-control border border-control-line px-4 text-body-sm font-medium text-ink"
             >
-              {en.admin.shellLabel}
+              {t.admin.shellLabel}
             </button>
           </div>
           {open ? (
-            <nav aria-label={en.admin.shellLabel} className="border-t border-line px-4 pb-4">
+            <nav aria-label={t.admin.shellLabel} className="border-t border-line px-4 pb-4">
               <ul className="grid grid-cols-2 gap-1 pt-2">
                 {items.map((item) => {
                   const active = isActive(pathname, item.href);
@@ -127,7 +128,7 @@ export function AdminShell({
                   href="/dev"
                   className="mt-2 flex min-h-11 items-center rounded-control px-3 text-body-sm text-ink-2 underline underline-offset-4"
                 >
-                  {en.dev.quickTitle}
+                  {t.dev.quickTitle}
                 </a>
               ) : null}
             </nav>

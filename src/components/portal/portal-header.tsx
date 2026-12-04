@@ -2,6 +2,9 @@ import Link from "next/link";
 import { brand } from "@/config/brand";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { PortalNav } from "@/components/portal/portal-nav";
+import { fill } from "@/i18n/en";
+import { dict, locale } from "@/i18n/server";
+import { LanguageToggle } from "@/components/app/language-toggle";
 import { maskPhone } from "@/lib/format";
 
 export type PortalRole = "customer" | "worker";
@@ -12,39 +15,6 @@ type PortalNotification = {
   body: string;
   href: string;
   readAt: string | null;
-};
-
-const LINKS: Record<PortalRole, { href: string; label: string }[]> = {
-  customer: [
-    { href: "/services", label: "Services" },
-    { href: "/bookings", label: "Bookings" },
-    { href: "/rewards", label: "Rewards" },
-    { href: "/alerts", label: "Alerts" },
-    { href: "/support", label: "Support" },
-  ],
-  worker: [
-    { href: "/worker/jobs", label: "Jobs" },
-    { href: "/worker/availability", label: "Availability" },
-    { href: "/worker/earnings", label: "Earnings" },
-    { href: "/worker/reviews", label: "Reviews" },
-    { href: "/worker/profile", label: "Profile" },
-  ],
-};
-
-const ACCOUNT_LINKS: Record<PortalRole, { href: string; label: string }[]> = {
-  customer: [
-    { href: "/bookings", label: "My bookings" },
-    { href: "/rewards", label: "Rewards" },
-    { href: "/alerts", label: "Alerts" },
-    { href: "/account", label: "Profile & addresses" },
-    { href: "/support", label: "Support" },
-  ],
-  worker: [
-    { href: "/worker/jobs", label: "My jobs" },
-    { href: "/worker/earnings", label: "Earnings" },
-    { href: "/worker/reviews", label: "Reviews" },
-    { href: "/worker/profile", label: "Profile & documents" },
-  ],
 };
 
 function BellIcon() {
@@ -81,8 +51,7 @@ function Chevron() {
   );
 }
 
-export function PortalHeader({
-  role,
+export async function PortalHeader({  role,
   name,
   phone,
   notifications,
@@ -94,9 +63,44 @@ export function PortalHeader({
   notifications: PortalNotification[];
   unread: number;
 }) {
+  const t = await dict();
+  const current = await locale();
+  const LINKS: Record<PortalRole, { href: string; label: string }[]> = {
+    customer: [
+      { href: "/services", label: t.nav.services },
+      { href: "/bookings", label: t.nav.bookings },
+      { href: "/rewards", label: t.portal.navRewards },
+      { href: "/alerts", label: t.nav.alerts },
+      { href: "/support", label: t.support.title },
+    ],
+    worker: [
+      { href: "/worker/jobs", label: t.worker.navJobs },
+      { href: "/worker/availability", label: t.worker.navAvailability },
+      { href: "/worker/earnings", label: t.worker.navEarnings },
+      { href: "/worker/reviews", label: t.worker.navReviews },
+      { href: "/worker/profile", label: t.worker.navProfile },
+    ],
+  };
+
+  const ACCOUNT_LINKS: Record<PortalRole, { href: string; label: string }[]> = {
+    customer: [
+      { href: "/bookings", label: t.bookings.heading },
+      { href: "/rewards", label: t.portal.viewRewards },
+      { href: "/alerts", label: t.nav.alerts },
+      { href: "/account", label: t.account.heading },
+      { href: "/support", label: t.support.title },
+    ],
+    worker: [
+      { href: "/worker/jobs", label: t.worker.heading },
+      { href: "/worker/earnings", label: t.worker.navEarnings },
+      { href: "/worker/reviews", label: t.worker.navReviews },
+      { href: "/worker/profile", label: t.worker.profileTitle },
+    ],
+  };
+
   const home = role === "worker" ? "/worker/jobs" : "/bookings";
   const accountHref = role === "worker" ? "/worker/profile" : "/account";
-  const roleLabel = role === "worker" ? "Pro" : "Customer";
+  const roleLabel = role === "worker" ? t.portal.roleWorker : t.portal.roleCustomer;
   const initial = (name?.trim().charAt(0) || roleLabel.charAt(0)).toUpperCase();
   const latest = notifications.slice(0, 3);
 
@@ -120,13 +124,20 @@ export function PortalHeader({
           </span>
         </Link>
 
-        <PortalNav items={LINKS[role]} label={role === "worker" ? "Pro" : "Customer"} />
+        <PortalNav items={LINKS[role]} label={roleLabel} />
 
         <div className="flex shrink-0 items-center gap-1">
+          <div className="hidden md:block">
+            <LanguageToggle initial={current} />
+          </div>
           <details className="group relative">
             <summary
               className="relative flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-pill text-ink-2 transition-colors duration-[var(--motion-fast)] hover:bg-surface-2 hover:text-ink [&::-webkit-details-marker]:hidden"
-              aria-label={`Notifications${unread > 0 ? `, ${unread} unread` : ""}`}
+              aria-label={
+                unread > 0
+                  ? `${t.portal.notifications}, ${fill(t.alerts.unread, { count: unread })}`
+                  : t.portal.notifications
+              }
             >
               <BellIcon />
               {unread > 0 ? (
@@ -137,13 +148,13 @@ export function PortalHeader({
             </summary>
             <div className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-card border border-line bg-surface shadow-[0_24px_56px_-28px_rgba(20,28,23,0.35)]">
               <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                <p className="mono-label text-muted">Notifications</p>
+                <p className="mono-label text-muted">{t.portal.notifications}</p>
                 <Link href="/alerts" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-caption font-medium text-brand-700 underline underline-offset-4">
-                  View all
+                  {t.portal.viewAlerts}
                 </Link>
               </div>
               {latest.length === 0 ? (
-                <p className="px-4 py-5 text-body-sm text-ink-2">All caught up.</p>
+                <p className="px-4 py-5 text-body-sm text-ink-2">{t.portal.allCaughtUp}</p>
               ) : (
                 <ul className="divide-y divide-line">
                   {latest.map((notification) => (
@@ -167,7 +178,7 @@ export function PortalHeader({
               <span className="grid size-8 place-items-center rounded-full bg-brand-900 text-[13px] font-semibold text-brick-300">
                 {initial}
               </span>
-              <span className="max-w-24 truncate">{name?.trim() || "Account"}</span>
+              <span className="max-w-24 truncate">{name?.trim() || t.nav.accountShort}</span>
               <Chevron />
             </summary>
             <div className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-card border border-line bg-surface py-1.5 shadow-[0_24px_56px_-28px_rgba(20,28,23,0.35)]">
@@ -194,7 +205,7 @@ export function PortalHeader({
 
           <Link
             href={accountHref as never}
-            aria-label="Account"
+            aria-label={t.nav.accountShort}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-brand-900 text-[13px] font-semibold text-brick-300 md:hidden"
           >
             {initial}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/marketing/page-hero";
 import { Card } from "@/components/ui/card";
 import { photos } from "@/config/photos";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = {
   title: "About Sajilo Damak",
@@ -17,19 +17,20 @@ const facts = [
   { label: "Prices", value: "Fixed in NPR" },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const t = await dict();
   const sections = [
-    { title: en.about.missionTitle, body: en.about.missionBody },
-    { title: en.about.howTitle, body: en.about.howBody },
-    { title: en.about.areaTitle, body: en.about.areaBody },
-    { title: en.about.contactTitle, body: en.about.contactBody },
+    { title: t.about.missionTitle, body: t.about.missionBody },
+    { title: t.about.howTitle, body: t.about.howBody },
+    { title: t.about.areaTitle, body: t.about.areaBody },
+    { title: t.about.contactTitle, body: t.about.contactBody },
   ];
 
   return (
     <div className="flex flex-col">
       <PageHero
-        title={en.about.title}
-        intro={en.about.intro}
+        title={t.about.title}
+        intro={t.about.intro}
         image={photos.about}
         imageAlt="A quiet residential street in Nepal at dusk"
         crumbs={[

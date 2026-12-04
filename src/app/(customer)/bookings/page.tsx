@@ -13,7 +13,7 @@ import { STATUS_LABEL_KEYS } from "@/features/booking/state";
 import { listNotifications } from "@/features/notifications/notifications";
 import { listCustomerQuotes } from "@/features/quotes/quotes";
 import { getRewardBalance } from "@/features/rewards/rewards";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
 
@@ -22,8 +22,10 @@ export const dynamic = "force-dynamic";
 
 const CLOSED = new Set(["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW"]);
 
-function statusLabel(status: keyof typeof STATUS_LABEL_KEYS): string {
-  return en.booking.status[STATUS_LABEL_KEYS[status] as keyof typeof en.booking.status];
+import type { Dict } from "@/i18n/dict";
+
+function statusLabel(t: Dict, status: keyof typeof STATUS_LABEL_KEYS): string {
+  return t.booking.status[STATUS_LABEL_KEYS[status] as keyof typeof t.booking.status];
 }
 
 function statusTone(status: string): "success" | "neutral" | "accent" {
@@ -33,16 +35,17 @@ function statusTone(status: string): "success" | "neutral" | "accent" {
 }
 
 export default async function BookingsPage() {
+  const t = await dict();
   const actor = await getActor();
 
   if (!actor) {
     return (
       <div className="container-page flex max-w-[42rem] flex-col gap-6 py-8">
-        <h1 className="font-display text-display-lg text-ink">{en.bookings.heading}</h1>
+        <h1 className="font-display text-display-lg text-ink">{t.bookings.heading}</h1>
         <EmptyState
-          title={en.account.signIn}
-          body={en.bookings.signIn}
-          action={{ href: "/signin?next=/bookings", label: en.account.signIn }}
+          title={t.account.signIn}
+          body={t.bookings.signIn}
+          action={{ href: "/signin?next=/bookings", label: t.account.signIn }}
         />
       </div>
     );
@@ -70,27 +73,27 @@ export default async function BookingsPage() {
   return (
     <div className="flex flex-col">
       <PortalPageHero
-        eyebrow={en.portal.customerEyebrow}
-        title={en.bookings.heading}
-        body={en.portal.customerBody}
+        eyebrow={t.portal.customerEyebrow}
+        title={t.bookings.heading}
+        body={t.portal.customerBody}
         actions={
           <Link href="/services" className={buttonClasses("primary", "sm")}>
-            {en.portal.bookService}
+            {t.portal.bookService}
           </Link>
         }
       />
 
       <div className="container-page py-8">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <PortalStat label={en.portal.upcoming} value={String(upcoming.length)} hint="Active bookings" />
+          <PortalStat label={t.portal.upcoming} value={String(upcoming.length)} hint="Active bookings" />
           <PortalStat label="Completed" value={String(completed)} hint="Finished jobs" />
           <PortalStat
-            label={en.portal.activeQuotes}
+            label={t.portal.activeQuotes}
             value={String(activeQuotes.length)}
             hint="Requests in review"
           />
           <PortalStat
-            label={en.portal.loyalty}
+            label={t.portal.loyalty}
             value={`${balance} pts`}
             hint={settings.featureFlags.rewards ? "Ready to redeem" : "Rewards off"}
           />
@@ -101,7 +104,7 @@ export default async function BookingsPage() {
             <section className="flex flex-col gap-3">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <h2 className="font-display text-[24px] font-semibold text-ink">
-                  {en.portal.upcoming}
+                  {t.portal.upcoming}
                 </h2>
                 <span className="mono-label text-muted">{upcoming.length} active</span>
               </div>
@@ -110,7 +113,7 @@ export default async function BookingsPage() {
                 <EmptyState
                   title="Nothing scheduled"
                   body="Book a fixed-price service or request a quote for a bigger job."
-                  action={{ href: "/services", label: en.portal.bookService }}
+                  action={{ href: "/services", label: t.portal.bookService }}
                 />
               ) : (
                 <ul className="flex flex-col gap-3">
@@ -125,7 +128,7 @@ export default async function BookingsPage() {
                             </h3>
                           </div>
                           <Badge tone={statusTone(booking.status)}>
-                            {statusLabel(booking.status)}
+                            {statusLabel(t, booking.status)}
                           </Badge>
                         </div>
 
@@ -187,7 +190,7 @@ export default async function BookingsPage() {
               <section className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <h2 className="font-display text-[24px] font-semibold text-ink">
-                    {en.portal.activeQuotes}
+                    {t.portal.activeQuotes}
                   </h2>
                   <span className="mono-label text-muted">{activeQuotes.length} open</span>
                 </div>
@@ -235,7 +238,7 @@ export default async function BookingsPage() {
                             </p>
                           </div>
                           <Badge tone={quote.status === "ACCEPTED" ? "success" : "neutral"}>
-                            {en.quotes.status[quote.status]}
+                            {t.quotes.status[quote.status]}
                           </Badge>
                         </Card>
                       </Link>
@@ -249,7 +252,7 @@ export default async function BookingsPage() {
               <section className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <h2 className="font-display text-[24px] font-semibold text-ink">
-                    {en.portal.history}
+                    {t.portal.history}
                   </h2>
                   <span className="mono-label text-muted">{history.length} past</span>
                 </div>
@@ -269,7 +272,7 @@ export default async function BookingsPage() {
                         </span>
                         <span className="flex items-center gap-3">
                           <Badge tone={statusTone(booking.status)}>
-                            {statusLabel(booking.status)}
+                            {statusLabel(t, booking.status)}
                           </Badge>
                           <span className="text-caption font-medium text-brand-700 underline underline-offset-4">
                             Receipt
@@ -285,7 +288,7 @@ export default async function BookingsPage() {
 
           <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
             <div className="rounded-card bg-brand-900 p-5 text-white">
-              <p className="mono-label text-brick-300">{en.portal.loyalty}</p>
+              <p className="mono-label text-brick-300">{t.portal.loyalty}</p>
               <p className="mt-1 font-display text-[42px] leading-none font-semibold text-white">
                 {balance}
                 <span className="ml-1 text-[18px] font-medium text-white/70">pts</span>
@@ -297,21 +300,21 @@ export default async function BookingsPage() {
                 href="/rewards"
                 className="mt-4 inline-flex min-h-11 items-center justify-center rounded-pill bg-brick-300 px-4 text-body-sm font-semibold text-brand-900"
               >
-                {en.portal.viewRewards}
+                {t.portal.viewRewards}
               </Link>
             </div>
 
             <Card className="flex flex-col gap-2 p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-[18px] font-semibold text-ink">
-                  {en.portal.notifications}
+                  {t.portal.notifications}
                 </h2>
                 <Link href="/alerts" className="inline-flex min-h-11 items-center text-caption text-brand-700 underline underline-offset-4">
-                  {en.portal.viewAlerts}
+                  {t.portal.viewAlerts}
                 </Link>
               </div>
               {notifications.length === 0 ? (
-                <p className="py-2 text-body-sm text-ink-2">{en.portal.allCaughtUp}</p>
+                <p className="py-2 text-body-sm text-ink-2">{t.portal.allCaughtUp}</p>
               ) : (
                 <ul className="flex flex-col divide-y divide-line">
                   {notifications.slice(0, 4).map((notification) => (
@@ -333,7 +336,7 @@ export default async function BookingsPage() {
             </Card>
 
             <Card className="flex flex-col gap-2 p-4">
-              <h2 className="font-display text-[18px] font-semibold text-ink">{en.portal.support}</h2>
+              <h2 className="font-display text-[18px] font-semibold text-ink">{t.portal.support}</h2>
               <p className="text-body-sm text-ink-2">
                 Need a hand with a booking, address or payment? The office replies from here.
               </p>
@@ -349,7 +352,7 @@ export default async function BookingsPage() {
               href="/account"
               className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-4 text-body-sm font-medium text-ink transition-colors hover:border-line-strong"
             >
-              {en.account.heading} &amp; addresses
+              {t.account.heading} &amp; addresses
             </Link>
           </aside>
         </div>

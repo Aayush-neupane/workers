@@ -1,14 +1,22 @@
 import { BottomTabBar, type BottomTab } from "@/components/app/bottom-tab-bar";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
-const items: BottomTab[] = [
-  { href: "/worker/jobs", label: en.worker.navJobs, icon: "jobs" },
-  { href: "/worker/availability", label: en.worker.navAvailability, icon: "availability" },
-  { href: "/worker/earnings", label: en.worker.navEarnings, icon: "earnings" },
-  { href: "/worker/reviews", label: en.worker.navReviews, icon: "reviews" },
-  { href: "/worker/profile", label: en.worker.navProfile, icon: "profile" },
-];
+const ICONS = ["jobs", "availability", "earnings", "reviews", "profile"] as const;
 
-export function WorkerNav() {
-  return <BottomTabBar items={items} label={en.worker.navLabel} />;
+export async function WorkerNav() {
+  const t = await dict();
+  const labels = [
+    t.worker.navJobs,
+    t.worker.navAvailability,
+    t.worker.navEarnings,
+    t.worker.navReviews,
+    t.worker.navProfile,
+  ];
+  const hrefs = ["/worker/jobs", "/worker/availability", "/worker/earnings", "/worker/reviews", "/worker/profile"];
+  const items: BottomTab[] = hrefs.map((href, index) => ({
+    href,
+    label: labels[index] ?? href,
+    icon: ICONS[index] ?? "jobs",
+  }));
+  return <BottomTabBar items={items} label={t.worker.navLabel} />;
 }

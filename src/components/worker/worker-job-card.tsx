@@ -7,20 +7,20 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { RescheduleForm } from "@/components/booking/reschedule-form";
 import { BookingPhotoUpload } from "@/components/worker/booking-photo-upload";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 import { formatNpr } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
 import type { WorkerJobView } from "@/features/worker/jobs";
 import { STATUS_LABEL_KEYS } from "@/features/booking/state";
 
-const ACTION_COPY = {
-  en_route: en.worker.enRoute,
-  start: en.worker.start,
-  finish: en.worker.finish,
-} as const;
-
 export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: boolean }) {
+  const t = useDict();
+  const ACTION_COPY = {
+    en_route: t.worker.enRoute,
+    start: t.worker.start,
+    finish: t.worker.finish,
+  } as const;
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,8 +97,8 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
         </div>
         <Badge tone={offer ? "accent" : "info"}>
           {offer
-            ? en.worker.offerBadge
-            : en.booking.status[STATUS_LABEL_KEYS[job.status] as keyof typeof en.booking.status]}
+            ? t.worker.offerBadge
+            : t.booking.status[STATUS_LABEL_KEYS[job.status] as keyof typeof t.booking.status]}
         </Badge>
       </div>
 
@@ -115,15 +115,15 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
 
       <dl className="grid grid-cols-3 gap-2 rounded-control bg-surface-2 p-3">
         <div className="flex flex-col">
-          <dt className="text-caption text-muted">{en.worker.grossLabel}</dt>
+          <dt className="text-caption text-muted">{t.worker.grossLabel}</dt>
           <dd className="font-mono tabular text-body-sm text-ink">{formatNpr(job.estimatePaisa)}</dd>
         </div>
         <div className="flex flex-col">
-          <dt className="text-caption text-muted">{en.worker.commissionLabel}</dt>
+          <dt className="text-caption text-muted">{t.worker.commissionLabel}</dt>
           <dd className="font-mono tabular text-body-sm text-ink">−{formatNpr(job.commissionPaisa)}</dd>
         </div>
         <div className="flex flex-col">
-          <dt className="text-caption text-muted">{en.worker.payoutLabel}</dt>
+          <dt className="text-caption text-muted">{t.worker.payoutLabel}</dt>
           <dd className="font-mono tabular text-body-sm font-semibold text-ink">
             {formatNpr(job.payoutPaisa)}
           </dd>
@@ -140,7 +140,7 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
         declining ? (
           <div className="flex flex-col gap-2">
             <label className="flex flex-col gap-1">
-              <span className="text-body-sm font-medium text-ink">{en.worker.declineReason}</span>
+              <span className="text-body-sm font-medium text-ink">{t.worker.declineReason}</span>
               <textarea
                 rows={2}
                 value={reason}
@@ -156,20 +156,20 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
                 disabled={pending || reason.trim().length < 3}
                 onClick={() => void decline()}
               >
-                {en.worker.decline}
+                {t.worker.decline}
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setDeclining(false)}>
-                {en.booking.back}
+                {t.booking.back}
               </Button>
             </div>
           </div>
         ) : (
           <div className="flex gap-2">
             <Button size="sm" disabled={pending} onClick={() => void accept()}>
-              {en.worker.accept}
+              {t.worker.accept}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => setDeclining(true)}>
-              {en.worker.decline}
+              {t.worker.decline}
             </Button>
           </div>
         )
@@ -195,9 +195,9 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
 
       {job.nextAction === "complete" ? (
         <div className="flex flex-col gap-2 border-t border-line pt-3">
-          <h3 className="text-body font-medium text-ink">{en.worker.completeTitle}</h3>
+          <h3 className="text-body font-medium text-ink">{t.worker.completeTitle}</h3>
           <label className="flex flex-col gap-1">
-            <span className="text-body-sm text-ink-2">{en.worker.codeLabel}</span>
+            <span className="text-body-sm text-ink-2">{t.worker.codeLabel}</span>
             <input
               inputMode="numeric"
               pattern="[0-9]*"
@@ -208,7 +208,7 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
             />
           </label>
           <Button size="sm" disabled={pending || code.length !== 6} onClick={() => void complete()}>
-            {en.worker.complete}
+            {t.worker.complete}
           </Button>
         </div>
       ) : null}

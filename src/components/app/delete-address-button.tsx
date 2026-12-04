@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { deleteJson } from "@/lib/client-api";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 
 export function DeleteAddressButton({ id }: { id: string }) {
+  const t = useDict();
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -18,7 +19,7 @@ export function DeleteAddressButton({ id }: { id: string }) {
         onClick={() => setConfirming(true)}
         className="min-h-11 min-w-11 text-body-sm text-ink-2 underline underline-offset-4"
       >
-        {en.account.deleteAddress}
+        {t.account.deleteAddress}
       </button>
     );
   }

@@ -1,28 +1,9 @@
 import Link from "next/link";
 import { brand } from "@/config/brand";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 const linkClass =
   "inline-flex min-h-11 min-w-11 items-center text-[14px] text-ink-2 transition-colors duration-[var(--motion-fast)] hover:text-ink hover:underline hover:underline-offset-4";
-
-const bookLinks = [
-  { href: "/services", label: en.footer.services },
-  { href: "/how-it-works", label: en.footer.howItWorks },
-  { href: "/help", label: en.footer.help },
-  { href: "/contact", label: en.footer.contact },
-] as const;
-
-const proLinks = [
-  { href: "/for-pros", label: en.footer.forPros },
-  { href: "/signin", label: en.footer.account },
-  { href: "/support", label: en.footer.support },
-] as const;
-
-const companyLinks = [
-  { href: "/about", label: en.footer.about },
-  { href: "/privacy", label: en.footer.privacy },
-  { href: "/terms", label: en.footer.terms },
-] as const;
 
 function Column({ title, links }: { title: string; links: readonly { href: string; label: string }[] }) {
   return (
@@ -41,7 +22,28 @@ function Column({ title, links }: { title: string; links: readonly { href: strin
   );
 }
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const t = await dict();
+
+  const bookLinks = [
+    { href: "/services", label: t.footer.services },
+    { href: "/how-it-works", label: t.footer.howItWorks },
+    { href: "/help", label: t.footer.help },
+    { href: "/contact", label: t.footer.contact },
+  ] as const;
+
+  const proLinks = [
+    { href: "/for-pros", label: t.footer.forPros },
+    { href: "/signin", label: t.footer.account },
+    { href: "/support", label: t.footer.support },
+  ] as const;
+
+  const companyLinks = [
+    { href: "/about", label: t.footer.about },
+    { href: "/privacy", label: t.footer.privacy },
+    { href: "/terms", label: t.footer.terms },
+  ] as const;
+
   return (
     <footer className="mt-auto border-t border-line bg-paper pb-[calc(var(--layout-bottom-nav-height)+env(safe-area-inset-bottom)+0.5rem)] md:pb-0">
       <div className="mx-auto grid w-full max-w-[1200px] gap-8 px-4 py-10 sm:grid-cols-2 md:px-6 md:py-14 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
@@ -65,26 +67,24 @@ export function SiteFooter() {
             </svg>
             {brand.name}
           </Link>
-          <p className="max-w-[30ch] text-[14px] leading-[22px] text-ink-2">{en.footer.tagline}</p>
+          <p className="max-w-[30ch] text-[14px] leading-[22px] text-ink-2">{t.footer.tagline}</p>
           <a href={`tel:+977${brand.supportPhone}`} className={linkClass}>
-            {en.footer.phoneLabel}{" "}
+            {t.footer.phoneLabel}{" "}
             <span className="ml-1 font-semibold tabular text-ink">{brand.supportPhone}</span>
           </a>
-          <p className="text-[13px] text-muted">{en.footer.hours}</p>
+          <p className="text-[13px] text-muted">{t.footer.hours}</p>
           <p className="text-[13px] text-muted">Damak, Jhapa · Wards 1–10</p>
         </div>
 
-        <Column title={en.footer.customersTitle} links={bookLinks} />
-        <Column title={en.footer.forPros} links={proLinks} />
-        <Column title={en.footer.companyTitle} links={companyLinks} />
+        <Column title={t.footer.customersTitle} links={bookLinks} />
+        <Column title={t.footer.forPros} links={proLinks} />
+        <Column title={t.footer.companyTitle} links={companyLinks} />
       </div>
 
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-1 px-4 py-5 md:flex-row md:items-center md:justify-between md:px-6">
-          <p className="text-[13px] text-muted">{en.footer.rights}</p>
-          <p className="text-[13px] text-muted">
-            Fixed prices · Verified pros · Cash on completion
-          </p>
+          <p className="text-[13px] text-muted">{t.footer.rights}</p>
+          <p className="text-[13px] text-muted">{t.footer.tagline}</p>
         </div>
       </div>
     </footer>

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { pageActor } from "@/features/admin/guard";
 import { getAdminCustomer } from "@/features/admin/customers";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatDateTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +24,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function AdminCustomerDetailPage({ params }: Params) {
+  const t = await dict();
   const actor = await pageActor("customers.view");
-  if (!actor) return <AdminForbidden title={en.admin.customersTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.customersTitle} />;
 
   const { id } = await params;
   const customer = await getAdminCustomer(id);
@@ -35,13 +36,13 @@ export default async function AdminCustomerDetailPage({ params }: Params) {
     <div className="flex flex-col gap-6">
       <AdminPageHeader
         title={customer.name || customer.phone}
-        intro={`${customer.phone} · ${en.portal.loyalty} ${customer.points}`}
+        intro={`${customer.phone} · ${t.portal.loyalty} ${customer.points}`}
       />
 
       <Card className="flex flex-col gap-2 p-4">
-        <h2 className="font-display text-heading text-ink">{en.admin.customerJobs}</h2>
+        <h2 className="font-display text-heading text-ink">{t.admin.customerJobs}</h2>
         {customer.bookings.length === 0 ? (
-          <p className="text-body-sm text-ink-2">{en.admin.customerJobsEmpty}</p>
+          <p className="text-body-sm text-ink-2">{t.admin.customerJobsEmpty}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-line">
             {customer.bookings.map((booking) => (
@@ -58,7 +59,7 @@ export default async function AdminCustomerDetailPage({ params }: Params) {
                   </span>
                 </div>
                 <Badge tone={booking.status === "COMPLETED" ? "success" : "info"}>
-                  {en.admin.status[booking.status as keyof typeof en.admin.status] ?? booking.status}
+                  {t.admin.status[booking.status as keyof typeof t.admin.status] ?? booking.status}
                 </Badge>
               </li>
             ))}
@@ -67,9 +68,9 @@ export default async function AdminCustomerDetailPage({ params }: Params) {
       </Card>
 
       <Card className="flex flex-col gap-2 p-4">
-        <h2 className="font-display text-heading text-ink">{en.admin.customerTickets}</h2>
+        <h2 className="font-display text-heading text-ink">{t.admin.customerTickets}</h2>
         {customer.tickets.length === 0 ? (
-          <p className="text-body-sm text-ink-2">{en.admin.customerTicketsEmpty}</p>
+          <p className="text-body-sm text-ink-2">{t.admin.customerTicketsEmpty}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-line">
             {customer.tickets.map((ticket) => (

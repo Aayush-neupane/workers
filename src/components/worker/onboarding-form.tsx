@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { patchJson, postJson } from "@/lib/client-api";
 import type { WorkerOnboardingView } from "@/features/worker/onboarding";
 
@@ -28,6 +28,7 @@ const PAYOUT_METHODS = [
 ] as const;
 
 export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
+  const t = useDict();
   const router = useRouter();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [payoutMethod, setPayoutMethod] = useState(profile.payoutMethod ?? "BANK");
@@ -84,7 +85,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
 
     setBusy(false);
     if (!upload.ok) {
-      setError(en.worker.uploading);
+      setError(t.worker.uploading);
       return;
     }
     router.refresh();
@@ -106,12 +107,12 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
     <div className="flex flex-col gap-5">
       <Card className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display text-heading text-ink">{en.worker.profileTitle}</h2>
+          <h2 className="font-display text-heading text-ink">{t.worker.profileTitle}</h2>
           <Badge tone={profile.state === "VERIFIED" ? "success" : profile.state === "REJECTED" ? "accent" : "info"}>
             {capitalize(profile.state)}
           </Badge>
         </div>
-        <p className="text-body-sm text-ink-2">{en.worker.profileIntro}</p>
+        <p className="text-body-sm text-ink-2">{t.worker.profileIntro}</p>
         {profile.services.length > 0 ? (
           <p className="text-body-sm text-ink-2">{profile.services.join(" · ")}</p>
         ) : null}
@@ -119,16 +120,16 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
 
       {profile.state === "VERIFIED" ? (
         <Card className="border-success bg-success-100">
-          <p className="text-body-sm text-ink">{en.worker.approved}</p>
+          <p className="text-body-sm text-ink">{t.worker.approved}</p>
         </Card>
       ) : null}
 
       {profile.state === "REJECTED" ? (
         <Card className="border-brick-300 bg-brick-100">
-          <p className="text-body-sm text-ink">{en.worker.rejected}</p>
+          <p className="text-body-sm text-ink">{t.worker.rejected}</p>
           {profile.reviewNote ? (
             <p className="mt-1 text-body-sm text-ink-2">
-              {en.worker.reviewNote}: {profile.reviewNote}
+              {t.worker.reviewNote}: {profile.reviewNote}
             </p>
           ) : null}
         </Card>
@@ -136,14 +137,14 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
 
       {profile.state === "UNDER_REVIEW" ? (
         <Card className="border-line bg-surface-2">
-          <p className="text-body-sm text-ink">{en.worker.submitted}</p>
+          <p className="text-body-sm text-ink">{t.worker.submitted}</p>
         </Card>
       ) : null}
 
       <Card className="flex flex-col gap-3">
-        <h2 className="font-display text-heading text-ink">{en.worker.detailsTitle}</h2>
+        <h2 className="font-display text-heading text-ink">{t.worker.detailsTitle}</h2>
         <label className="flex flex-col gap-1">
-          <span className="text-body-sm font-medium text-ink">{en.worker.displayName}</span>
+          <span className="text-body-sm font-medium text-ink">{t.worker.displayName}</span>
           <input
             value={displayName}
             maxLength={40}
@@ -153,9 +154,9 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
           />
         </label>
 
-        <h3 className="pt-2 text-body font-medium text-ink">{en.worker.payoutTitle}</h3>
+        <h3 className="pt-2 text-body font-medium text-ink">{t.worker.payoutTitle}</h3>
         <label className="flex flex-col gap-1">
-          <span className="text-body-sm text-ink-2">{en.worker.payoutMethod}</span>
+          <span className="text-body-sm text-ink-2">{t.worker.payoutMethod}</span>
           <select
             value={payoutMethod}
             disabled={locked}
@@ -170,7 +171,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
           </select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-body-sm text-ink-2">{en.worker.payoutAccountName}</span>
+          <span className="text-body-sm text-ink-2">{t.worker.payoutAccountName}</span>
           <input
             value={accountName}
             disabled={locked}
@@ -180,7 +181,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-body-sm text-ink-2">
-            {en.worker.payoutAccountNo}
+            {t.worker.payoutAccountNo}
             {profile.payoutAccountNoMasked ? ` · ${profile.payoutAccountNoMasked}` : ""}
           </span>
           <input
@@ -198,20 +199,20 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
             {error}
           </p>
         ) : null}
-        {saved ? <p className="text-body-sm text-success">{en.worker.saved}</p> : null}
+        {saved ? <p className="text-body-sm text-success">{t.worker.saved}</p> : null}
 
         <Button size="sm" disabled={busy || locked || displayName.trim().length < 2} onClick={() => void saveDetails()}>
-          {en.worker.saveDetails}
+          {t.worker.saveDetails}
         </Button>
       </Card>
 
       <Card className="flex flex-col gap-3">
-        <h2 className="font-display text-heading text-ink">{en.worker.documentsTitle}</h2>
-        <p className="text-body-sm text-ink-2">{en.worker.documentsIntro}</p>
+        <h2 className="font-display text-heading text-ink">{t.worker.documentsTitle}</h2>
+        <p className="text-body-sm text-ink-2">{t.worker.documentsIntro}</p>
 
         <ul className="flex flex-col gap-2">
           {profile.documents.length === 0 ? (
-            <li className="text-body-sm text-muted">{en.worker.noDocuments}</li>
+            <li className="text-body-sm text-muted">{t.worker.noDocuments}</li>
           ) : (
             profile.documents.map((doc) => (
               <li key={doc.id} className="flex items-center justify-between gap-3 text-body-sm">
@@ -227,7 +228,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
         </ul>
 
         <label className="flex flex-col gap-1">
-          <span className="text-body-sm text-ink-2">{en.worker.documentKind}</span>
+          <span className="text-body-sm text-ink-2">{t.worker.documentKind}</span>
           <select
             value={kind}
             disabled={locked}
@@ -243,7 +244,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
         </label>
 
         <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-control border border-dashed border-control-line px-4 text-body-sm text-ink-2">
-          {busy ? en.worker.uploading : en.worker.chooseFile}
+          {busy ? t.worker.uploading : t.worker.chooseFile}
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -259,14 +260,14 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
       </Card>
 
       <Card className="flex flex-col gap-2">
-        <h2 className="font-display text-heading text-ink">{en.worker.submitTitle}</h2>
-        <p className="text-body-sm text-ink-2">{en.worker.submitBody}</p>
+        <h2 className="font-display text-heading text-ink">{t.worker.submitTitle}</h2>
+        <p className="text-body-sm text-ink-2">{t.worker.submitBody}</p>
         <Button
           size="sm"
           disabled={!profile.canSubmit || busy}
           onClick={() => void submit()}
         >
-          {en.worker.submit}
+          {t.worker.submit}
         </Button>
       </Card>
     </div>

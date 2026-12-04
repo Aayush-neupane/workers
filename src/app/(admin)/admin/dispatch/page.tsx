@@ -7,15 +7,16 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { pageActor } from "@/features/admin/guard";
 import { listUnassigned } from "@/features/booking/dispatch";
 import { getPrisma } from "@/lib/db";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatDateTime, formatSlotRange } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Dispatch", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function DispatchPage() {
+  const t = await dict();
   const actor = await pageActor("bookings.assign");
-  if (!actor) return <AdminForbidden title={en.admin.dispatchTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.dispatchTitle} />;
 
   const bookings = await listUnassigned();
 
@@ -32,10 +33,10 @@ export default async function DispatchPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <AdminPageHeader title={en.admin.dispatchTitle} intro={en.admin.dispatchIntro} />
+      <AdminPageHeader title={t.admin.dispatchTitle} intro={t.admin.dispatchIntro} />
 
       {bookings.length === 0 ? (
-        <EmptyState title={en.admin.allCaughtUp} body={en.admin.none} />
+        <EmptyState title={t.admin.allCaughtUp} body={t.admin.none} />
       ) : (
         <ul className="flex flex-col gap-3">
           {bookings.map((booking) => {
@@ -56,11 +57,11 @@ export default async function DispatchPage() {
                       {booking.ward}
                     </p>
                     <p className="text-body-sm text-ink-2">
-                      {booking.customer.name || en.worker.customerLabel} · {booking.customer.phone}
+                      {booking.customer.name || t.worker.customerLabel} · {booking.customer.phone}
                     </p>
                     <p className="text-caption text-muted">
-                      {en.admin.waitingSince} {formatDateTime(new Date(booking.createdAt))}
-                      {booking.events[0] ? ` · ${en.admin.escalated}` : ""}
+                      {t.admin.waitingSince} {formatDateTime(new Date(booking.createdAt))}
+                      {booking.events[0] ? ` · ${t.admin.escalated}` : ""}
                     </p>
                   </div>
                   <AssignWorkerForm bookingId={booking.id} workers={eligible} />

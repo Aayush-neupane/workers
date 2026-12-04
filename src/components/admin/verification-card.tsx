@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 import type { VerificationQueueItem } from "@/features/worker/onboarding";
 
@@ -21,6 +21,7 @@ function label(value: string): string {
 }
 
 export function VerificationCard({ worker }: { worker: VerificationQueueItem }) {
+  const t = useDict();
   const router = useRouter();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,19 +58,19 @@ export function VerificationCard({ worker }: { worker: VerificationQueueItem }) 
 
       <div className="flex flex-col gap-1 text-body-sm text-ink-2">
         <span>
-          {en.admin.payout}:{" "}
+          {t.admin.payout}:{" "}
           {worker.payoutMethod ? PAYOUT_LABELS[worker.payoutMethod] ?? worker.payoutMethod : "—"}{" "}
           {worker.payoutAccountNoMasked ?? ""}
         </span>
         <span>
-          {en.admin.availability}: {worker.availability.length} days a week
+          {t.admin.availability}: {worker.availability.length} days a week
         </span>
       </div>
 
       <div className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.documents}</span>
+        <span className="text-caption text-muted">{t.admin.documents}</span>
         {worker.documents.length === 0 ? (
-          <span className="text-body-sm text-muted">{en.worker.noDocuments}</span>
+          <span className="text-body-sm text-muted">{t.worker.noDocuments}</span>
         ) : (
           <ul className="flex flex-wrap gap-3">
             {worker.documents.map((doc) => (
@@ -91,7 +92,7 @@ export function VerificationCard({ worker }: { worker: VerificationQueueItem }) 
       </div>
 
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.reviewNote}</span>
+        <span className="text-caption text-muted">{t.admin.reviewNote}</span>
         <input
           value={note}
           maxLength={300}
@@ -108,10 +109,10 @@ export function VerificationCard({ worker }: { worker: VerificationQueueItem }) 
 
       <div className="flex gap-2">
         <Button size="sm" disabled={busy} onClick={() => void review("approve")}>
-          {en.admin.approve}
+          {t.admin.approve}
         </Button>
         <Button variant="danger" size="sm" disabled={busy} onClick={() => void review("reject")}>
-          {en.admin.reject}
+          {t.admin.reject}
         </Button>
       </div>
     </Card>

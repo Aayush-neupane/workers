@@ -5,23 +5,24 @@ import { VerificationCard } from "@/components/admin/verification-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { pageActor } from "@/features/admin/guard";
 import { listVerificationQueue } from "@/features/worker/onboarding";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = { title: "Verification", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function VerificationPage() {
+  const t = await dict();
   const actor = await pageActor("workers.verify");
-  if (!actor) return <AdminForbidden title={en.admin.verificationTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.verificationTitle} />;
 
   const queue = await listVerificationQueue();
 
   return (
     <div className="flex flex-col gap-6">
-      <AdminPageHeader title={en.admin.verificationTitle} intro={en.admin.verificationIntro} />
+      <AdminPageHeader title={t.admin.verificationTitle} intro={t.admin.verificationIntro} />
 
       {queue.length === 0 ? (
-        <EmptyState title={en.admin.allCaughtUp} body={en.admin.verificationEmpty} />
+        <EmptyState title={t.admin.allCaughtUp} body={t.admin.verificationEmpty} />
       ) : (
         <ul className="flex flex-col gap-3">
           {queue.map((worker) => (

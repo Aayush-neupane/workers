@@ -12,7 +12,7 @@ import {
   parseBookingFilters,
 } from "@/features/admin/bookings";
 import { pageActor } from "@/features/admin/guard";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
 
@@ -26,8 +26,9 @@ export default async function AdminBookingsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const t = await dict();
   const actor = await pageActor("bookings.view");
-  if (!actor) return <AdminForbidden title={en.admin.bookingsTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.bookingsTitle} />;
 
   const params = await searchParams;
   const filters = parseBookingFilters(params);
@@ -36,33 +37,33 @@ export default async function AdminBookingsPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <AdminPageHeader title={en.admin.bookingsTitle} intro={en.admin.bookingsIntro} />
+      <AdminPageHeader title={t.admin.bookingsTitle} intro={t.admin.bookingsIntro} />
 
       <form method="GET" className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.4fr_auto]">
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.filterStatus}</span>
+          <span className="text-caption text-muted">{t.admin.filterStatus}</span>
           <select
             name="status"
             defaultValue={filters.status ?? ""}
             className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
           >
-            <option value="">{en.admin.allStatuses}</option>
+            <option value="">{t.admin.allStatuses}</option>
             {BOOKING_STATUSES.map((status) => (
               <option key={status} value={status}>
-                {en.admin.status[status]}
+                {t.admin.status[status]}
               </option>
             ))}
           </select>
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.filterWard}</span>
+          <span className="text-caption text-muted">{t.admin.filterWard}</span>
           <select
             name="ward"
             defaultValue={wardValue}
             className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
           >
-            <option value="">{en.admin.allWards}</option>
+            <option value="">{t.admin.allWards}</option>
             {Array.from({ length: 10 }, (_, index) => index + 1).map((ward) => (
               <option key={ward} value={ward}>
                 Ward {ward}
@@ -72,7 +73,7 @@ export default async function AdminBookingsPage({
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.filterDate}</span>
+          <span className="text-caption text-muted">{t.admin.filterDate}</span>
           <input
             type="date"
             name="date"
@@ -82,11 +83,11 @@ export default async function AdminBookingsPage({
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.searchLabel}</span>
+          <span className="text-caption text-muted">{t.admin.searchLabel}</span>
           <input
             name="q"
             defaultValue={filters.q ?? ""}
-            placeholder={en.admin.searchPlaceholder}
+            placeholder={t.admin.searchPlaceholder}
             className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
           />
         </label>
@@ -96,31 +97,31 @@ export default async function AdminBookingsPage({
             type="submit"
             className="min-h-11 rounded-control bg-brand-700 px-5 text-body-sm font-medium text-white"
           >
-            {en.admin.apply}
+            {t.admin.apply}
           </button>
           <Link
             href="/admin/bookings"
             className="flex min-h-11 items-center px-2 text-body-sm text-ink-2 underline underline-offset-4"
           >
-            {en.admin.clear}
+            {t.admin.clear}
           </Link>
         </div>
       </form>
 
       {bookings.length === 0 ? (
-        <EmptyState title={en.admin.bookingsTitle} body={en.admin.bookingsEmpty} />
+        <EmptyState title={t.admin.bookingsTitle} body={t.admin.bookingsEmpty} />
       ) : (
         <>
-          <Table label={en.admin.bookingsTitle}>
+          <Table label={t.admin.bookingsTitle}>
             <thead>
               <tr>
-                <Th>{en.admin.tableBooking}</Th>
-                <Th>{en.admin.tableService}</Th>
-                <Th>{en.admin.tableCustomer}</Th>
-                <Th>{en.admin.tableSlot}</Th>
-                <Th>{en.admin.tablePro}</Th>
-                <Th>{en.admin.tableStatus}</Th>
-                <Th right>{en.admin.tableAmount}</Th>
+                <Th>{t.admin.tableBooking}</Th>
+                <Th>{t.admin.tableService}</Th>
+                <Th>{t.admin.tableCustomer}</Th>
+                <Th>{t.admin.tableSlot}</Th>
+                <Th>{t.admin.tablePro}</Th>
+                <Th>{t.admin.tableStatus}</Th>
+                <Th right>{t.admin.tableAmount}</Th>
               </tr>
             </thead>
             <tbody>
@@ -140,7 +141,7 @@ export default async function AdminBookingsPage({
                     <span className="block text-caption text-muted">{booking.customerPhone}</span>
                   </Td>
                   <Td>{formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))}</Td>
-                  <Td>{booking.workerName ?? en.admin.unassigned}</Td>
+                  <Td>{booking.workerName ?? t.admin.unassigned}</Td>
                   <Td>
                     <StatusBadge status={booking.status} />
                   </Td>
@@ -170,7 +171,7 @@ export default async function AdminBookingsPage({
                   <span className="flex flex-wrap items-center justify-between gap-2 text-caption text-muted">
                     <span>
                       {booking.customerName || booking.customerPhone}
-                      {booking.workerName ? ` · ${booking.workerName}` : ` · ${en.admin.unassigned}`}
+                      {booking.workerName ? ` · ${booking.workerName}` : ` · ${t.admin.unassigned}`}
                     </span>
                     <Badge tone="neutral">{formatNpr(booking.estimatePaisa)}</Badge>
                   </span>

@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { normalizePhone } from "@/features/auth/phone";
 import { postJson } from "@/lib/client-api";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 
 const CONSENT_VERSION = "2026-12-01";
 const RESEND_SECONDS = 60;
@@ -12,6 +12,7 @@ const RESEND_SECONDS = 60;
 type Step = "phone" | "code";
 
 export function SignInForm({ next = "/account" }: { next?: string }) {
+  const t = useDict();
   const router = useRouter();
   const phoneId = useId();
   const codeId = useId();
@@ -98,7 +99,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
         >
           <div className="flex flex-col gap-2">
             <label htmlFor={phoneId} className="text-body-sm font-medium text-ink">
-              {en.auth.phoneLabel}
+              {t.auth.phoneLabel}
             </label>
             <input
               id={phoneId}
@@ -106,7 +107,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
               type="tel"
               inputMode="numeric"
               autoComplete="tel"
-              placeholder={en.auth.phonePlaceholder}
+              placeholder={t.auth.phonePlaceholder}
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
               aria-invalid={Boolean(fieldErrors.phone)}
@@ -125,7 +126,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
             disabled={busy}
             className="min-h-12 rounded-control bg-brand-700 px-6 text-body font-medium text-white disabled:opacity-60"
           >
-            {busy ? "Sending…" : en.auth.sendCode}
+            {busy ? "Sending…" : t.auth.sendCode}
           </button>
         </form>
       ) : (
@@ -138,7 +139,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
         >
           <div className="flex flex-col gap-2">
             <label htmlFor={codeId} className="text-body-sm font-medium text-ink">
-              {en.auth.codeLabel}
+              {t.auth.codeLabel}
             </label>
             <input
               id={codeId}
@@ -160,7 +161,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
               disabled={busy || code.length !== 6}
               className="min-h-12 rounded-control bg-brand-700 px-6 text-body font-medium text-white disabled:opacity-60"
             >
-              {busy ? "Checking…" : en.auth.verifyCode}
+              {busy ? "Checking…" : t.auth.verifyCode}
             </button>
             <button
               type="button"
@@ -168,7 +169,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
               onClick={() => void requestCode()}
               className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4 disabled:text-muted disabled:no-underline"
             >
-              {secondsLeft > 0 ? en.auth.resendIn.replace("{seconds}", String(secondsLeft)) : en.auth.resend}
+              {secondsLeft > 0 ? t.auth.resendIn.replace("{seconds}", String(secondsLeft)) : t.auth.resend}
             </button>
           </div>
 
@@ -182,7 +183,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
             }}
             className="min-h-11 self-start text-body-sm text-muted underline underline-offset-4"
           >
-            {en.auth.changeNumber}
+            {t.auth.changeNumber}
           </button>
         </form>
       )}

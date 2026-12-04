@@ -7,7 +7,7 @@ import { CategoryChipRow } from "@/components/ui/category-chip";
 import { categoryPhoto } from "@/config/photos";
 import { getCategoryBySlug, listCategories, listServicesByCategory } from "@/features/catalog/catalog";
 import { breadcrumbJsonLd, categoryJsonLd } from "@/features/catalog/json-ld";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const revalidate = 300;
 
@@ -31,6 +31,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default async function CategoryPage({ params }: { params: Params }) {
+  const t = await dict();
   const { slug } = await params;
   const [category, categories] = await Promise.all([
     getCategoryBySlug(slug),
@@ -53,8 +54,8 @@ export default async function CategoryPage({ params }: { params: Params }) {
           __html: JSON.stringify(
             breadcrumbJsonLd(
               [
-                { name: en.breadcrumb.home, path: "/" },
-                { name: en.breadcrumb.services, path: "/services" },
+                { name: t.breadcrumb.home, path: "/" },
+                { name: t.breadcrumb.services, path: "/services" },
                 { name: category.name, path: `/categories/${category.slug}` },
               ],
               origin,
@@ -70,13 +71,13 @@ export default async function CategoryPage({ params }: { params: Params }) {
               <ol className="flex flex-wrap items-center gap-2">
                 <li>
                   <Link href="/" className="inline-flex min-h-11 items-center px-2 -mx-2 underline underline-offset-4">
-                    {en.breadcrumb.home}
+                    {t.breadcrumb.home}
                   </Link>
                 </li>
                 <li aria-hidden="true">/</li>
                 <li>
                   <Link href="/services" className="inline-flex min-h-11 items-center px-2 -mx-2 underline underline-offset-4">
-                    {en.breadcrumb.services}
+                    {t.breadcrumb.services}
                   </Link>
                 </li>
               </ol>
@@ -109,7 +110,7 @@ export default async function CategoryPage({ params }: { params: Params }) {
             <EmptyState
               title="No services in this category yet"
               body="This category is opening soon. Browse everything else in the meantime."
-              action={{ href: "/services", label: en.catalog.browseAll }}
+              action={{ href: "/services", label: t.catalog.browseAll }}
             />
           </div>
         ) : (

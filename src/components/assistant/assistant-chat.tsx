@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
 type Answer = { reply: string; links: { label: string; to: string }[] };
 type Turn = { role: "user" | "assistant"; text: string; links?: Answer["links"] };
 
-const SUGGESTIONS = [en.help.suggestionStatus, en.help.suggestionPrice, en.help.suggestionCancel];
-
 export function AssistantChat() {
+  const t = useDict();
+  const SUGGESTIONS = [t.help.suggestionStatus, t.help.suggestionPrice, t.help.suggestionCancel];
   const [turns, setTurns] = useState<Turn[]>([]);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -62,7 +62,7 @@ export function AssistantChat() {
             }`}
           >
             <span className="text-caption opacity-80">
-              {turn.role === "user" ? en.help.you : en.help.helper}
+              {turn.role === "user" ? t.help.you : t.help.helper}
             </span>
             <p className="text-body-sm">{turn.text}</p>
             {turn.links && turn.links.length > 0 ? (
@@ -90,17 +90,17 @@ export function AssistantChat() {
         }}
       >
         <label className="flex-1">
-          <span className="sr-only">{en.help.inputLabel}</span>
+          <span className="sr-only">{t.help.inputLabel}</span>
           <input
             value={message}
             maxLength={400}
             onChange={(event) => setMessage(event.target.value)}
-            placeholder={en.help.inputPlaceholder}
+            placeholder={t.help.inputPlaceholder}
             className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-body-sm text-ink"
           />
         </label>
         <Button type="submit" size="sm" disabled={pending || message.trim().length < 2}>
-          {pending ? en.help.sending : en.help.send}
+          {pending ? t.help.sending : t.help.send}
         </Button>
       </form>
 

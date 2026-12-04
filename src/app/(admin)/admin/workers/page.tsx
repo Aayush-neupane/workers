@@ -10,7 +10,7 @@ import { pageActor } from "@/features/admin/guard";
 import { can } from "@/features/admin/permissions";
 import { listAdminWorkers } from "@/features/admin/workers";
 import { listServicesForPicker } from "@/features/catalog/catalog";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Pros", robots: { index: false, follow: false } };
@@ -22,8 +22,9 @@ function stateLabel(state: string): string {
 }
 
 export default async function AdminWorkersPage() {
+  const t = await dict();
   const actor = await pageActor("workers.view");
-  if (!actor) return <AdminForbidden title={en.admin.workersTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.workersTitle} />;
 
   const [workers, services] = await Promise.all([
     listAdminWorkers(),
@@ -32,21 +33,21 @@ export default async function AdminWorkersPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <AdminPageHeader title={en.admin.workersTitle} intro={en.admin.workersIntro} />
+      <AdminPageHeader title={t.admin.workersTitle} intro={t.admin.workersIntro} />
 
       {workers.length === 0 ? (
-        <EmptyState title={en.admin.workersTitle} body={en.admin.workersEmpty} />
+        <EmptyState title={t.admin.workersTitle} body={t.admin.workersEmpty} />
       ) : (
         <>
-          <Table label={en.admin.workersTitle}>
+          <Table label={t.admin.workersTitle}>
             <thead>
               <tr>
-                <Th>{en.admin.tableWorker}</Th>
-                <Th>{en.admin.tablePhone}</Th>
-                <Th>{en.admin.tableServices}</Th>
-                <Th>{en.admin.tableState}</Th>
-                <Th>{en.admin.tableJobs}</Th>
-                <Th right>{en.admin.tableDue}</Th>
+                <Th>{t.admin.tableWorker}</Th>
+                <Th>{t.admin.tablePhone}</Th>
+                <Th>{t.admin.tableServices}</Th>
+                <Th>{t.admin.tableState}</Th>
+                <Th>{t.admin.tableJobs}</Th>
+                <Th right>{t.admin.tableDue}</Th>
               </tr>
             </thead>
             <tbody>

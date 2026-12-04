@@ -12,7 +12,7 @@ import {
   getRewardBalance,
   listRewardTransactions,
 } from "@/features/rewards/rewards";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -22,16 +22,17 @@ export const metadata: Metadata = {
 };
 
 export default async function RewardsPage() {
+  const t = await dict();
   const actor = await getActor();
   if (!actor) {
     return (
       <div className="flex flex-col">
-        <PortalPageHero eyebrow={en.portal.loyalty} title={en.rewards.title} body={en.rewards.pageIntro} />
+        <PortalPageHero eyebrow={t.portal.loyalty} title={t.rewards.title} body={t.rewards.pageIntro} />
         <div className="container-page max-w-[34rem] py-8">
           <Card className="flex flex-col gap-3">
-            <p className="text-body text-ink-2">{en.account.signedOut}</p>
+            <p className="text-body text-ink-2">{t.account.signedOut}</p>
             <Link href="/signin?next=/rewards" className={buttonClasses("primary", "md") + " self-start"}>
-              {en.account.signIn}
+              {t.account.signIn}
             </Link>
           </Card>
         </div>
@@ -43,9 +44,9 @@ export default async function RewardsPage() {
   if (!settings.featureFlags.rewards) {
     return (
       <div className="flex flex-col">
-        <PortalPageHero eyebrow={en.portal.loyalty} title={en.rewards.title} body={en.rewards.pageIntro} />
+        <PortalPageHero eyebrow={t.portal.loyalty} title={t.rewards.title} body={t.rewards.pageIntro} />
         <div className="container-page max-w-[42rem] py-8">
-          <EmptyState title={en.rewards.title} body={en.rewards.historyEmpty} />
+          <EmptyState title={t.rewards.title} body={t.rewards.historyEmpty} />
         </div>
       </div>
     );
@@ -59,7 +60,7 @@ export default async function RewardsPage() {
 
   return (
     <div className="flex flex-col">
-      <PortalPageHero eyebrow={en.portal.loyalty} title={en.rewards.title} body={en.rewards.pageIntro} />
+      <PortalPageHero eyebrow={t.portal.loyalty} title={t.rewards.title} body={t.rewards.pageIntro} />
       <div className="container-page flex max-w-[42rem] flex-col gap-4 py-8">
         <RewardsPanel balance={balance} referral={referral} transactions={transactions} />
       </div>

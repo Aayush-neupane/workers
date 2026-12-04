@@ -1,6 +1,6 @@
 import type { BookingStatus } from "@prisma/client";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 function toneFor(status: BookingStatus): BadgeTone {
   switch (status) {
@@ -21,6 +21,7 @@ function toneFor(status: BookingStatus): BadgeTone {
   }
 }
 
-export function StatusBadge({ status }: { status: BookingStatus }) {
-  return <Badge tone={toneFor(status)}>{en.admin.status[status]}</Badge>;
+export async function StatusBadge({ status }: { status: BookingStatus }) {
+  const t = await dict();
+  return <Badge tone={toneFor(status)}>{t.admin.status[status]}</Badge>;
 }

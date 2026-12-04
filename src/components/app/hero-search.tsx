@@ -1,11 +1,12 @@
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 /**
  * Hero search, shaped like Thumbtack's: one big prompt, a fixed Damak
  * location pill and a wide primary button. A plain GET form, so it works
  * without JavaScript.
  */
-export function HeroSearch() {
+export async function HeroSearch() {
+  const t = await dict();
   return (
     <form
       role="search"
@@ -14,7 +15,7 @@ export function HeroSearch() {
       className="w-full max-w-[600px] rounded-sheet border border-line bg-surface p-3 shadow-[0_18px_48px_-24px_rgba(7,52,74,0.45)] md:p-4"
     >
       <label htmlFor="hero-search" className="sr-only">
-        {en.home.searchLabel}
+        {t.home.searchLabel}
       </label>
       <div className="relative">
         <svg
@@ -34,7 +35,7 @@ export function HeroSearch() {
           name="q"
           rows={2}
           autoComplete="off"
-          placeholder={en.home.heroSearchPlaceholder}
+          placeholder={t.home.heroSearchPlaceholder}
           className="w-full min-w-0 resize-none bg-transparent py-3 pr-2 pl-9 text-[16px] leading-[24px] text-ink placeholder:text-muted focus:outline-none md:h-14 md:text-[17px]"
         />
       </div>
@@ -54,13 +55,13 @@ export function HeroSearch() {
             <path d="M12 21s6-5.2 6-10a6 6 0 1 0-12 0c0 4.8 6 10 6 10Z" />
             <circle cx="12" cy="11" r="2" />
           </svg>
-          <span className="truncate">{en.home.heroLocation}</span>
+          <span className="truncate">{t.home.heroLocation}</span>
         </span>
         <button
           type="submit"
           className="press inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-pill bg-brand-700 px-6 text-[15px] font-semibold text-brick-300 transition-colors duration-[var(--motion-fast)] hover:bg-brand-900"
         >
-          {en.home.searchAction}
+          {t.home.searchAction}
           <svg
             viewBox="0 0 24 24"
             fill="none"

@@ -1,6 +1,6 @@
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
-export function LegalDocument({
+export async function LegalDocument({
   title,
   intro,
   sections,
@@ -9,6 +9,7 @@ export function LegalDocument({
   intro: string;
   sections: readonly { heading: string; body: string }[];
 }) {
+  const t = await dict();
   return (
     <div className="container-page flex max-w-[720px] flex-col gap-8 py-12 md:py-16">
       <header className="flex flex-col gap-3">
@@ -17,7 +18,7 @@ export function LegalDocument({
         </h1>
         <p className="text-[15px] leading-[24px] text-ink-2">{intro}</p>
         <p className="rounded-card border border-brick-300 bg-brick-100 p-3 text-[13px] leading-[20px] text-ink">
-          {en.legal.draftNotice}
+          {t.legal.draftNotice}
         </p>
       </header>
 

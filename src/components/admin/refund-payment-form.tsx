@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { en, fill } from "@/i18n/en";
+import { fill } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 import { formatNpr } from "@/lib/money";
 
@@ -14,6 +15,7 @@ export function RefundPaymentForm({
   paymentId: string;
   remainingPaisa: number;
 }) {
+  const t = useDict();
   const router = useRouter();
   const [amount, setAmount] = useState(String(remainingPaisa / 100));
   const [reason, setReason] = useState("");
@@ -24,7 +26,7 @@ export function RefundPaymentForm({
   async function submit() {
     const amountPaisa = Math.round(Number(amount) * 100);
     if (!Number.isInteger(amountPaisa) || amountPaisa <= 0 || amountPaisa > remainingPaisa) {
-      setError(fill(en.admin.refundRemaining, { amount: formatNpr(remainingPaisa) }));
+      setError(fill(t.admin.refundRemaining, { amount: formatNpr(remainingPaisa) }));
       return;
     }
 
@@ -47,10 +49,10 @@ export function RefundPaymentForm({
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-3">
       <p className="text-caption text-muted">
-        {fill(en.admin.refundRemaining, { amount: formatNpr(remainingPaisa) })}
+        {fill(t.admin.refundRemaining, { amount: formatNpr(remainingPaisa) })}
       </p>
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.refundAmount}</span>
+        <span className="text-caption text-muted">{t.admin.refundAmount}</span>
         <input
           type="number"
           min="1"
@@ -62,7 +64,7 @@ export function RefundPaymentForm({
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.refundReason}</span>
+        <span className="text-caption text-muted">{t.admin.refundReason}</span>
         <input
           value={reason}
           onChange={(event) => setReason(event.target.value)}
@@ -77,7 +79,7 @@ export function RefundPaymentForm({
       ) : null}
       {done ? (
         <p role="status" className="text-body-sm text-success">
-          {en.admin.refundDone}
+          {t.admin.refundDone}
         </p>
       ) : null}
       <Button
@@ -86,9 +88,9 @@ export function RefundPaymentForm({
         disabled={busy || reason.trim().length < 3 || remainingPaisa <= 0}
         onClick={() => void submit()}
       >
-        {en.admin.refundAction}
+        {t.admin.refundAction}
       </Button>
-      <p className="text-caption text-muted">{en.admin.refundHint}</p>
+      <p className="text-caption text-muted">{t.admin.refundHint}</p>
     </div>
   );
 }

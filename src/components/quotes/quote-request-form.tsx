@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import type { AddressView } from "@/features/auth/addresses";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { getJson, postJson } from "@/lib/client-api";
 import { formatDay } from "@/lib/time";
 
@@ -34,6 +34,7 @@ export function QuoteRequestForm({
   initialDates: string[];
   initialSlots: Slot[];
 }) {
+  const t = useDict();
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -86,27 +87,27 @@ export function QuoteRequestForm({
       <Card className="flex flex-col gap-2">
         <p className="mono-label">{service.categoryName}</p>
         <h2 className="font-display text-heading text-ink">{service.name}</h2>
-        <p className="text-body-sm text-ink-2">{en.quotes.formIntro}</p>
+        <p className="text-body-sm text-ink-2">{t.quotes.formIntro}</p>
       </Card>
 
       <Card className="flex flex-col gap-3">
         <label className="flex flex-col gap-1">
-          <span className="text-body-sm font-medium text-ink">{en.quotes.titleLabel}</span>
+          <span className="text-body-sm font-medium text-ink">{t.quotes.titleLabel}</span>
           <input
             value={title}
             maxLength={100}
-            placeholder={en.quotes.titlePlaceholder}
+            placeholder={t.quotes.titlePlaceholder}
             onChange={(event) => setTitle(event.target.value)}
             className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body-sm text-ink"
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-body-sm font-medium text-ink">{en.quotes.descriptionLabel}</span>
+          <span className="text-body-sm font-medium text-ink">{t.quotes.descriptionLabel}</span>
           <textarea
             value={description}
             rows={4}
             maxLength={1500}
-            placeholder={en.quotes.descriptionPlaceholder}
+            placeholder={t.quotes.descriptionPlaceholder}
             onChange={(event) => setDescription(event.target.value)}
             className="rounded-control border border-control-line bg-surface p-3 text-body-sm text-ink"
           />
@@ -115,8 +116,8 @@ export function QuoteRequestForm({
 
       <Card className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="font-display text-heading text-ink">{en.quotes.slotTitle}</h2>
-          <p className="text-body-sm text-ink-2">{en.booking.scheduleNote}</p>
+          <h2 className="font-display text-heading text-ink">{t.quotes.slotTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.booking.scheduleNote}</p>
         </div>
 
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
@@ -145,9 +146,9 @@ export function QuoteRequestForm({
         </div>
 
         {loading ? (
-          <p className="text-body-sm text-muted">{en.booking.slotsLoading}</p>
+          <p className="text-body-sm text-muted">{t.booking.slotsLoading}</p>
         ) : slots.every((slot) => !slot.available) ? (
-          <p className="text-body-sm text-ink-2">{en.booking.noSlots}</p>
+          <p className="text-body-sm text-ink-2">{t.booking.noSlots}</p>
         ) : (
           <div className="grid grid-cols-2 gap-2">
             {slots.map((slot) => (
@@ -173,12 +174,12 @@ export function QuoteRequestForm({
       </Card>
 
       <Card className="flex flex-col gap-3">
-        <h2 className="font-display text-heading text-ink">{en.booking.addressTitle}</h2>
+        <h2 className="font-display text-heading text-ink">{t.booking.addressTitle}</h2>
         {addresses.length === 0 ? (
           <>
-            <p className="text-body-sm text-ink-2">{en.booking.noAddresses}</p>
+            <p className="text-body-sm text-ink-2">{t.booking.noAddresses}</p>
             <Link href="/account" className={buttonClasses("secondary", "sm")}>
-              {en.booking.addAddress}
+              {t.booking.addAddress}
             </Link>
           </>
         ) : (
@@ -227,7 +228,7 @@ export function QuoteRequestForm({
         }
         onClick={() => void submit()}
       >
-        {en.quotes.submit}
+        {t.quotes.submit}
       </Button>
     </div>
   );

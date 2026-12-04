@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { getJson, postJson } from "@/lib/client-api";
 import { nepalDateKey } from "@/lib/time";
 
@@ -25,6 +25,7 @@ export function RescheduleForm({
   bookingId: string;
   serviceSlug: string;
 }) {
+  const t = useDict();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(nepalDateKey(new Date()));
@@ -73,7 +74,7 @@ export function RescheduleForm({
   if (!open) {
     return (
       <Button variant="secondary" size="sm" onClick={toggle}>
-        {en.booking.rescheduleCta}
+        {t.booking.rescheduleCta}
       </Button>
     );
   }
@@ -83,12 +84,12 @@ export function RescheduleForm({
   return (
     <div className="flex flex-col gap-3 rounded-control border border-line bg-surface p-3">
       <div className="flex flex-col gap-1">
-        <h3 className="text-body font-medium text-ink">{en.booking.rescheduleTitle}</h3>
-        <p className="text-body-sm text-ink-2">{en.booking.rescheduleBody}</p>
+        <h3 className="text-body font-medium text-ink">{t.booking.rescheduleTitle}</h3>
+        <p className="text-body-sm text-ink-2">{t.booking.rescheduleBody}</p>
       </div>
 
       <label className="flex flex-col gap-1">
-        <span className="text-body-sm font-medium text-ink">{en.booking.rescheduleDate}</span>
+        <span className="text-body-sm font-medium text-ink">{t.booking.rescheduleDate}</span>
         <input
           type="date"
           value={date}
@@ -99,11 +100,11 @@ export function RescheduleForm({
       </label>
 
       {loading ? (
-        <p className="text-body-sm text-muted">{en.booking.slotsLoading}</p>
+        <p className="text-body-sm text-muted">{t.booking.slotsLoading}</p>
       ) : available.length === 0 ? (
-        <p className="text-body-sm text-muted">{en.booking.rescheduleNoSlots}</p>
+        <p className="text-body-sm text-muted">{t.booking.rescheduleNoSlots}</p>
       ) : (
-        <div role="group" aria-label={en.booking.slotLabel} className="grid grid-cols-3 gap-2">
+        <div role="group" aria-label={t.booking.slotLabel} className="grid grid-cols-3 gap-2">
           {available.map((slot) => (
             <button
               key={slot.start}
@@ -123,7 +124,7 @@ export function RescheduleForm({
       )}
 
       <label className="flex flex-col gap-1">
-        <span className="text-body-sm font-medium text-ink">{en.booking.rescheduleReason}</span>
+        <span className="text-body-sm font-medium text-ink">{t.booking.rescheduleReason}</span>
         <textarea
           value={reason}
           onChange={(event) => setReason(event.target.value)}
@@ -145,10 +146,10 @@ export function RescheduleForm({
           disabled={pending || !slotStart || reason.trim().length < 3}
           onClick={() => void submit()}
         >
-          {en.booking.rescheduleSubmit}
+          {t.booking.rescheduleSubmit}
         </Button>
         <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
-          {en.booking.back}
+          {t.booking.back}
         </Button>
       </div>
     </div>

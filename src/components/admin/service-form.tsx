@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { patchJson, postJson } from "@/lib/client-api";
 import { paisaToRupees, parseRupeesToPaisa } from "@/lib/money";
 
@@ -35,6 +35,7 @@ export function ServiceForm({
   service?: ServiceFormValue;
   categories: { id: string; name: string }[];
 }) {
+  const t = useDict();
   const router = useRouter();
   const [name, setName] = useState(service?.name ?? "");
   const [slug, setSlug] = useState("");
@@ -105,7 +106,7 @@ export function ServiceForm({
     <Card className="flex max-w-[42rem] flex-col gap-3">
       {!service ? (
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.slug}</span>
+          <span className="text-caption text-muted">{t.admin.slug}</span>
           <input
             value={slug}
             onChange={(event) => setSlug(event.target.value)}
@@ -117,7 +118,7 @@ export function ServiceForm({
       )}
 
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.categoryLabel}</span>
+        <span className="text-caption text-muted">{t.admin.categoryLabel}</span>
         <select
           value={categoryId}
           onChange={(event) => setCategoryId(event.target.value)}
@@ -133,7 +134,7 @@ export function ServiceForm({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.name}</span>
+          <span className="text-caption text-muted">{t.admin.name}</span>
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -141,7 +142,7 @@ export function ServiceForm({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.nameNe}</span>
+          <span className="text-caption text-muted">{t.admin.nameNe}</span>
           <input
             value={nameNe}
             onChange={(event) => setNameNe(event.target.value)}
@@ -151,7 +152,7 @@ export function ServiceForm({
       </div>
 
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.summary}</span>
+        <span className="text-caption text-muted">{t.admin.summary}</span>
         <input
           value={summary}
           onChange={(event) => setSummary(event.target.value)}
@@ -160,7 +161,7 @@ export function ServiceForm({
       </label>
 
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.description}</span>
+        <span className="text-caption text-muted">{t.admin.description}</span>
         <textarea
           value={description}
           rows={4}
@@ -171,7 +172,7 @@ export function ServiceForm({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.pricingModel}</span>
+          <span className="text-caption text-muted">{t.admin.pricingModel}</span>
           <select
             value={pricingModel}
             onChange={(event) => setPricingModel(event.target.value)}
@@ -185,7 +186,7 @@ export function ServiceForm({
           </select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.basePrice}</span>
+          <span className="text-caption text-muted">{t.admin.basePrice}</span>
           <input
             value={basePrice}
             inputMode="decimal"
@@ -194,7 +195,7 @@ export function ServiceForm({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.duration}</span>
+          <span className="text-caption text-muted">{t.admin.duration}</span>
           <input
             value={duration}
             inputMode="numeric"
@@ -203,7 +204,7 @@ export function ServiceForm({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.sortOrder}</span>
+          <span className="text-caption text-muted">{t.admin.sortOrder}</span>
           <input
             value={sortOrder}
             inputMode="numeric"
@@ -214,7 +215,7 @@ export function ServiceForm({
       </div>
 
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.inclusions}</span>
+        <span className="text-caption text-muted">{t.admin.inclusions}</span>
         <textarea
           value={inclusions}
           rows={3}
@@ -223,7 +224,7 @@ export function ServiceForm({
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.exclusions}</span>
+        <span className="text-caption text-muted">{t.admin.exclusions}</span>
         <textarea
           value={exclusions}
           rows={3}
@@ -232,7 +233,7 @@ export function ServiceForm({
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.requiredItems}</span>
+        <span className="text-caption text-muted">{t.admin.requiredItems}</span>
         <textarea
           value={requiredItems}
           rows={3}
@@ -248,7 +249,7 @@ export function ServiceForm({
           onChange={(event) => setIsActive(event.target.checked)}
           className="h-5 w-5"
         />
-        <span className="text-body-sm text-ink">{en.admin.active}</span>
+        <span className="text-body-sm text-ink">{t.admin.active}</span>
       </label>
 
       {error ? (
@@ -258,7 +259,7 @@ export function ServiceForm({
       ) : null}
 
       <Button size="sm" disabled={busy || name.trim().length < 2 || summary.trim().length < 2} onClick={() => void submit()}>
-        {busy ? en.admin.saving : en.admin.save}
+        {busy ? t.admin.saving : t.admin.save}
       </Button>
     </Card>
   );

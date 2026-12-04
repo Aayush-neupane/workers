@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
 type Accepted = { bookingId: string; bookingNo: string; completionCode: string };
 
 export function AcceptQuote({ quoteId, proposalId }: { quoteId: string; proposalId: string }) {
+  const t = useDict();
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,14 +32,14 @@ export function AcceptQuote({ quoteId, proposalId }: { quoteId: string; proposal
   if (accepted) {
     return (
       <div className="flex flex-col gap-2 rounded-control border border-line bg-brick-100 p-3">
-        <p className="text-body-sm font-medium text-ink">{en.quotes.accepted}</p>
-        <p className="mono-label">{en.booking.codeTitle}</p>
+        <p className="text-body-sm font-medium text-ink">{t.quotes.accepted}</p>
+        <p className="mono-label">{t.booking.codeTitle}</p>
         <p className="font-mono tabular text-[32px] leading-none tracking-[0.2em] text-ink">
           {accepted.completionCode}
         </p>
-        <p className="text-body-sm text-ink-2">{en.booking.codeBody}</p>
+        <p className="text-body-sm text-ink-2">{t.booking.codeBody}</p>
         <Link href={`/bookings/${accepted.bookingId}`} className={buttonClasses("primary", "sm")}>
-          {en.quotes.viewBooking}
+          {t.quotes.viewBooking}
         </Link>
       </div>
     );
@@ -52,7 +53,7 @@ export function AcceptQuote({ quoteId, proposalId }: { quoteId: string; proposal
         </p>
       ) : null}
       <Button size="sm" disabled={pending} onClick={() => void accept()}>
-        {en.quotes.accept}
+        {t.quotes.accept}
       </Button>
     </div>
   );

@@ -7,7 +7,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { brand } from "@/config/brand";
 import { photos } from "@/config/photos";
 import { breadcrumbJsonLd } from "@/features/catalog/json-ld";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = {
   title: "For pros",
@@ -18,7 +18,8 @@ export const metadata: Metadata = {
 
 const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
 
-export default function ForProsPage() {
+export default async function ForProsPage() {
+  const t = await dict();
   return (
     <div className="flex flex-col">
       <script
@@ -38,8 +39,8 @@ export default function ForProsPage() {
       />
 
       <PageHero
-        title={en.forPros.title}
-        intro={en.forPros.intro}
+        title={t.forPros.title}
+        intro={t.forPros.intro}
         image={photos.forPros}
         imageAlt="Local pros repairing a home together"
         crumbs={[
@@ -49,7 +50,7 @@ export default function ForProsPage() {
       >
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <Link href="/contact" className={buttonClasses("primary", "md")}>
-            {en.forPros.ctaAction}
+            {t.forPros.ctaAction}
           </Link>
           <a href={`tel:+977${brand.supportPhone}`} className={buttonClasses("secondary", "md")}>
             {brand.supportPhone}
@@ -59,13 +60,13 @@ export default function ForProsPage() {
 
       <section className="container-page flex flex-col gap-4 py-10 md:py-16">
         <Card className="reveal flex flex-col gap-2">
-          <h2 className="font-display text-title text-ink">{en.forPros.inviteTitle}</h2>
-          <p className="max-w-[60ch] text-body-sm text-ink-2">{en.forPros.inviteBody}</p>
+          <h2 className="font-display text-title text-ink">{t.forPros.inviteTitle}</h2>
+          <p className="max-w-[60ch] text-body-sm text-ink-2">{t.forPros.inviteBody}</p>
         </Card>
 
-        <h2 className="pt-2 font-display text-title text-ink">{en.forPros.stepsTitle}</h2>
+        <h2 className="pt-2 font-display text-title text-ink">{t.forPros.stepsTitle}</h2>
         <ol className="grid gap-3 md:grid-cols-4">
-          {en.forPros.steps.map((step, index) => (
+          {t.forPros.steps.map((step, index) => (
             <li
               key={step.title}
               className="reveal lift flex flex-col gap-2 rounded-card border border-line bg-surface p-4"
@@ -83,10 +84,10 @@ export default function ForProsPage() {
       <section className="section-lazy border-y border-line bg-surface-2">
         <div className="container-page grid gap-6 py-10 md:grid-cols-2 md:py-14">
           <div className="flex flex-col gap-3">
-            <h2 className="font-display text-title text-ink">{en.forPros.earningsTitle}</h2>
-            <p className="text-body-sm text-ink-2">{en.forPros.earningsBody}</p>
+            <h2 className="font-display text-title text-ink">{t.forPros.earningsTitle}</h2>
+            <p className="text-body-sm text-ink-2">{t.forPros.earningsBody}</p>
             <dl className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
-              {en.forPros.earnings.map((row) => (
+              {t.forPros.earnings.map((row) => (
                 <div key={row.label} className="flex items-center justify-between gap-4 p-4">
                   <dt className="text-body-sm text-muted">{row.label}</dt>
                   <dd className="text-body-sm text-ink">{row.value}</dd>
@@ -96,9 +97,9 @@ export default function ForProsPage() {
           </div>
 
           <div className="flex flex-col gap-3">
-            <h2 className="font-display text-title text-ink">{en.forPros.requirementsTitle}</h2>
+            <h2 className="font-display text-title text-ink">{t.forPros.requirementsTitle}</h2>
             <ul className="flex flex-col gap-2">
-              {en.forPros.requirements.map((requirement) => (
+              {t.forPros.requirements.map((requirement) => (
                 <li
                   key={requirement}
                   className="flex items-start gap-2 rounded-card border border-line bg-surface p-4 text-body-sm text-ink-2"
@@ -117,11 +118,11 @@ export default function ForProsPage() {
 
       <section className="container-page flex flex-col gap-4 py-10 md:py-16">
         <div className="flex max-w-[52rem] flex-col gap-3">
-          <h2 className="font-display text-title text-ink">{en.forPros.contactTitle}</h2>
-          <p className="text-body-sm text-ink-2">{en.forPros.contactBody}</p>
+          <h2 className="font-display text-title text-ink">{t.forPros.contactTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.forPros.contactBody}</p>
           <div className="flex flex-wrap items-center gap-3">
             <Link href="/contact" className={buttonClasses("primary", "md")}>
-              {en.forPros.ctaAction}
+              {t.forPros.ctaAction}
             </Link>
             <a
               href={`tel:+977${brand.supportPhone}`}
@@ -134,10 +135,10 @@ export default function ForProsPage() {
       </section>
 
       <CtaBand
-        title={en.forPros.ctaTitle}
-        body={en.forPros.ctaBody}
+        title={t.forPros.ctaTitle}
+        body={t.forPros.ctaBody}
         href="/contact"
-        label={en.forPros.ctaAction}
+        label={t.forPros.ctaAction}
       />
     </div>
   );

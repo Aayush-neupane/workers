@@ -4,12 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 import type { ReviewQueueItem } from "@/features/reviews/reviews";
 import { formatDateTime } from "@/lib/time";
 
 export function ReviewDecisionCard({ review }: { review: ReviewQueueItem }) {
+  const t = useDict();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export function ReviewDecisionCard({ review }: { review: ReviewQueueItem }) {
 
       {review.text ? <p className="text-body-sm text-ink">{review.text}</p> : null}
       <p className="text-caption text-muted">
-        {en.admin.reviewBy} {review.customerName}
+        {t.admin.reviewBy} {review.customerName}
       </p>
 
       {error ? (
@@ -59,10 +60,10 @@ export function ReviewDecisionCard({ review }: { review: ReviewQueueItem }) {
       ) : null}
       <div className="flex gap-2">
         <Button size="sm" disabled={busy} onClick={() => void decide("approve")}>
-          {en.admin.reviewApprove}
+          {t.admin.reviewApprove}
         </Button>
         <Button variant="danger" size="sm" disabled={busy} onClick={() => void decide("reject")}>
-          {en.admin.reviewReject}
+          {t.admin.reviewReject}
         </Button>
       </div>
     </Card>

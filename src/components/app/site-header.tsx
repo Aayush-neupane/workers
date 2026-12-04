@@ -1,17 +1,11 @@
 import Link from "next/link";
 import { brand } from "@/config/brand";
-import { en } from "@/i18n/en";
 import { HeaderAccountLink } from "@/components/app/header-account-link";
+import { LanguageToggle } from "@/components/app/language-toggle";
 import { MobileNav } from "@/components/app/mobile-nav";
 import { ServicesMenu } from "@/components/app/services-menu";
 import { getHeaderCategories } from "@/features/catalog/header-categories";
-
-const links = [
-  { href: "/services", label: "Services" },
-  { href: "/how-it-works", label: "How it works" },
-  { href: "/for-pros", label: "For pros" },
-  { href: "/contact", label: "Contact" },
-] as const;
+import { dict, locale } from "@/i18n/server";
 
 export async function SiteHeader({
   sticky = true,
@@ -20,7 +14,18 @@ export async function SiteHeader({
   sticky?: boolean;
   withServicesMenu?: boolean;
 }) {
-  const categories = withServicesMenu ? await getHeaderCategories() : [];
+  const [t, current, categories] = await Promise.all([
+    dict(),
+    locale(),
+    withServicesMenu ? getHeaderCategories() : Promise.resolve([]),
+  ]);
+
+  const links = [
+    { href: "/services", label: t.nav.services },
+    { href: "/how-it-works", label: t.footer.howItWorks },
+    { href: "/for-pros", label: t.footer.forPros },
+    { href: "/contact", label: t.footer.contact },
+  ] as const;
 
   return (
     <header
@@ -64,17 +69,18 @@ export async function SiteHeader({
         </nav>
 
         <div className="hidden shrink-0 items-center gap-3 md:flex">
+          <LanguageToggle initial={current} />
           <HeaderAccountLink variant="desktop" />
           <Link
             href="/services"
             prefetch={false}
             className="press inline-flex min-h-11 items-center justify-center rounded-pill bg-brick-100 px-5 text-[15px] font-semibold text-brand-700 transition-colors duration-[var(--motion-fast)] hover:bg-brand-700 hover:text-brick-300"
           >
-            {en.nav.bookService}
+            {t.nav.bookService}
           </Link>
         </div>
 
-        <MobileNav links={links} />
+        <MobileNav links={links} locale={current} />
       </div>
     </header>
   );

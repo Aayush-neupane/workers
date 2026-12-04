@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { LegalDocument } from "@/components/legal/legal-document";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = { title: "Terms of service" };
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const t = await dict();
   return (
     <LegalDocument
-      title={en.legal.termsTitle}
-      intro={en.legal.termsIntro}
-      sections={en.legal.termsSections}
+      title={t.legal.termsTitle}
+      intro={t.legal.termsIntro}
+      sections={t.legal.termsSections}
     />
   );
 }

@@ -19,7 +19,7 @@ import { getAdminSettings } from "@/features/admin/settings";
 import { getBookingForViewer } from "@/features/booking/booking";
 import { isFavorite } from "@/features/favorites/favorites";
 import { STATUS_LABEL_KEYS } from "@/features/booking/state";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { getEnv } from "@/lib/env";
 import { formatNpr } from "@/lib/money";
 import { formatDateTime, formatSlotRange } from "@/lib/time";
@@ -40,6 +40,7 @@ const TONE: Record<string, "neutral" | "accent" | "success" | "info"> = {
 };
 
 export default async function TrackBookingPage({ params }: { params: Params }) {
+  const t = await dict();
   const { id } = await params;
   const actor = await getActor();
   if (!actor) notFound();
@@ -53,12 +54,12 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
       ? await isFavorite(actor.userId, booking.worker.id)
       : false;
   const statusLabel =
-    en.booking.status[STATUS_LABEL_KEYS[booking.status] as keyof typeof en.booking.status];
+    t.booking.status[STATUS_LABEL_KEYS[booking.status] as keyof typeof t.booking.status];
   const settings = await getAdminSettings();
   const env = getEnv();
   const paymentStatusLabel =
-    en.booking.paymentStatusLabels[
-      booking.paymentStatus as keyof typeof en.booking.paymentStatusLabels
+    t.booking.paymentStatusLabels[
+      booking.paymentStatus as keyof typeof t.booking.paymentStatusLabels
     ] ?? booking.paymentStatus;
   const canPayOnline =
     role === "customer" &&
@@ -70,10 +71,10 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
   const pushKey = settings.featureFlags.push ? env.VAPID_PUBLIC_KEY : undefined;
   const paymentMethodLabel =
     booking.paymentMethod === "ESEWA"
-      ? en.booking.paymentEsewa
+      ? t.booking.paymentEsewa
       : booking.paymentMethod === "KHALTI"
-        ? en.booking.paymentKhalti
-        : en.booking.paymentCash;
+        ? t.booking.paymentKhalti
+        : t.booking.paymentCash;
 
   return (
     <div className="flex flex-col">
@@ -89,7 +90,7 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
         }
         actions={
           <Link href="/bookings" className={buttonClasses("secondary", "sm")}>
-            {en.bookings.heading}
+            {t.bookings.heading}
           </Link>
         }
       />
@@ -100,33 +101,33 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
       {booking.status === "AWAITING_WORKER" ? (
         <Card className="flex flex-col gap-1">
           <h2 className="font-display text-heading text-ink">{statusLabel}</h2>
-          <p className="text-body-sm text-ink-2">{en.booking.findingPro}</p>
+          <p className="text-body-sm text-ink-2">{t.booking.findingPro}</p>
           {booking.events.some((event) => event.type === "ESCALATED") ? (
-            <p className="text-body-sm text-ink-2">{en.booking.escalatedNote}</p>
+            <p className="text-body-sm text-ink-2">{t.booking.escalatedNote}</p>
           ) : null}
         </Card>
       ) : null}
 
       {booking.status === "AWAITING_CONFIRMATION" ? (
         <Card className="flex flex-col gap-1 border-brick-300 bg-brick-100">
-          <h2 className="font-display text-heading text-ink">{en.booking.codeWaitingTitle}</h2>
-          <p className="text-body-sm text-ink-2">{en.booking.codeWaitingBody}</p>
+          <h2 className="font-display text-heading text-ink">{t.booking.codeWaitingTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.booking.codeWaitingBody}</p>
         </Card>
       ) : null}
 
       {role === "customer" && booking.reschedule ? (
         <Card className="flex flex-col gap-1 border-brick-300 bg-brick-100">
-          <h2 className="font-display text-heading text-ink">{en.booking.rescheduleTitle}</h2>
+          <h2 className="font-display text-heading text-ink">{t.booking.rescheduleTitle}</h2>
           <p className="text-body-sm text-ink-2">
             {booking.reschedule.requestedByUserId === actor.userId
-              ? en.booking.reschedulePending.replace(
+              ? t.booking.reschedulePending.replace(
                   "{when}",
                   formatSlotRange(
                     new Date(booking.reschedule.slotStart),
                     new Date(booking.reschedule.slotEnd),
                   ),
                 )
-              : en.booking.rescheduleRequestedByPro.replace(
+              : t.booking.rescheduleRequestedByPro.replace(
                   "{when}",
                   formatSlotRange(
                     new Date(booking.reschedule.slotStart),
@@ -137,14 +138,14 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
         </Card>
       ) : role === "customer" && booking.canReschedule ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-display text-heading text-ink">{en.booking.rescheduleTitle}</h2>
+          <h2 className="font-display text-heading text-ink">{t.booking.rescheduleTitle}</h2>
           <RescheduleForm bookingId={booking.id} serviceSlug={booking.service.slug} />
         </Card>
       ) : null}
 
       {booking.worker ? (
         <Card className="flex flex-col gap-1">
-          <p className="mono-label">{en.booking.workerTitle}</p>
+          <p className="mono-label">{t.booking.workerTitle}</p>
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display text-heading text-ink">{booking.worker.name}</h2>
             {booking.worker.ratingCount > 0 ? (
@@ -155,10 +156,10 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
           </div>
           <p className="text-body-sm text-ink-2">
             {booking.worker.completedJobs === 1
-              ? en.booking.workerJobOne
+              ? t.booking.workerJobOne
               : booking.worker.completedJobs > 1
-                ? en.booking.workerJobs.replace("{count}", String(booking.worker.completedJobs))
-                : en.home.trust[1]}
+                ? t.booking.workerJobs.replace("{count}", String(booking.worker.completedJobs))
+                : t.home.trust[1]}
           </p>
           {role === "customer" ? (
             <div className="pt-1">
@@ -169,44 +170,44 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
       ) : null}
 
       <Card className="flex flex-col gap-3">
-        <h2 className="font-display text-heading text-ink">{en.booking.stepSchedule}</h2>
+        <h2 className="font-display text-heading text-ink">{t.booking.stepSchedule}</h2>
         <dl className="flex flex-col gap-2">
           <div className="flex items-start justify-between gap-4">
-            <dt className="text-body-sm text-ink-2">{en.booking.slotLabelFull}</dt>
+            <dt className="text-body-sm text-ink-2">{t.booking.slotLabelFull}</dt>
             <dd className="text-right text-body-sm font-medium text-ink">
               {formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))}
             </dd>
           </div>
           <div className="flex items-start justify-between gap-4">
-            <dt className="text-body-sm text-ink-2">{en.booking.addressTitle}</dt>
+            <dt className="text-body-sm text-ink-2">{t.booking.addressTitle}</dt>
             <dd className="max-w-[65%] text-right text-body-sm font-medium text-ink">
               {booking.addressText}
             </dd>
           </div>
           <div className="flex items-start justify-between gap-4">
-            <dt className="text-body-sm text-ink-2">{en.booking.paymentLabel}</dt>
+            <dt className="text-body-sm text-ink-2">{t.booking.paymentLabel}</dt>
             <dd className="text-right text-body-sm font-medium text-ink">
               {booking.paymentMethod === "CASH"
-                ? en.booking.paymentCash
+                ? t.booking.paymentCash
                 : `${paymentMethodLabel} · ${paymentStatusLabel}`}
             </dd>
           </div>
           {booking.paymentMethod !== "CASH" ? (
             <div className="flex items-start justify-between gap-4">
-              <dt className="text-body-sm text-ink-2">{en.booking.paymentStatus}</dt>
+              <dt className="text-body-sm text-ink-2">{t.booking.paymentStatus}</dt>
               <dd className="text-right text-body-sm font-medium text-ink">{paymentStatusLabel}</dd>
             </div>
           ) : null}
           {booking.discountPaisa > 0 ? (
             <div className="flex items-start justify-between gap-4">
-              <dt className="text-body-sm text-ink-2">{en.booking.rewardsDiscount}</dt>
+              <dt className="text-body-sm text-ink-2">{t.booking.rewardsDiscount}</dt>
               <dd className="text-right text-body-sm font-medium text-success">
                 −{formatNpr(booking.discountPaisa)}
               </dd>
             </div>
           ) : null}
           <div className="flex items-start justify-between gap-4 border-t border-line pt-2">
-            <dt className="text-body font-medium text-ink">{en.booking.totalLabel}</dt>
+            <dt className="text-body font-medium text-ink">{t.booking.totalLabel}</dt>
             <dd className="font-mono tabular text-price text-ink">
               {formatNpr(Math.max(0, booking.estimatePaisa - booking.discountPaisa))}
             </dd>
@@ -219,7 +220,7 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
 
       {canPayOnline ? (
         <Card className="flex flex-col gap-2">
-          <h2 className="font-display text-heading text-ink">{en.booking.payOnlineTitle}</h2>
+          <h2 className="font-display text-heading text-ink">{t.booking.payOnlineTitle}</h2>
           <PayOnline
             bookingId={booking.id}
             amountPaisa={Math.max(0, booking.estimatePaisa - booking.discountPaisa)}
@@ -229,14 +230,14 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
 
       {pushKey && role === "customer" ? (
         <Card className="flex flex-col gap-2">
-          <h2 className="font-display text-heading text-ink">{en.alerts.pushTitle}</h2>
+          <h2 className="font-display text-heading text-ink">{t.alerts.pushTitle}</h2>
           <PushOptIn publicKey={pushKey} />
         </Card>
       ) : null}
 
       {role === "customer" && booking.review ? (
         <Card className="flex flex-col gap-2">
-          <h2 className="font-display text-heading text-ink">{en.booking.reviewYour}</h2>
+          <h2 className="font-display text-heading text-ink">{t.booking.reviewYour}</h2>
           {booking.review.status === "APPROVED" ? (
             <p className="text-[22px] text-gold" aria-label={`${booking.review.rating} / 5`}>
               {"★".repeat(booking.review.rating)}
@@ -248,28 +249,28 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
           ) : (
             <p className="text-body-sm text-ink-2">
               {booking.review.status === "PENDING"
-                ? en.booking.reviewPending
-                : en.booking.reviewRejected}
+                ? t.booking.reviewPending
+                : t.booking.reviewRejected}
             </p>
           )}
         </Card>
       ) : role === "customer" && booking.canReview ? (
         <Card className="flex flex-col gap-2">
-          <h2 className="font-display text-heading text-ink">{en.booking.reviewCardTitle}</h2>
+          <h2 className="font-display text-heading text-ink">{t.booking.reviewCardTitle}</h2>
           <ReviewForm bookingId={booking.id} />
         </Card>
       ) : null}
 
       {booking.photos.length > 0 ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-display text-heading text-ink">{en.booking.photosTitle}</h2>
+          <h2 className="font-display text-heading text-ink">{t.booking.photosTitle}</h2>
           <div className="grid grid-cols-2 gap-3">
             {booking.photos.map((photo) => (
               <figure key={photo.id} className="flex flex-col gap-1">
                 <div className="relative aspect-[4/3] overflow-hidden rounded-card border border-line bg-surface-2">
                   <Image
                     src={photo.url}
-                    alt={photo.kind === "BEFORE" ? en.booking.photosBefore : en.booking.photosAfter}
+                    alt={photo.kind === "BEFORE" ? t.booking.photosBefore : t.booking.photosAfter}
                     fill
                     sizes="(max-width: 640px) 45vw, 20rem"
                     className="object-cover"
@@ -277,7 +278,7 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
                   />
                 </div>
                 <figcaption className="text-caption text-muted">
-                  {photo.kind === "BEFORE" ? en.booking.photosBefore : en.booking.photosAfter}
+                  {photo.kind === "BEFORE" ? t.booking.photosBefore : t.booking.photosAfter}
                 </figcaption>
               </figure>
             ))}
@@ -286,14 +287,14 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
       ) : null}
 
       <Card className="flex flex-col gap-3">
-        <h2 className="font-display text-heading text-ink">{en.booking.timelineTitle}</h2>
+        <h2 className="font-display text-heading text-ink">{t.booking.timelineTitle}</h2>
         <ol className="flex flex-col gap-3">
           {booking.events.map((event, index) => (
             <li key={`${event.type}-${index}`} className="flex gap-3">
               <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-brick-500" />
               <div className="flex flex-col">
                 <span className="text-body-sm font-medium text-ink">
-                  {en.booking.eventLabels[event.type]}
+                  {t.booking.eventLabels[event.type]}
                 </span>
                 <span className="text-caption text-muted">{formatDateTime(new Date(event.createdAt))}</span>
                 {event.note ? <span className="text-caption text-ink-2">{event.note}</span> : null}
@@ -305,10 +306,10 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
 
       {role === "customer" && booking.status === "DISPUTED" ? (
         <Card className="flex flex-col gap-2 border-brick-300 bg-brick-100">
-          <h2 className="font-display text-heading text-ink">{en.booking.reportTitle}</h2>
-          <p className="text-body-sm text-ink-2">{en.booking.reportBody}</p>
+          <h2 className="font-display text-heading text-ink">{t.booking.reportTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.booking.reportBody}</p>
           <Link href="/support" className={buttonClasses("secondary", "sm")}>
-            {en.booking.reportSupportCta}
+            {t.booking.reportSupportCta}
           </Link>
         </Card>
       ) : null}
@@ -318,7 +319,7 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
         <ReportProblem bookingId={booking.id} />
       ) : null}
 
-        <p className="text-caption text-muted">{en.booking.supportNote}</p>
+        <p className="text-caption text-muted">{t.booking.supportNote}</p>
       </div>
     </div>
   );

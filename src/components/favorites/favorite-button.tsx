@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
 export function FavoriteButton({
@@ -12,6 +12,7 @@ export function FavoriteButton({
   workerId: string;
   initialSaved: boolean;
 }) {
+  const t = useDict();
   const router = useRouter();
   const [saved, setSaved] = useState(initialSaved);
   const [busy, setBusy] = useState(false);
@@ -44,7 +45,7 @@ export function FavoriteButton({
       >
         <path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8 3.5 4.9 6.8 4.9c2 0 3.7 1.1 5.2 3 1.5-1.9 3.2-3 5.2-3 3.3 0 5.3 3.1 4.1 6.4-1.8 4.6-9.3 9.2-9.3 9.2Z" />
       </svg>
-      {saved ? en.favorites.saved : en.favorites.save}
+      {saved ? t.favorites.saved : t.favorites.save}
     </button>
   );
 }

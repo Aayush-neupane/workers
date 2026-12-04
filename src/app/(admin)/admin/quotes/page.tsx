@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { pageActor } from "@/features/admin/guard";
 import { listPendingQuoteProposals } from "@/features/quotes/quotes";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 
@@ -16,20 +16,21 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminQuotesPage() {
+  const t = await dict();
   const actor = await pageActor("bookings.view");
-  if (!actor) return <AdminForbidden title={en.admin.quotesTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.quotesTitle} />;
 
   const proposals = await listPendingQuoteProposals();
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="font-display text-display-lg text-ink">{en.admin.quotesTitle}</h1>
-        <p className="text-body-sm text-ink-2">{en.admin.quotesIntro}</p>
+        <h1 className="font-display text-display-lg text-ink">{t.admin.quotesTitle}</h1>
+        <p className="text-body-sm text-ink-2">{t.admin.quotesIntro}</p>
       </div>
 
       {proposals.length === 0 ? (
-        <EmptyState title={en.admin.quotesTitle} body={en.admin.quotesEmpty} />
+        <EmptyState title={t.admin.quotesTitle} body={t.admin.quotesEmpty} />
       ) : (
         <ul className="flex flex-col gap-3">
           {proposals.map((proposal) => (

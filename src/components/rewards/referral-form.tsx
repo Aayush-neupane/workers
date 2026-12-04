@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
 export function ReferralForm({ code }: { code: string }) {
+  const t = useDict();
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [input, setInput] = useState("");
@@ -20,7 +21,7 @@ export function ReferralForm({ code }: { code: string }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError(en.rewards.copyFailed);
+      setError(t.rewards.copyFailed);
     }
   }
 
@@ -35,7 +36,7 @@ export function ReferralForm({ code }: { code: string }) {
       return;
     }
     setInput("");
-    setMessage(en.rewards.redeemDone);
+    setMessage(t.rewards.redeemDone);
     router.refresh();
   }
 
@@ -44,22 +45,22 @@ export function ReferralForm({ code }: { code: string }) {
       <div className="flex items-center gap-2 rounded-control border border-line bg-surface-2 p-3">
         <span className="font-mono text-body font-semibold tracking-wide text-ink">{code}</span>
         <Button variant="secondary" size="sm" className="ml-auto" onClick={() => void copy()}>
-          {copied ? en.rewards.copied : en.rewards.copy}
+          {copied ? t.rewards.copied : t.rewards.copy}
         </Button>
       </div>
 
       <label className="flex flex-col gap-1">
-        <span className="text-body-sm text-ink-2">{en.rewards.redeemLabel}</span>
+        <span className="text-body-sm text-ink-2">{t.rewards.redeemLabel}</span>
         <div className="flex gap-2">
           <input
             value={input}
             maxLength={20}
             onChange={(event) => setInput(event.target.value.toUpperCase())}
-            placeholder={en.rewards.redeemPlaceholder}
+            placeholder={t.rewards.redeemPlaceholder}
             className="min-h-11 flex-1 rounded-control border border-control-line bg-surface px-3 font-mono text-body-sm uppercase text-ink"
           />
           <Button size="sm" disabled={pending || input.trim().length < 4} onClick={() => void redeem()}>
-            {en.rewards.redeem}
+            {t.rewards.redeem}
           </Button>
         </div>
       </label>

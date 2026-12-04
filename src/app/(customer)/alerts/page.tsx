@@ -8,7 +8,8 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getActor } from "@/features/auth/session";
 import { listNotifications } from "@/features/notifications/notifications";
-import { en, fill } from "@/i18n/en";
+import { fill } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { getEnv } from "@/lib/env";
 import { formatDateTime } from "@/lib/time";
 
@@ -16,6 +17,7 @@ export const metadata: Metadata = { title: "Alerts", robots: { index: false, fol
 export const dynamic = "force-dynamic";
 
 export default async function AlertsPage() {
+  const t = await dict();
   const actor = await getActor();
   const notifications = actor ? await listNotifications(actor.userId) : [];
   const unread = notifications.filter((notification) => !notification.readAt).length;
@@ -24,30 +26,30 @@ export default async function AlertsPage() {
   return (
     <div className="flex flex-col">
       <PortalPageHero
-        eyebrow={en.portal.customerEyebrow}
-        title={en.alerts.heading}
-        body={unread > 0 ? fill(en.alerts.unread, { count: unread }) : en.portal.allCaughtUp}
+        eyebrow={t.portal.customerEyebrow}
+        title={t.alerts.heading}
+        body={unread > 0 ? fill(t.alerts.unread, { count: unread }) : t.portal.allCaughtUp}
         actions={unread > 0 ? <MarkAlertsRead /> : null}
       />
       <div className="container-page flex max-w-[860px] flex-col gap-6 py-8">
 
       {!actor ? (
         <EmptyState
-          title={en.account.signIn}
-          body={en.account.signedOut}
-          action={{ href: "/signin", label: en.account.signIn }}
+          title={t.account.signIn}
+          body={t.account.signedOut}
+          action={{ href: "/signin", label: t.account.signIn }}
         />
       ) : (
         <>
           {pushKey ? (
             <Card className="flex flex-col gap-2">
-              <h2 className="font-display text-heading text-ink">{en.alerts.pushTitle}</h2>
+              <h2 className="font-display text-heading text-ink">{t.alerts.pushTitle}</h2>
               <PushOptIn publicKey={pushKey} />
             </Card>
           ) : null}
 
           {notifications.length === 0 ? (
-            <EmptyState title={en.alerts.heading} body={en.alerts.empty} />
+            <EmptyState title={t.alerts.heading} body={t.alerts.empty} />
           ) : (
             <ul className="flex flex-col gap-3">
               {notifications.map((notification) => (
@@ -56,7 +58,7 @@ export default async function AlertsPage() {
                     <Card className="flex flex-col gap-1">
                       <div className="flex items-start justify-between gap-3">
                         <h2 className="font-display text-heading text-ink">{notification.title}</h2>
-                        {notification.readAt ? null : <Badge tone="accent">{en.alerts.new}</Badge>}
+                        {notification.readAt ? null : <Badge tone="accent">{t.alerts.new}</Badge>}
                       </div>
                       <p className="text-body-sm text-ink-2">{notification.body}</p>
                       <time className="text-caption text-muted" dateTime={notification.createdAt}>

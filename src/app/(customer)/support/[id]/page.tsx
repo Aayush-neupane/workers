@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getActor } from "@/features/auth/session";
 import { getCustomerTicket } from "@/features/support/tickets";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatDateTime } from "@/lib/time";
 
 export const metadata: Metadata = {
@@ -18,6 +18,7 @@ export const dynamic = "force-dynamic";
 type Params = Promise<{ id: string }>;
 
 export default async function SupportTicketPage({ params }: { params: Params }) {
+  const t = await dict();
   const actor = await getActor();
   if (!actor) notFound();
 
@@ -28,14 +29,14 @@ export default async function SupportTicketPage({ params }: { params: Params }) 
   return (
     <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
       <Link href="/support" className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
-        {en.support.back}
+        {t.support.back}
       </Link>
 
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-display-lg text-ink">{ticket.subject}</h1>
           <Badge tone={ticket.status === "RESOLVED" ? "success" : "accent"}>
-            {ticket.status === "RESOLVED" ? en.support.statusResolved : en.support.statusOpen}
+            {ticket.status === "RESOLVED" ? t.support.statusResolved : t.support.statusOpen}
           </Badge>
         </div>
         <p className="text-body-sm text-ink-2">
@@ -65,7 +66,7 @@ export default async function SupportTicketPage({ params }: { params: Params }) 
                   rel="noreferrer"
                   className="self-start text-body-sm text-ink underline underline-offset-4"
                 >
-                  {en.support.attachment}
+                  {t.support.attachment}
                 </a>
               ) : null}
             </li>

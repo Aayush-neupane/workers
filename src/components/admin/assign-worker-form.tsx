@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
 export function AssignWorkerForm({
@@ -13,6 +13,7 @@ export function AssignWorkerForm({
   bookingId: string;
   workers: { id: string; name: string }[];
 }) {
+  const t = useDict();
   const router = useRouter();
   const [workerId, setWorkerId] = useState(workers[0]?.id ?? "");
   const [note, setNote] = useState("");
@@ -41,7 +42,7 @@ export function AssignWorkerForm({
   return (
     <div className="flex flex-col gap-2">
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.selectWorker}</span>
+        <span className="text-caption text-muted">{t.admin.selectWorker}</span>
         <select
           value={workerId}
           onChange={(event) => setWorkerId(event.target.value)}
@@ -56,7 +57,7 @@ export function AssignWorkerForm({
       </label>
 
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.note}</span>
+        <span className="text-caption text-muted">{t.admin.note}</span>
         <input
           value={note}
           maxLength={200}
@@ -72,7 +73,7 @@ export function AssignWorkerForm({
       ) : null}
 
       <Button size="sm" disabled={pending || !workerId} onClick={() => void submit()}>
-        {en.admin.assign}
+        {t.admin.assign}
       </Button>
     </div>
   );

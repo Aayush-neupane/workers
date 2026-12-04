@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 import { formatNpr, paisaToRupees, parseRupeesToPaisa } from "@/lib/money";
 
@@ -19,6 +19,7 @@ export function SettlementCard({
   openPaisa: number;
   rows: number;
 }) {
+  const t = useDict();
   const router = useRouter();
   const [amount, setAmount] = useState(paisaToRupees(openPaisa));
   const [note, setNote] = useState("");
@@ -57,18 +58,18 @@ export function SettlementCard({
         <div className="flex flex-col gap-0.5">
           <h3 className="font-display text-heading text-ink">{name}</h3>
           <p className="text-caption text-muted">
-            {rows} {en.admin.tableRows.toLowerCase()} · {en.admin.tableOpen}
+            {rows} {t.admin.tableRows.toLowerCase()} · {t.admin.tableOpen}
           </p>
         </div>
         <span className="font-mono tabular text-price text-ink">{formatNpr(openPaisa)}</span>
       </div>
 
       {done ? (
-        <p className="text-body-sm text-success">{en.admin.settleDone}</p>
+        <p className="text-body-sm text-success">{t.admin.settleDone}</p>
       ) : (
         <>
           <label className="flex flex-col gap-1">
-            <span className="text-caption text-muted">{en.admin.amountLabel}</span>
+            <span className="text-caption text-muted">{t.admin.amountLabel}</span>
             <input
               value={amount}
               inputMode="decimal"
@@ -77,7 +78,7 @@ export function SettlementCard({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-caption text-muted">{en.admin.settleNote}</span>
+            <span className="text-caption text-muted">{t.admin.settleNote}</span>
             <input
               value={note}
               maxLength={300}
@@ -91,7 +92,7 @@ export function SettlementCard({
             </p>
           ) : null}
           <Button size="sm" disabled={busy || note.trim().length < 5} onClick={() => void submit()}>
-            {en.admin.settleAction}
+            {t.admin.settleAction}
           </Button>
         </>
       )}

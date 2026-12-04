@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { getActor } from "@/features/auth/session";
 import { listCustomerBookings } from "@/features/booking/booking";
 import { listCustomerTickets } from "@/features/support/tickets";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatDateTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -20,20 +20,21 @@ export const metadata: Metadata = {
 };
 
 export default async function SupportPage() {
+  const t = await dict();
   const actor = await getActor();
   if (!actor) {
     return (
       <div className="flex flex-col">
         <PortalPageHero
-          eyebrow={en.portal.customerEyebrow}
-          title={en.support.title}
-          body={en.account.signedOut}
+          eyebrow={t.portal.customerEyebrow}
+          title={t.support.title}
+          body={t.account.signedOut}
         />
         <div className="container-page max-w-[34rem] py-8">
           <Card className="flex flex-col gap-3">
-            <p className="text-body text-ink-2">{en.account.signedOut}</p>
+            <p className="text-body text-ink-2">{t.account.signedOut}</p>
             <Link href="/signin" className={buttonClasses("primary", "md") + " self-start"}>
-              {en.account.signIn}
+              {t.account.signIn}
             </Link>
           </Card>
         </div>
@@ -49,13 +50,13 @@ export default async function SupportPage() {
   return (
     <div className="flex flex-col">
       <PortalPageHero
-        eyebrow={en.portal.customerEyebrow}
-        title={en.support.title}
-        body={en.support.intro}
+        eyebrow={t.portal.customerEyebrow}
+        title={t.support.title}
+        body={t.support.intro}
       />
       <div className="container-page flex max-w-[42rem] flex-col gap-6 py-8">
       <Card className="flex flex-col gap-4">
-        <h2 className="font-display text-heading text-ink">{en.support.newTitle}</h2>
+        <h2 className="font-display text-heading text-ink">{t.support.newTitle}</h2>
         <SupportTicketForm
           bookings={bookings.map((booking) => ({
             id: booking.id,
@@ -65,9 +66,9 @@ export default async function SupportPage() {
       </Card>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-heading text-ink">{en.support.listTitle}</h2>
+        <h2 className="font-display text-heading text-ink">{t.support.listTitle}</h2>
         {tickets.length === 0 ? (
-          <EmptyState title={en.support.listTitle} body={en.support.empty} />
+          <EmptyState title={t.support.listTitle} body={t.support.empty} />
         ) : (
           <ul className="flex flex-col gap-3">
             {tickets.map((ticket) => (
@@ -77,12 +78,12 @@ export default async function SupportPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-display text-heading text-ink">{ticket.subject}</h3>
                       <Badge tone={ticket.status === "RESOLVED" ? "success" : "accent"}>
-                        {ticket.status === "RESOLVED" ? en.support.statusResolved : en.support.statusOpen}
+                        {ticket.status === "RESOLVED" ? t.support.statusResolved : t.support.statusOpen}
                       </Badge>
                     </div>
                     <p className="text-body-sm text-ink-2">
                       {ticket.bookingNo ? `${ticket.bookingNo} · ` : ""}
-                      {ticket.messageCount} {en.support.messages} ·{" "}
+                      {ticket.messageCount} {t.support.messages} ·{" "}
                       {formatDateTime(new Date(ticket.updatedAt))}
                     </p>
                   </Card>

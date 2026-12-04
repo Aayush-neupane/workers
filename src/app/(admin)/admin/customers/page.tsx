@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { pageActor } from "@/features/admin/guard";
 import { listAdminCustomers } from "@/features/admin/customers";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = { title: "Customers", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -15,48 +15,49 @@ export const dynamic = "force-dynamic";
 type Search = Promise<{ q?: string }>;
 
 export default async function AdminCustomersPage({ searchParams }: { searchParams: Search }) {
+  const t = await dict();
   const actor = await pageActor("customers.view");
-  if (!actor) return <AdminForbidden title={en.admin.customersTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.customersTitle} />;
 
   const { q } = await searchParams;
   const customers = await listAdminCustomers(q ?? "");
 
   return (
     <div className="flex flex-col gap-6">
-      <AdminPageHeader title={en.admin.customersTitle} intro={en.admin.customersIntro} />
+      <AdminPageHeader title={t.admin.customersTitle} intro={t.admin.customersIntro} />
 
       <form role="search" method="get" className="flex gap-2">
         <label htmlFor="customer-search" className="sr-only">
-          {en.admin.customersSearch}
+          {t.admin.customersSearch}
         </label>
         <input
           id="customer-search"
           type="search"
           name="q"
           defaultValue={q ?? ""}
-          placeholder={en.admin.customersSearch}
+          placeholder={t.admin.customersSearch}
           className="min-h-11 min-w-0 flex-1 rounded-control border border-control-line bg-surface px-3 text-body-sm text-ink placeholder:text-muted"
         />
         <button
           type="submit"
           className="inline-flex min-h-11 items-center justify-center rounded-pill bg-brand-700 px-5 text-body-sm font-semibold text-brick-300"
         >
-          {en.admin.searchLabel}
+          {t.admin.searchLabel}
         </button>
       </form>
 
       {customers.length === 0 ? (
-        <EmptyState title={en.admin.customersTitle} body={en.admin.customersEmpty} />
+        <EmptyState title={t.admin.customersTitle} body={t.admin.customersEmpty} />
       ) : (
         <>
-          <Table label={en.admin.customersTitle}>
+          <Table label={t.admin.customersTitle}>
             <thead>
               <tr>
-                <Th>{en.admin.tableCustomer}</Th>
-                <Th>{en.admin.tablePhone}</Th>
-                <Th right>{en.admin.tableBookings}</Th>
-                <Th right>{en.admin.tablePoints}</Th>
-                <Th right>{en.admin.tableOpenTickets}</Th>
+                <Th>{t.admin.tableCustomer}</Th>
+                <Th>{t.admin.tablePhone}</Th>
+                <Th right>{t.admin.tableBookings}</Th>
+                <Th right>{t.admin.tablePoints}</Th>
+                <Th right>{t.admin.tableOpenTickets}</Th>
               </tr>
             </thead>
             <tbody>

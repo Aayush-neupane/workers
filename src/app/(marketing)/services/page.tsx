@@ -7,19 +7,21 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { buttonClasses } from "@/components/ui/button";
 import { serviceQuerySchema } from "@/contracts/catalog";
 import { listCategories, searchServices } from "@/features/catalog/catalog";
-import { en, fill } from "@/i18n/en";
+import { fill } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Services",
-  description: en.catalog.intro,
+  description: "Fixed prices, verified pros, cash on completion.",
   alternates: { canonical: "/services" },
 };
 
 type SearchParams = Promise<{ q?: string; category?: string }>;
 
 export default async function ServicesPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await dict();
   const params = await searchParams;
   const parsed = serviceQuerySchema.safeParse(params);
   const query = parsed.success ? (parsed.data.q ?? "") : "";
@@ -40,7 +42,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Sea
             <ol className="flex flex-wrap items-center gap-2">
               <li>
                 <Link href="/" className="inline-flex min-h-11 items-center px-2 -mx-2 underline underline-offset-4">
-                  {en.breadcrumb.home}
+                  {t.breadcrumb.home}
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
@@ -49,10 +51,10 @@ export default async function ServicesPage({ searchParams }: { searchParams: Sea
           </nav>
           <div className="flex flex-col gap-2">
             <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
-              {activeCategory ? `${activeCategory.name} in Damak` : en.catalog.title}
+              {activeCategory ? `${activeCategory.name} in Damak` : t.catalog.title}
             </h1>
             <p className="max-w-[52ch] text-body text-ink-2">
-              {activeCategory ? activeCategory.summary : en.catalog.intro}
+              {activeCategory ? activeCategory.summary : t.catalog.intro}
             </p>
           </div>
           <div className="max-w-[560px]">
@@ -65,21 +67,21 @@ export default async function ServicesPage({ searchParams }: { searchParams: Sea
         <CategoryChipRow categories={categories} activeSlug={categorySlug} />
 
         <p aria-live="polite" className="text-body-sm text-muted">
-          {fill(en.catalog.resultCount, { count: services.length })}
+          {fill(t.catalog.resultCount, { count: services.length })}
         </p>
 
         {services.length === 0 ? (
           <div className="flex max-w-[38rem] flex-col gap-4">
             <EmptyState
-              title={fill(en.catalog.noResultsTitle, { query: query || "that search" })}
-              body={en.catalog.noResultsBody}
+              title={fill(t.catalog.noResultsTitle, { query: query || "that search" })}
+              body={t.catalog.noResultsBody}
             />
             <div className="flex flex-wrap gap-3">
               <Link href="/services" className={buttonClasses("secondary", "sm")}>
-                {en.catalog.clearSearch}
+                {t.catalog.clearSearch}
               </Link>
               <Link href="/" className={buttonClasses("ghost", "sm")}>
-                {en.catalog.browseCategories}
+                {t.catalog.browseCategories}
               </Link>
             </div>
           </div>

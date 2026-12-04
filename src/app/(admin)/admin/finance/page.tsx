@@ -16,7 +16,7 @@ import {
 } from "@/features/admin/finance";
 import { pageActor } from "@/features/admin/guard";
 import { can } from "@/features/admin/permissions";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 import { formatDateTime, formatDay } from "@/lib/time";
 
@@ -24,8 +24,9 @@ export const metadata: Metadata = { title: "Finance", robots: { index: false, fo
 export const dynamic = "force-dynamic";
 
 export default async function AdminFinancePage() {
+  const t = await dict();
   const actor = await pageActor("finance.view");
-  if (!actor) return <AdminForbidden title={en.admin.financeTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.financeTitle} />;
 
   const [balances, ledger, settlements, reconciliation, payouts] = await Promise.all([
     listOpenBalances(),
@@ -39,15 +40,15 @@ export default async function AdminFinancePage() {
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader
-        title={en.admin.financeTitle}
-        intro={en.admin.financeIntro}
-        action={{ href: "/api/v1/admin/finance/export", label: en.admin.exportCsv }}
+        title={t.admin.financeTitle}
+        intro={t.admin.financeIntro}
+        action={{ href: "/api/v1/admin/finance/export", label: t.admin.exportCsv }}
       />
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-title text-ink">{en.admin.openBalanceTitle}</h2>
+        <h2 className="font-display text-title text-ink">{t.admin.openBalanceTitle}</h2>
         {balances.length === 0 ? (
-          <EmptyState title={en.admin.openBalanceTitle} body={en.admin.openBalanceEmpty} />
+          <EmptyState title={t.admin.openBalanceTitle} body={t.admin.openBalanceEmpty} />
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {balances.map((balance) =>
@@ -64,7 +65,7 @@ export default async function AdminFinancePage() {
                   <h3 className="font-display text-heading text-ink">{balance.name}</h3>
                   <p className="font-mono tabular text-price text-ink">{formatNpr(balance.openPaisa)}</p>
                   <p className="text-caption text-muted">
-                    {balance.rows} {en.admin.tableRows.toLowerCase()}
+                    {balance.rows} {t.admin.tableRows.toLowerCase()}
                     {balance.oldestAt ? ` · ${formatDateTime(new Date(balance.oldestAt))}` : ""}
                   </p>
                 </Card>
@@ -73,25 +74,25 @@ export default async function AdminFinancePage() {
           </div>
         )}
         {canSettle && balances.length > 0 ? (
-          <p className="max-w-[70ch] text-caption text-muted">{en.admin.settleIntro}</p>
+          <p className="max-w-[70ch] text-caption text-muted">{t.admin.settleIntro}</p>
         ) : null}
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-title text-ink">{en.admin.ledgerTitle}</h2>
+        <h2 className="font-display text-title text-ink">{t.admin.ledgerTitle}</h2>
         {ledger.length === 0 ? (
-          <EmptyState title={en.admin.ledgerTitle} body={en.admin.ledgerEmpty} />
+          <EmptyState title={t.admin.ledgerTitle} body={t.admin.ledgerEmpty} />
         ) : (
           <>
-            <Table label={en.admin.ledgerTitle}>
+            <Table label={t.admin.ledgerTitle}>
               <thead>
                 <tr>
-                  <Th>{en.admin.tableBooking}</Th>
-                  <Th>{en.admin.tablePro}</Th>
-                  <Th right>{en.admin.detailAmount}</Th>
-                  <Th right>{en.admin.detailCommission}</Th>
-                  <Th>{en.admin.tableStatus}</Th>
-                  <Th>{en.admin.auditWhen}</Th>
+                  <Th>{t.admin.tableBooking}</Th>
+                  <Th>{t.admin.tablePro}</Th>
+                  <Th right>{t.admin.detailAmount}</Th>
+                  <Th right>{t.admin.detailCommission}</Th>
+                  <Th>{t.admin.tableStatus}</Th>
+                  <Th>{t.admin.auditWhen}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -114,7 +115,7 @@ export default async function AdminFinancePage() {
                     </Td>
                     <Td>
                       <Badge tone={entry.isSettled ? "success" : "accent"}>
-                        {entry.isSettled ? en.admin.ledgerSettled : en.admin.ledgerOpen}
+                        {entry.isSettled ? t.admin.ledgerSettled : t.admin.ledgerOpen}
                       </Badge>
                     </Td>
                     <Td>{formatDateTime(new Date(entry.createdAt))}</Td>
@@ -139,7 +140,7 @@ export default async function AdminFinancePage() {
                       {formatNpr(entry.grossPaisa)}
                     </span>
                     <Badge tone={entry.isSettled ? "success" : "accent"}>
-                      {entry.isSettled ? en.admin.ledgerSettled : en.admin.ledgerOpen}
+                      {entry.isSettled ? t.admin.ledgerSettled : t.admin.ledgerOpen}
                     </Badge>
                   </p>
                 </li>
@@ -150,20 +151,20 @@ export default async function AdminFinancePage() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-title text-ink">{en.admin.cashTitle}</h2>
-        <p className="max-w-[70ch] text-body-sm text-ink-2">{en.admin.cashIntro}</p>
+        <h2 className="font-display text-title text-ink">{t.admin.cashTitle}</h2>
+        <p className="max-w-[70ch] text-body-sm text-ink-2">{t.admin.cashIntro}</p>
         {reconciliation.length === 0 ? (
-          <EmptyState title={en.admin.cashTitle} body={en.admin.cashEmpty} />
+          <EmptyState title={t.admin.cashTitle} body={t.admin.cashEmpty} />
         ) : (
           <>
-            <Table label={en.admin.cashTitle}>
+            <Table label={t.admin.cashTitle}>
               <thead>
                 <tr>
-                  <Th>{en.admin.cashDate}</Th>
-                  <Th right>{en.admin.cashJobs}</Th>
-                  <Th right>{en.admin.detailAmount}</Th>
-                  <Th right>{en.admin.detailCommission}</Th>
-                  <Th right>{en.admin.cashNet}</Th>
+                  <Th>{t.admin.cashDate}</Th>
+                  <Th right>{t.admin.cashJobs}</Th>
+                  <Th right>{t.admin.detailAmount}</Th>
+                  <Th right>{t.admin.detailCommission}</Th>
+                  <Th right>{t.admin.cashNet}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -195,7 +196,7 @@ export default async function AdminFinancePage() {
                     {day.jobs} jobs · {formatNpr(day.grossPaisa)} · fee {formatNpr(day.commissionPaisa)}
                   </p>
                   <p className="text-caption text-muted">
-                    {en.admin.cashNet}: {formatNpr(day.netPaisa)}
+                    {t.admin.cashNet}: {formatNpr(day.netPaisa)}
                   </p>
                 </li>
               ))}
@@ -205,21 +206,21 @@ export default async function AdminFinancePage() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-title text-ink">{en.admin.payoutsTitle}</h2>
-        <p className="max-w-[70ch] text-body-sm text-ink-2">{en.admin.payoutsIntro}</p>
+        <h2 className="font-display text-title text-ink">{t.admin.payoutsTitle}</h2>
+        <p className="max-w-[70ch] text-body-sm text-ink-2">{t.admin.payoutsIntro}</p>
         {payouts.length === 0 ? (
-          <EmptyState title={en.admin.payoutsTitle} body={en.admin.payoutsEmpty} />
+          <EmptyState title={t.admin.payoutsTitle} body={t.admin.payoutsEmpty} />
         ) : (
           <>
-            <Table label={en.admin.payoutsTitle}>
+            <Table label={t.admin.payoutsTitle}>
               <thead>
                 <tr>
-                  <Th>{en.admin.payoutsPro}</Th>
-                  <Th right>{en.admin.payoutsJobs}</Th>
-                  <Th right>{en.admin.payoutsGross}</Th>
-                  <Th right>{en.admin.payoutsCommission}</Th>
-                  <Th right>{en.admin.payoutsNet}</Th>
-                  <Th right>{en.admin.payoutsOnline}</Th>
+                  <Th>{t.admin.payoutsPro}</Th>
+                  <Th right>{t.admin.payoutsJobs}</Th>
+                  <Th right>{t.admin.payoutsGross}</Th>
+                  <Th right>{t.admin.payoutsCommission}</Th>
+                  <Th right>{t.admin.payoutsNet}</Th>
+                  <Th right>{t.admin.payoutsOnline}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -265,19 +266,19 @@ export default async function AdminFinancePage() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-title text-ink">{en.admin.settlementsTitle}</h2>
+        <h2 className="font-display text-title text-ink">{t.admin.settlementsTitle}</h2>
         {settlements.length === 0 ? (
-          <EmptyState title={en.admin.settlementsTitle} body={en.admin.settlementsEmpty} />
+          <EmptyState title={t.admin.settlementsTitle} body={t.admin.settlementsEmpty} />
         ) : (
           <>
-            <Table label={en.admin.settlementsTitle}>
+            <Table label={t.admin.settlementsTitle}>
               <thead>
                 <tr>
-                  <Th>{en.admin.settlementPro}</Th>
-                  <Th right>{en.admin.settlementAmount}</Th>
-                  <Th right>{en.admin.settlementRows}</Th>
-                  <Th>{en.admin.settlementNote}</Th>
-                  <Th>{en.admin.auditWhen}</Th>
+                  <Th>{t.admin.settlementPro}</Th>
+                  <Th right>{t.admin.settlementAmount}</Th>
+                  <Th right>{t.admin.settlementRows}</Th>
+                  <Th>{t.admin.settlementNote}</Th>
+                  <Th>{t.admin.auditWhen}</Th>
                 </tr>
               </thead>
               <tbody>

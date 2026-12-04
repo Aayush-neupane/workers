@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -36,6 +36,7 @@ function getOnline() {
 }
 
 export function PwaManager() {
+  const t = useDict();
   const online = useSyncExternalStore(subscribeOnline, getOnline, () => true);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const [dismissed, setDismissed] = useState(initiallyDismissed);
@@ -92,22 +93,22 @@ export function PwaManager() {
           role="status"
           className="fixed inset-x-0 bottom-0 z-50 bg-ink px-4 py-2 text-center text-caption text-surface"
         >
-          {en.pwa.offline}
+          {t.pwa.offline}
         </p>
       ) : null}
       {installEvent && !dismissed ? (
         <div className="fixed inset-x-0 bottom-16 z-50 px-4 md:bottom-6">
           <div className="mx-auto flex w-full max-w-[42rem] items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-[0_18px_40px_-24px_rgba(7,52,74,0.55)]">
             <div className="flex min-w-0 flex-1 flex-col">
-              <p className="text-body-sm font-semibold text-ink">{en.pwa.install}</p>
-              <p className="text-caption text-ink-2">{en.pwa.installBody}</p>
+              <p className="text-body-sm font-semibold text-ink">{t.pwa.install}</p>
+              <p className="text-caption text-ink-2">{t.pwa.installBody}</p>
             </div>
             <button
               type="button"
               onClick={() => void install()}
               className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-pill bg-brand-700 px-4 text-[14px] font-semibold text-brick-300"
             >
-              {en.pwa.install}
+              {t.pwa.install}
             </button>
             <button
               type="button"

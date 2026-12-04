@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { CategoryIcon } from "@/components/app/category-icon";
 import { Reveal } from "@/components/marketing/reveal";
-import { en, fill } from "@/i18n/en";
+import { fill } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 
 export type ShowcaseService = {
   slug: string;
@@ -27,6 +28,7 @@ export type ShowcaseCategory = {
  * cards. Tab state is local; the cards themselves are plain links.
  */
 export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[] }) {
+  const t = useDict();
   const [activeSlug, setActiveSlug] = useState(categories[0]?.slug ?? "");
   const active = categories.find((category) => category.slug === activeSlug) ?? categories[0];
 
@@ -71,10 +73,10 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
         <Reveal>
           <div className="flex flex-col items-center gap-3 text-center">
             <h2 className="max-w-[20ch] text-[32px] leading-[1.12] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
-              {en.home.categoryTitleLead}{" "}
-              <span className="text-brick-600">{en.home.categoryTitleAccent}</span>
+              {t.home.categoryTitleLead}{" "}
+              <span className="text-brick-600">{t.home.categoryTitleAccent}</span>
             </h2>
-            <p className="max-w-[52ch] text-body text-ink-2">{en.home.categoryIntro}</p>
+            <p className="max-w-[52ch] text-body text-ink-2">{t.home.categoryIntro}</p>
           </div>
         </Reveal>
 
@@ -176,7 +178,7 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
                 </svg>
               </span>
               <span className="mt-3 text-[16px] leading-[1.3] font-semibold text-ink">
-                {en.home.searchAction}
+                {t.home.searchAction}
               </span>
             </Link>
           ) : null}
@@ -197,7 +199,7 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
             </span>
             <span className="relative flex items-end justify-between gap-3">
               <span className="text-[17px] leading-[1.3] font-semibold text-white">
-                {fill(en.home.exploreAll, { category: active.name })}
+                {fill(t.home.exploreAll, { category: active.name })}
               </span>
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-brick-300 transition-transform duration-200 group-hover:translate-x-0.5">
                 <svg

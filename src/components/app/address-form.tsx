@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { postJson } from "@/lib/client-api";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 
 const WARDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -18,6 +18,7 @@ const emptyForm = {
 };
 
 export function AddressForm() {
+  const t = useDict();
   const router = useRouter();
   const prefix = useId();
   const [form, setForm] = useState(emptyForm);
@@ -67,17 +68,17 @@ export function AddressForm() {
       }}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field id={id("label")} label={en.address.label} error={fieldErrors.label?.[0]}>
+        <Field id={id("label")} label={t.address.label} error={fieldErrors.label?.[0]}>
           <input
             id={id("label")}
             value={form.label}
             onChange={(event) => update("label", event.target.value)}
-            placeholder={en.address.labelPlaceholder}
+            placeholder={t.address.labelPlaceholder}
             className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
           />
         </Field>
 
-        <Field id={id("contactName")} label={en.address.contactName} error={fieldErrors.contactName?.[0]}>
+        <Field id={id("contactName")} label={t.address.contactName} error={fieldErrors.contactName?.[0]}>
           <input
             id={id("contactName")}
             value={form.contactName}
@@ -87,26 +88,26 @@ export function AddressForm() {
           />
         </Field>
 
-        <Field id={id("contactPhone")} label={en.address.contactPhone} error={fieldErrors.contactPhone?.[0]}>
+        <Field id={id("contactPhone")} label={t.address.contactPhone} error={fieldErrors.contactPhone?.[0]}>
           <input
             id={id("contactPhone")}
             value={form.contactPhone}
             onChange={(event) => update("contactPhone", event.target.value)}
             inputMode="numeric"
             autoComplete="tel"
-            placeholder={en.auth.phonePlaceholder}
+            placeholder={t.auth.phonePlaceholder}
             className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
           />
         </Field>
 
-        <Field id={id("ward")} label={en.address.ward} error={fieldErrors.ward?.[0]}>
+        <Field id={id("ward")} label={t.address.ward} error={fieldErrors.ward?.[0]}>
           <select
             id={id("ward")}
             value={form.ward}
             onChange={(event) => update("ward", event.target.value)}
             className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
           >
-            <option value="">{en.address.wardPlaceholder}</option>
+            <option value="">{t.address.wardPlaceholder}</option>
             {WARDS.map((ward) => (
               <option key={ward} value={ward}>
                 Ward {ward}
@@ -115,7 +116,7 @@ export function AddressForm() {
           </select>
         </Field>
 
-        <Field id={id("street")} label={en.address.street} error={fieldErrors.street?.[0]}>
+        <Field id={id("street")} label={t.address.street} error={fieldErrors.street?.[0]}>
           <input
             id={id("street")}
             value={form.street}
@@ -124,7 +125,7 @@ export function AddressForm() {
           />
         </Field>
 
-        <Field id={id("landmark")} label={en.address.landmark} error={fieldErrors.landmark?.[0]}>
+        <Field id={id("landmark")} label={t.address.landmark} error={fieldErrors.landmark?.[0]}>
           <input
             id={id("landmark")}
             value={form.landmark}
@@ -134,7 +135,7 @@ export function AddressForm() {
         </Field>
       </div>
 
-      <p className="text-caption text-muted">{en.address.serviceAreaNote}</p>
+      <p className="text-caption text-muted">{t.address.serviceAreaNote}</p>
 
       <label className="flex min-h-11 items-center gap-3 text-body-sm text-ink">
         <input
@@ -143,7 +144,7 @@ export function AddressForm() {
           onChange={(event) => update("isDefault", event.target.checked)}
           className="size-6 accent-[var(--brand-700)]"
         />
-        {en.address.makeDefault}
+        {t.address.makeDefault}
       </label>
 
       {error ? (
@@ -157,7 +158,7 @@ export function AddressForm() {
         disabled={busy}
         className="min-h-12 self-start rounded-control bg-brand-700 px-6 text-body font-medium text-white disabled:opacity-60"
       >
-        {busy ? en.address.saving : en.address.save}
+        {busy ? t.address.saving : t.address.save}
       </button>
     </form>
   );

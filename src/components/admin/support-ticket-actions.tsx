@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
 export function SupportTicketActions({
@@ -13,6 +13,7 @@ export function SupportTicketActions({
   ticketId: string;
   resolved: boolean;
 }) {
+  const t = useDict();
   const router = useRouter();
   const [reply, setReply] = useState("");
   const [note, setNote] = useState("");
@@ -53,18 +54,18 @@ export function SupportTicketActions({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.ticketReply}</span>
+          <span className="text-caption text-muted">{t.admin.ticketReply}</span>
           <textarea
             value={reply}
             rows={4}
             maxLength={2000}
-            placeholder={en.admin.ticketReplyPlaceholder}
+            placeholder={t.admin.ticketReplyPlaceholder}
             onChange={(event) => setReply(event.target.value)}
             className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          {en.admin.cannedReplies.map((canned, index) => (
+          {t.admin.cannedReplies.map((canned, index) => (
             <button
               key={canned}
               type="button"
@@ -72,19 +73,19 @@ export function SupportTicketActions({
               aria-label={canned}
               className="min-h-11 rounded-control border border-line bg-surface-2 px-2.5 text-caption text-ink-2"
             >
-              {`${en.admin.ticketReply} ${index + 1}`}
+              {`${t.admin.ticketReply} ${index + 1}`}
             </button>
           ))}
         </div>
         <Button size="sm" disabled={busy !== null || reply.trim().length === 0} onClick={() => void sendReply()}>
-          {en.admin.ticketSend}
+          {t.admin.ticketSend}
         </Button>
       </div>
 
       {!resolved ? (
         <div className="flex flex-col gap-2 border-t border-line pt-4">
           <label className="flex flex-col gap-1">
-            <span className="text-caption text-muted">{en.admin.ticketResolveNote}</span>
+            <span className="text-caption text-muted">{t.admin.ticketResolveNote}</span>
             <input
               value={note}
               maxLength={300}
@@ -93,7 +94,7 @@ export function SupportTicketActions({
             />
           </label>
           <Button size="sm" variant="secondary" disabled={busy !== null || note.trim().length < 5} onClick={() => void resolve()}>
-            {en.admin.ticketResolve}
+            {t.admin.ticketResolve}
           </Button>
         </div>
       ) : null}

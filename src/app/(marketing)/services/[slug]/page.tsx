@@ -11,7 +11,7 @@ import { getServiceBySlug, searchServices } from "@/features/catalog/catalog";
 import { getAdminSettings } from "@/features/admin/settings";
 import { getServiceReviewSummary } from "@/features/reviews/reviews";
 import { formatDuration } from "@/lib/money";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const revalidate = 300;
 
@@ -40,6 +40,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default async function ServiceDetailPage({ params }: { params: Params }) {
+  const t = await dict();
   const { slug } = await params;
   const service = await getServiceBySlug(slug);
   if (!service) notFound();
@@ -50,12 +51,12 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
     settings.featureFlags.quotes &&
     (service.pricingModel === "INSPECTION_QUOTE" || service.pricingModel === "CUSTOM_QUOTE");
   const ctaHref = isQuote ? `/quotes/new?service=${service.slug}` : `/book/${service.slug}`;
-  const ctaLabel = isQuote ? en.service.requestQuote : en.service.book;
-  const ctaNote = isQuote ? en.service.quoteNote : en.service.priceNote;
+  const ctaLabel = isQuote ? t.service.requestQuote : t.service.book;
+  const ctaNote = isQuote ? t.service.quoteNote : t.service.priceNote;
   const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
   const crumbs = [
-    { name: en.breadcrumb.home, path: "/" },
-    { name: en.breadcrumb.services, path: "/services" },
+    { name: t.breadcrumb.home, path: "/" },
+    { name: t.breadcrumb.services, path: "/services" },
     { name: service.name, path: `/services/${service.slug}` },
   ];
 
@@ -74,13 +75,13 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
         <ol className="flex flex-wrap items-center gap-2">
           <li>
             <Link href="/" className="underline underline-offset-4">
-              {en.breadcrumb.home}
+              {t.breadcrumb.home}
             </Link>
           </li>
           <li aria-hidden="true">/</li>
           <li>
             <Link href="/services" className="underline underline-offset-4">
-              {en.breadcrumb.services}
+              {t.breadcrumb.services}
             </Link>
           </li>
           <li aria-hidden="true">/</li>
@@ -107,19 +108,19 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
             <div className="flex flex-wrap items-center gap-3">
               <Price paisa={service.basePricePaisa} pricingModel={service.pricingModel} size="lg" />
               <Badge tone="info">
-                {en.service.duration} {formatDuration(service.durationMinutes)}
+                {t.service.duration} {formatDuration(service.durationMinutes)}
               </Badge>
               <Rating value={reviews.average} count={reviews.count} />
             </div>
           </header>
 
           <section className="flex flex-col gap-2">
-            <h2 className="font-display text-heading text-ink">{en.service.aboutTitle}</h2>
+            <h2 className="font-display text-heading text-ink">{t.service.aboutTitle}</h2>
             <p className="max-w-[60ch] text-body text-ink-2">{service.description}</p>
           </section>
 
           <section className="flex flex-col gap-2">
-            <h2 className="font-display text-heading text-ink">{en.service.included}</h2>
+            <h2 className="font-display text-heading text-ink">{t.service.included}</h2>
             <ul className="flex flex-col gap-2">
               {service.inclusions.map((item) => (
                 <li key={item} className="flex gap-2 text-body text-ink-2">
@@ -133,7 +134,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
           </section>
 
           <section className="flex flex-col gap-2">
-            <h2 className="font-display text-heading text-ink">{en.service.notIncluded}</h2>
+            <h2 className="font-display text-heading text-ink">{t.service.notIncluded}</h2>
             <ul className="flex flex-col gap-2">
               {service.exclusions.map((item) => (
                 <li key={item} className="flex gap-2 text-body text-ink-2">
@@ -147,7 +148,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
           </section>
 
           <section className="flex flex-col gap-2">
-            <h2 className="font-display text-heading text-ink">{en.service.bring}</h2>
+            <h2 className="font-display text-heading text-ink">{t.service.bring}</h2>
             <ul className="flex flex-col gap-2">
               {service.requiredItems.map((item) => (
                 <li key={item} className="flex gap-2 text-body text-ink-2">
@@ -162,11 +163,11 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
 
           <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-heading text-ink">{en.service.reviewsTitle}</h2>
+              <h2 className="font-display text-heading text-ink">{t.service.reviewsTitle}</h2>
               <Rating value={reviews.average} count={reviews.count} />
             </div>
             {reviews.reviews.length === 0 ? (
-              <p className="text-body-sm text-muted">{en.service.reviewsEmpty}</p>
+              <p className="text-body-sm text-muted">{t.service.reviewsEmpty}</p>
             ) : (
               <ul className="flex flex-col gap-3">
                 {reviews.reviews.map((review, index) => (
@@ -176,7 +177,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
                       <span className="text-line">{"★".repeat(5 - review.rating)}</span>
                     </p>
                     <p className="mt-1 text-body-sm text-ink-2">{review.text}</p>
-                    <p className="mt-1 text-caption text-muted">{en.service.reviewsVerified}</p>
+                    <p className="mt-1 text-caption text-muted">{t.service.reviewsVerified}</p>
                   </li>
                 ))}
               </ul>
@@ -195,7 +196,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
               {ctaLabel}
             </Link>
             <ul className="flex flex-col gap-2 border-t border-line pt-4">
-              {en.home.trust.map((item) => (
+              {t.home.trust.map((item) => (
                 <li key={item} className="flex items-center gap-2 text-body-sm text-ink-2">
                   <svg
                     viewBox="0 0 24 24"

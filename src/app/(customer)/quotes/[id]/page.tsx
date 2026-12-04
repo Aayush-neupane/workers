@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getActor } from "@/features/auth/session";
 import { getCustomerQuote } from "@/features/quotes/quotes";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 import { formatDateTime, formatSlotRange } from "@/lib/time";
 
@@ -19,6 +19,7 @@ export const dynamic = "force-dynamic";
 type Params = Promise<{ id: string }>;
 
 export default async function QuoteDetailPage({ params }: { params: Params }) {
+  const t = await dict();
   const actor = await getActor();
   if (!actor) notFound();
 
@@ -29,19 +30,19 @@ export default async function QuoteDetailPage({ params }: { params: Params }) {
   return (
     <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
       <Link href="/bookings" className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
-        {en.bookings.heading}
+        {t.bookings.heading}
       </Link>
 
       <div className="flex flex-col gap-2">
         <p className="mono-label">{quote.serviceName}</p>
         <h1 className="font-display text-display-lg text-ink">{quote.title}</h1>
         <Badge tone={quote.status === "ACCEPTED" ? "success" : "info"}>
-          {en.quotes.status[quote.status]}
+          {t.quotes.status[quote.status]}
         </Badge>
       </div>
 
       <Card className="flex flex-col gap-2">
-        <h2 className="font-display text-heading text-ink">{en.quotes.requestTitle}</h2>
+        <h2 className="font-display text-heading text-ink">{t.quotes.requestTitle}</h2>
         <p className="text-body-sm text-ink-2">{quote.description}</p>
         <p className="text-body-sm text-ink-2">
           {formatSlotRange(new Date(quote.slotStart), new Date(quote.slotEnd))}
@@ -50,9 +51,9 @@ export default async function QuoteDetailPage({ params }: { params: Params }) {
       </Card>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-heading text-ink">{en.quotes.proposalsTitle}</h2>
+        <h2 className="font-display text-heading text-ink">{t.quotes.proposalsTitle}</h2>
         {quote.proposals.length === 0 ? (
-          <p className="text-body-sm text-muted">{en.quotes.noProposals}</p>
+          <p className="text-body-sm text-muted">{t.quotes.noProposals}</p>
         ) : (
           <ul className="flex flex-col gap-3">
             {quote.proposals.map((proposal) => (
@@ -65,7 +66,7 @@ export default async function QuoteDetailPage({ params }: { params: Params }) {
                         {proposal.ratingCount > 0 && proposal.ratingAvg
                           ? `★ ${proposal.ratingAvg.toFixed(1)} (${proposal.ratingCount}) · `
                           : ""}
-                        {proposal.completedJobs} {en.quotes.jobsLabel}
+                        {proposal.completedJobs} {t.quotes.jobsLabel}
                       </span>
                     </div>
                     <span className="font-mono tabular text-price text-ink">
@@ -74,23 +75,23 @@ export default async function QuoteDetailPage({ params }: { params: Params }) {
                   </div>
                   {proposal.scope ? (
                     <p className="text-body-sm text-ink-2">
-                      <span className="font-medium text-ink">{en.quotes.scopeLabel}: </span>
+                      <span className="font-medium text-ink">{t.quotes.scopeLabel}: </span>
                       {proposal.scope}
                     </p>
                   ) : null}
                   {proposal.availability ? (
                     <p className="text-body-sm text-ink-2">
-                      <span className="font-medium text-ink">{en.quotes.availabilityLabel}: </span>
+                      <span className="font-medium text-ink">{t.quotes.availabilityLabel}: </span>
                       {proposal.availability}
                     </p>
                   ) : null}
                   <p className="text-caption text-muted">
-                    {formatDateTime(new Date(quote.slotStart))} · {en.quotes.proposalApproved}
+                    {formatDateTime(new Date(quote.slotStart))} · {t.quotes.proposalApproved}
                   </p>
                   {quote.status !== "ACCEPTED" ? (
                     <AcceptQuote quoteId={quote.id} proposalId={proposal.id} />
                   ) : proposal.status === "ACCEPTED" ? (
-                    <Badge tone="success">{en.quotes.accepted}</Badge>
+                    <Badge tone="success">{t.quotes.accepted}</Badge>
                   ) : null}
                 </Card>
               </li>
@@ -101,7 +102,7 @@ export default async function QuoteDetailPage({ params }: { params: Params }) {
 
       {quote.bookingId ? (
         <Link href={`/bookings/${quote.bookingId}`} className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
-          {en.quotes.viewBooking}
+          {t.quotes.viewBooking}
         </Link>
       ) : null}
     </div>

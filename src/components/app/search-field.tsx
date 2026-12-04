@@ -1,12 +1,12 @@
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 /** Search form: a plain GET form so it works without JavaScript. */
-export function SearchField({
+export async function SearchField({
   defaultValue = "",
-  placeholder = en.catalog.searchPlaceholder,
-  label = en.catalog.searchLabel,
+  placeholder,
+  label,
   action = "/services",
-  submitLabel = en.catalog.searchAction,
+  submitLabel,
   size = "md",
 }: {
   defaultValue?: string;
@@ -16,6 +16,12 @@ export function SearchField({
   submitLabel?: string;
   size?: "md" | "lg";
 }) {
+  const t = await dict();
+  const text = {
+    placeholder: placeholder ?? t.catalog.searchPlaceholder,
+    label: label ?? t.catalog.searchLabel,
+    submitLabel: submitLabel ?? t.catalog.searchAction,
+  };
   const height = size === "lg" ? "min-h-14" : "min-h-12";
 
   return (
@@ -26,7 +32,7 @@ export function SearchField({
       className="flex w-full flex-col gap-2 sm:flex-row sm:items-center"
     >
       <label htmlFor="catalog-search" className="sr-only">
-        {label}
+        {text.label}
       </label>
       <div className="relative w-full min-w-0">
         <svg
@@ -46,7 +52,7 @@ export function SearchField({
           type="search"
           name="q"
           defaultValue={defaultValue}
-          placeholder={placeholder}
+          placeholder={text.placeholder}
           autoComplete="off"
           className={`${height} w-full rounded-pill border border-line bg-surface pr-4 pl-11 text-[16px] text-ink placeholder:text-muted focus-visible:border-brick-500 focus:outline-none`}
         />
@@ -55,7 +61,7 @@ export function SearchField({
         type="submit"
         className={`${height} press inline-flex shrink-0 items-center justify-center gap-2 rounded-pill bg-brand-700 px-6 text-[15px] font-semibold text-brick-300 transition-colors duration-[var(--motion-fast)] hover:bg-brand-900`}
       >
-        {submitLabel}
+        {text.submitLabel}
         <svg
           viewBox="0 0 24 24"
           fill="none"

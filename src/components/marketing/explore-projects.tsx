@@ -4,7 +4,7 @@ import { useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Reveal } from "@/components/marketing/reveal";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 
 export type ExploreCard = {
   name: string;
@@ -27,6 +27,7 @@ export type ExploreGroup = {
 
 /** Thumbtack's "Explore more projects" block: text tabs, one wide feature, three tiles. */
 export function ExploreProjects({ groups }: { groups: ExploreGroup[] }) {
+  const t = useDict();
   const [activeTitle, setActiveTitle] = useState(groups[0]?.title ?? "");
   const active = groups.find((group) => group.title === activeTitle) ?? groups[0];
 
@@ -82,9 +83,9 @@ export function ExploreProjects({ groups }: { groups: ExploreGroup[] }) {
         <Reveal>
           <div className="flex flex-col items-center gap-2 text-center">
             <h2 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
-              {en.home.exploreTitle}
+              {t.home.exploreTitle}
             </h2>
-            <p className="max-w-[52ch] text-body text-ink-2">{en.home.exploreIntro}</p>
+            <p className="max-w-[52ch] text-body text-ink-2">{t.home.exploreIntro}</p>
           </div>
         </Reveal>
 

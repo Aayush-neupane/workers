@@ -6,24 +6,25 @@ import {
   DEV_PERSONAS,
   devLoginEnabled,
 } from "@/features/auth/dev-bypass";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = {
-  title: en.dev.title,
+  title: "Dev sign-in",
   robots: { index: false, follow: false },
 };
 
 export const dynamic = "force-dynamic";
 
-export default function DevSignInPage() {
+export default async function DevSignInPage() {
+  const t = await dict();
   if (!devLoginEnabled()) notFound();
 
   return (
     <main className="container-page flex min-h-dvh flex-col justify-center gap-6 py-12">
       <div className="flex flex-col gap-2">
         <p className="mono-label">Dev</p>
-        <h1 className="font-display text-display-lg text-ink">{en.dev.title}</h1>
-        <p className="max-w-[52ch] text-body-sm text-ink-2">{en.dev.body}</p>
+        <h1 className="font-display text-display-lg text-ink">{t.dev.title}</h1>
+        <p className="max-w-[52ch] text-body-sm text-ink-2">{t.dev.body}</p>
       </div>
 
       <ul className="flex max-w-[28rem] flex-col gap-2">
@@ -46,7 +47,7 @@ export default function DevSignInPage() {
         href="/"
         className="inline-flex min-h-11 w-fit items-center text-body-sm text-ink-2 underline underline-offset-4"
       >
-        {en.dev.backHome}
+        {t.dev.backHome}
       </Link>
     </main>
   );

@@ -6,7 +6,7 @@ import type { AddressView } from "@/features/auth/addresses";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { getJson } from "@/lib/client-api";
 import { formatNpr, formatDuration } from "@/lib/money";
 import { formatDay } from "@/lib/time";
@@ -36,8 +36,6 @@ type ServiceProps = {
   categoryName: string;
 };
 
-const STEPS = [en.booking.stepService, en.booking.stepSchedule, en.booking.stepReview] as const;
-
 export function BookingFlow({
   service,
   addresses,
@@ -53,6 +51,8 @@ export function BookingFlow({
   initialSlots: Slot[];
   rewardBalance: number;
 }) {
+  const t = useDict();
+  const STEPS = [t.booking.stepService, t.booking.stepSchedule, t.booking.stepReview] as const;
   const [step, setStep] = useState(1);
   const [date, setDate] = useState(defaultDate);
   const [dates, setDates] = useState<string[]>(initialDates);
@@ -119,7 +119,7 @@ export function BookingFlow({
 
     if (!response.ok) {
       const message =
-        (payload as { error?: { message?: string } })?.error?.message ?? en.auth.errorGeneric;
+        (payload as { error?: { message?: string } })?.error?.message ?? t.auth.errorGeneric;
       setError(message);
       return;
     }
@@ -131,27 +131,27 @@ export function BookingFlow({
     return (
       <div className="flex flex-col gap-5">
         <Card className="flex flex-col gap-3">
-          <Badge tone="success">{en.booking.successTitle}</Badge>
+          <Badge tone="success">{t.booking.successTitle}</Badge>
           <h2 className="font-display text-heading text-ink">
             {created.booking.bookingNo}
           </h2>
-          <p className="text-body-sm text-ink-2">{en.booking.successBody}</p>
+          <p className="text-body-sm text-ink-2">{t.booking.successBody}</p>
         </Card>
 
         <Card className="flex flex-col gap-2 border-brick-300 bg-brick-100">
-          <p className="mono-label">{en.booking.codeTitle}</p>
+          <p className="mono-label">{t.booking.codeTitle}</p>
           <p className="font-mono tabular text-[40px] leading-none tracking-[0.2em] text-ink">
             {created.completionCode}
           </p>
-          <p className="text-body-sm text-ink-2">{en.booking.codeBody}</p>
+          <p className="text-body-sm text-ink-2">{t.booking.codeBody}</p>
         </Card>
 
         <div className="flex flex-col gap-3">
           <Link href={`/bookings/${created.booking.id}`} className={buttonClasses("primary")}>
-            {en.booking.viewBooking}
+            {t.booking.viewBooking}
           </Link>
           <Link href="/services" className={buttonClasses("secondary")}>
-            {en.booking.bookAnother}
+            {t.booking.bookAnother}
           </Link>
         </div>
       </div>
@@ -160,7 +160,7 @@ export function BookingFlow({
 
   return (
     <div className="flex flex-col gap-6">
-      <ol aria-label={en.booking.stepperLabel} className="flex items-center gap-2">
+      <ol aria-label={t.booking.stepperLabel} className="flex items-center gap-2">
         {STEPS.map((label, index) => {
           const number = index + 1;
           const active = step === number;
@@ -191,15 +191,15 @@ export function BookingFlow({
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-mono tabular text-price text-ink">{formatNpr(service.basePricePaisa)}</span>
             <Badge>
-              {en.service.duration} {formatDuration(service.durationMinutes)}
+              {t.service.duration} {formatDuration(service.durationMinutes)}
             </Badge>
-            <Badge tone="info">{en.booking.paymentCash}</Badge>
+            <Badge tone="info">{t.booking.paymentCash}</Badge>
           </div>
           <Link
             href={`/services/${service.slug}`}
             className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4"
           >
-            {en.booking.changeService}
+            {t.booking.changeService}
           </Link>
         </Card>
       ) : null}
@@ -208,12 +208,12 @@ export function BookingFlow({
         <>
           <Card className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
-              <h2 className="font-display text-heading text-ink">{en.booking.scheduleTitle}</h2>
-              <p className="text-body-sm text-ink-2">{en.booking.scheduleNote}</p>
+              <h2 className="font-display text-heading text-ink">{t.booking.scheduleTitle}</h2>
+              <p className="text-body-sm text-ink-2">{t.booking.scheduleNote}</p>
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-body-sm font-medium text-ink">{en.booking.dateLabel}</span>
+              <span className="text-body-sm font-medium text-ink">{t.booking.dateLabel}</span>
               <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 {(dates.length > 0 ? dates : [date]).map((day) => {
                   const active = day === date;
@@ -241,11 +241,11 @@ export function BookingFlow({
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-body-sm font-medium text-ink">{en.booking.slotLabel}</span>
+              <span className="text-body-sm font-medium text-ink">{t.booking.slotLabel}</span>
               {loadingSlots ? (
-                <p className="text-body-sm text-muted">{en.booking.slotsLoading}</p>
+                <p className="text-body-sm text-muted">{t.booking.slotsLoading}</p>
               ) : slots.every((slot) => !slot.available) ? (
-                <p className="text-body-sm text-ink-2">{en.booking.noSlots}</p>
+                <p className="text-body-sm text-ink-2">{t.booking.noSlots}</p>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   {slots.map((slot) => {
@@ -279,12 +279,12 @@ export function BookingFlow({
           </Card>
 
           <Card className="flex flex-col gap-3">
-            <h2 className="font-display text-heading text-ink">{en.booking.addressTitle}</h2>
+            <h2 className="font-display text-heading text-ink">{t.booking.addressTitle}</h2>
             {addresses.length === 0 ? (
               <>
-                <p className="text-body-sm text-ink-2">{en.booking.noAddresses}</p>
+                <p className="text-body-sm text-ink-2">{t.booking.noAddresses}</p>
                 <Link href="/account" className={buttonClasses("secondary", "sm")}>
-                  {en.booking.addAddress}
+                  {t.booking.addAddress}
                 </Link>
               </>
             ) : (
@@ -320,7 +320,7 @@ export function BookingFlow({
                   );
                 })}
                 <Link href="/account" className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
-                  {en.booking.addAddress}
+                  {t.booking.addAddress}
                 </Link>
               </div>
             )}
@@ -331,15 +331,15 @@ export function BookingFlow({
       {step === 3 && selectedSlot && selectedAddress ? (
         <>
           <Card className="flex flex-col gap-4">
-            <h2 className="font-display text-heading text-ink">{en.booking.reviewTitle}</h2>
+            <h2 className="font-display text-heading text-ink">{t.booking.reviewTitle}</h2>
 
             <dl className="flex flex-col gap-3">
               <div className="flex items-start justify-between gap-4">
-                <dt className="text-body-sm text-ink-2">{en.booking.stepService}</dt>
+                <dt className="text-body-sm text-ink-2">{t.booking.stepService}</dt>
                 <dd className="text-right text-body-sm font-medium text-ink">{service.name}</dd>
               </div>
               <div className="flex items-start justify-between gap-4">
-                <dt className="text-body-sm text-ink-2">{en.booking.slotLabelFull}</dt>
+                <dt className="text-body-sm text-ink-2">{t.booking.slotLabelFull}</dt>
                 <dd className="text-right text-body-sm font-medium text-ink">
                   {formatDay(selectedSlot.date, "long")}
                   <br />
@@ -347,7 +347,7 @@ export function BookingFlow({
                 </dd>
               </div>
               <div className="flex items-start justify-between gap-4">
-                <dt className="text-body-sm text-ink-2">{en.booking.addressTitle}</dt>
+                <dt className="text-body-sm text-ink-2">{t.booking.addressTitle}</dt>
                 <dd className="max-w-[60%] text-right text-body-sm font-medium text-ink">
                   {selectedAddress.label}
                   <br />
@@ -355,8 +355,8 @@ export function BookingFlow({
                 </dd>
               </div>
               <div className="flex items-start justify-between gap-4">
-                <dt className="text-body-sm text-ink-2">{en.booking.paymentLabel}</dt>
-                <dd className="text-right text-body-sm font-medium text-ink">{en.booking.paymentCash}</dd>
+                <dt className="text-body-sm text-ink-2">{t.booking.paymentLabel}</dt>
+                <dd className="text-right text-body-sm font-medium text-ink">{t.booking.paymentCash}</dd>
               </div>
               {rewardsAvailable ? (
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-line bg-surface-2 p-3">
@@ -366,36 +366,36 @@ export function BookingFlow({
                     checked={useRewards}
                     onChange={(event) => setUseRewards(event.target.checked)}
                   />
-                  <span className="text-body-sm text-ink">{en.booking.useRewards}</span>
+                  <span className="text-body-sm text-ink">{t.booking.useRewards}</span>
                 </label>
               ) : null}
               {discountPaisa > 0 ? (
                 <div className="flex items-start justify-between gap-4">
-                  <dt className="text-body-sm text-ink-2">{en.booking.rewardsDiscount}</dt>
+                  <dt className="text-body-sm text-ink-2">{t.booking.rewardsDiscount}</dt>
                   <dd className="text-right text-body-sm font-medium text-success">
                     −{formatNpr(discountPaisa)}
                   </dd>
                 </div>
               ) : null}
               <div className="flex items-start justify-between gap-4 border-t border-line pt-3">
-                <dt className="text-body font-medium text-ink">{en.booking.totalLabel}</dt>
+                <dt className="text-body font-medium text-ink">{t.booking.totalLabel}</dt>
                 <dd className="font-mono tabular text-price text-ink">{formatNpr(totalPaisa)}</dd>
               </div>
             </dl>
 
             <label className="flex flex-col gap-1">
-              <span className="text-body-sm font-medium text-ink">{en.booking.noteLabel}</span>
+              <span className="text-body-sm font-medium text-ink">{t.booking.noteLabel}</span>
               <textarea
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 maxLength={300}
                 rows={3}
-                placeholder={en.booking.notePlaceholder}
+                placeholder={t.booking.notePlaceholder}
                 className="rounded-control border border-control-line bg-surface p-3 text-body-sm text-ink"
               />
             </label>
 
-            <p className="text-caption text-ink-2">{en.booking.termsNote}</p>
+            <p className="text-caption text-ink-2">{t.booking.termsNote}</p>
           </Card>
 
           {error ? (
@@ -408,7 +408,7 @@ export function BookingFlow({
 
       <div className="sticky bottom-[calc(var(--layout-bottom-nav-height)+env(safe-area-inset-bottom)+0.5rem)] z-30 flex items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-raised">
         <div className="flex flex-col">
-          <span className="text-caption text-muted">{en.booking.totalLabel}</span>
+          <span className="text-caption text-muted">{t.booking.totalLabel}</span>
           <span className="font-mono tabular text-body font-semibold text-ink">
             {formatNpr(totalPaisa)}
           </span>
@@ -417,7 +417,7 @@ export function BookingFlow({
         <div className="ml-auto flex items-center gap-2">
           {step > 1 ? (
             <Button variant="secondary" size="sm" onClick={() => setStep(step - 1)} disabled={pending}>
-              {en.booking.back}
+              {t.booking.back}
             </Button>
           ) : null}
 
@@ -428,7 +428,7 @@ export function BookingFlow({
               onClick={() => setStep(step + 1)}
               className="min-w-[7rem]"
             >
-              {en.booking.continue}
+              {t.booking.continue}
             </Button>
           ) : (
             <Button
@@ -437,7 +437,7 @@ export function BookingFlow({
               onClick={() => void submit()}
               className="min-w-[9rem]"
             >
-              {pending ? en.booking.submitting : en.booking.submit}
+              {pending ? t.booking.submitting : t.booking.submit}
             </Button>
           )}
         </div>

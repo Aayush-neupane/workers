@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 
 function dashboardFor(roles: unknown): string {
   const list = Array.isArray(roles) ? roles.map(String) : [];
@@ -17,6 +17,7 @@ function dashboardFor(roles: unknown): string {
  * when an `sd_session` cookie exists it swaps to the role home. Anonymous users
  * make zero requests. */
 export function HeaderAccountLink({ variant, onNavigate }: { variant: "desktop" | "mobile"; onNavigate?: () => void }) {
+  const t = useDict();
   const [href, setHref] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,7 +41,7 @@ export function HeaderAccountLink({ variant, onNavigate }: { variant: "desktop" 
         href="/signin"
         className="inline-flex min-h-11 items-center px-2 text-[15px] font-medium text-ink hover:underline hover:underline-offset-4"
       >
-        {en.account.signIn}
+        {t.account.signIn}
       </Link>
     ) : (
       <Link
@@ -48,7 +49,7 @@ export function HeaderAccountLink({ variant, onNavigate }: { variant: "desktop" 
         onClick={onNavigate}
         className="flex min-h-12 items-center border-b border-line text-body font-medium text-ink"
       >
-        {en.account.signIn}
+        {t.account.signIn}
       </Link>
     );
   }
@@ -58,7 +59,7 @@ export function HeaderAccountLink({ variant, onNavigate }: { variant: "desktop" 
       href={href as never}
       className="inline-flex min-h-11 items-center px-2 text-[15px] font-medium text-ink hover:underline hover:underline-offset-4"
     >
-      Account
+      {t.nav.accountShort}
     </Link>
   ) : (
     <Link
@@ -66,7 +67,7 @@ export function HeaderAccountLink({ variant, onNavigate }: { variant: "desktop" 
       onClick={onNavigate}
       className="flex min-h-12 items-center border-b border-line text-body font-medium text-ink"
     >
-      Account
+      {t.nav.accountShort}
     </Link>
   );
 }

@@ -4,22 +4,23 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getActor } from "@/features/auth/session";
 import { listWorkerReviews } from "@/features/reviews/reviews";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatDateTime } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Reviews", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function WorkerReviewsPage() {
+  const t = await dict();
   const actor = await getActor();
   if (!actor) {
     return (
       <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
-        <h1 className="font-display text-display-lg text-ink">{en.worker.reviewsTitle}</h1>
+        <h1 className="font-display text-display-lg text-ink">{t.worker.reviewsTitle}</h1>
         <EmptyState
-          title={en.account.signIn}
-          body={en.worker.notWorker}
-          action={{ href: "/signin?next=/worker/reviews", label: en.account.signIn }}
+          title={t.account.signIn}
+          body={t.worker.notWorker}
+          action={{ href: "/signin?next=/worker/reviews", label: t.account.signIn }}
         />
       </div>
     );
@@ -29,8 +30,8 @@ export default async function WorkerReviewsPage() {
   if (!profile) {
     return (
       <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
-        <h1 className="font-display text-display-lg text-ink">{en.worker.reviewsTitle}</h1>
-        <EmptyState title={en.worker.reviewsTitle} body={en.worker.notWorker} />
+        <h1 className="font-display text-display-lg text-ink">{t.worker.reviewsTitle}</h1>
+        <EmptyState title={t.worker.reviewsTitle} body={t.worker.notWorker} />
       </div>
     );
   }
@@ -38,17 +39,17 @@ export default async function WorkerReviewsPage() {
   return (
     <div className="flex flex-col">
       <PortalPageHero
-        eyebrow={en.worker.navReviews}
-        title={en.worker.reviewsTitle}
+        eyebrow={t.worker.navReviews}
+        title={t.worker.reviewsTitle}
         body={
           profile.ratingCount > 0 && profile.ratingAvg != null
             ? `★ ${profile.ratingAvg.toFixed(1)} · ${profile.ratingCount} reviews`
-            : en.worker.reviewsEmpty
+            : t.worker.reviewsEmpty
         }
       />
       <div className="container-page flex max-w-[42rem] flex-col gap-3 py-8">
         {reviews.length === 0 ? (
-          <EmptyState title={en.worker.reviewsTitle} body={en.worker.reviewsEmpty} />
+          <EmptyState title={t.worker.reviewsTitle} body={t.worker.reviewsEmpty} />
         ) : (
           <ul className="flex flex-col gap-3">
             {reviews.map((review) => (

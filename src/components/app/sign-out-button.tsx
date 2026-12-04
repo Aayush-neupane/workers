@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { postJson } from "@/lib/client-api";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 
 export function SignOutButton() {
+  const t = useDict();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -22,7 +23,7 @@ export function SignOutButton() {
       }}
       className="min-h-11 rounded-control border border-control-line px-4 text-body-sm text-ink disabled:opacity-60"
     >
-      {busy ? "Signing out…" : en.account.signOut}
+      {busy ? "Signing out…" : t.account.signOut}
     </button>
   );
 }

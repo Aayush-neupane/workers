@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { en, fill } from "@/i18n/en";
+import { fill } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 import { formatNpr } from "@/lib/money";
 
@@ -19,6 +20,7 @@ export function PayOnline({
   bookingId: string;
   amountPaisa: number;
 }) {
+  const t = useDict();
   const [busy, setBusy] = useState<"ESEWA" | "KHALTI" | null>(null);
   const [started, setStarted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,10 +47,10 @@ export function PayOnline({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-body-sm text-ink-2">{en.booking.payOnlineBody}</p>
+      <p className="text-body-sm text-ink-2">{t.booking.payOnlineBody}</p>
       {started ? (
         <p role="status" className="text-body-sm text-success">
-          {en.booking.payStarted}
+          {t.booking.payStarted}
         </p>
       ) : null}
       {error ? (
@@ -63,8 +65,8 @@ export function PayOnline({
           onClick={() => void pay("ESEWA")}
           className="flex-1"
         >
-          {fill(en.booking.payOnlineAction, { amount: formatNpr(amountPaisa) })} ·{" "}
-          {en.booking.paymentEsewa}
+          {fill(t.booking.payOnlineAction, { amount: formatNpr(amountPaisa) })} ·{" "}
+          {t.booking.paymentEsewa}
         </Button>
         <Button
           size="sm"
@@ -73,12 +75,12 @@ export function PayOnline({
           onClick={() => void pay("KHALTI")}
           className="flex-1"
         >
-          {fill(en.booking.payOnlineAction, { amount: formatNpr(amountPaisa) })} ·{" "}
-          {en.booking.paymentKhalti}
+          {fill(t.booking.payOnlineAction, { amount: formatNpr(amountPaisa) })} ·{" "}
+          {t.booking.paymentKhalti}
         </Button>
       </div>
       {busy ? (
-        <p className="text-caption text-muted">{en.booking.payStarting}</p>
+        <p className="text-caption text-muted">{t.booking.payStarting}</p>
       ) : null}
     </div>
   );

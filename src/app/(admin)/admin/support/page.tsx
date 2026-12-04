@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { pageActor } from "@/features/admin/guard";
 import { listSupportTickets } from "@/features/admin/support";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { formatDateTime } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Support", robots: { index: false, follow: false } };
@@ -16,24 +16,25 @@ export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-const ALL: { value: string; label: string; status?: SupportStatus } = {
-  value: "all",
-  label: en.admin.filterAll,
-};
-
-const FILTERS: { value: string; label: string; status?: SupportStatus }[] = [
-  ALL,
-  { value: "open", label: en.admin.filterOpen, status: "OPEN" },
-  { value: "resolved", label: en.admin.filterResolved, status: "RESOLVED" },
-];
+type Filter = { value: string; label: string; status?: SupportStatus };
 
 export default async function AdminSupportPage({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const t = await dict();
+  const ALL: Filter = {
+    value: "all",
+    label: t.admin.filterAll,
+  };
+  const FILTERS: Filter[] = [
+    ALL,
+    { value: "open", label: t.admin.filterOpen, status: "OPEN" },
+    { value: "resolved", label: t.admin.filterResolved, status: "RESOLVED" },
+  ];
   const actor = await pageActor("support.view");
-  if (!actor) return <AdminForbidden title={en.admin.supportTitle} />;
+  if (!actor) return <AdminForbidden title={t.admin.supportTitle} />;
 
   const params = await searchParams;
   const filter = typeof params.status === "string" ? params.status : "all";
@@ -42,9 +43,9 @@ export default async function AdminSupportPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <AdminPageHeader title={en.admin.supportTitle} intro={en.admin.supportIntro} />
+      <AdminPageHeader title={t.admin.supportTitle} intro={t.admin.supportIntro} />
 
-      <nav aria-label={en.admin.supportTitle} className="flex flex-wrap gap-2">
+      <nav aria-label={t.admin.supportTitle} className="flex flex-wrap gap-2">
         {FILTERS.map((entry) => (
           <Link
             key={entry.value}
@@ -62,18 +63,18 @@ export default async function AdminSupportPage({
       </nav>
 
       {tickets.length === 0 ? (
-        <EmptyState title={en.admin.supportTitle} body={en.admin.supportEmpty} />
+        <EmptyState title={t.admin.supportTitle} body={t.admin.supportEmpty} />
       ) : (
         <>
-          <Table label={en.admin.supportTitle}>
+          <Table label={t.admin.supportTitle}>
             <thead>
               <tr>
-                <Th>{en.admin.ticketSubject}</Th>
-                <Th>{en.admin.ticketCustomer}</Th>
-                <Th>{en.admin.ticketBooking}</Th>
-                <Th>{en.admin.ticketMessages}</Th>
-                <Th>{en.admin.ticketStatus}</Th>
-                <Th>{en.admin.ticketUpdated}</Th>
+                <Th>{t.admin.ticketSubject}</Th>
+                <Th>{t.admin.ticketCustomer}</Th>
+                <Th>{t.admin.ticketBooking}</Th>
+                <Th>{t.admin.ticketMessages}</Th>
+                <Th>{t.admin.ticketStatus}</Th>
+                <Th>{t.admin.ticketUpdated}</Th>
               </tr>
             </thead>
             <tbody>
@@ -95,7 +96,7 @@ export default async function AdminSupportPage({
                   <Td mono>{ticket.messages}</Td>
                   <Td>
                     <Badge tone={ticket.status === "RESOLVED" ? "success" : "accent"}>
-                      {ticket.status === "RESOLVED" ? en.admin.ticketResolved : en.admin.filterOpen}
+                      {ticket.status === "RESOLVED" ? t.admin.ticketResolved : t.admin.filterOpen}
                     </Badge>
                   </Td>
                   <Td>{formatDateTime(new Date(ticket.updatedAt))}</Td>
@@ -114,7 +115,7 @@ export default async function AdminSupportPage({
                   <span className="flex items-start justify-between gap-3">
                     <span className="font-display text-heading text-ink">{ticket.subject}</span>
                     <Badge tone={ticket.status === "RESOLVED" ? "success" : "accent"}>
-                      {ticket.status === "RESOLVED" ? en.admin.ticketResolved : en.admin.filterOpen}
+                      {ticket.status === "RESOLVED" ? t.admin.ticketResolved : t.admin.filterOpen}
                     </Badge>
                   </span>
                   <span className="text-body-sm text-ink-2">

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson, deleteJson } from "@/lib/client-api";
 
 function toBytes(value: string): Uint8Array<ArrayBuffer> {
@@ -22,6 +22,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 }
 
 export function PushOptIn({ publicKey }: { publicKey: string }) {
+  const t = useDict();
   const [subscribed, setSubscribed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -38,12 +39,12 @@ export function PushOptIn({ publicKey }: { publicKey: string }) {
     setMessage(null);
     try {
       if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-        setMessage(en.alerts.pushUnsupported);
+        setMessage(t.alerts.pushUnsupported);
         return;
       }
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
-        setMessage(en.alerts.pushDenied);
+        setMessage(t.alerts.pushDenied);
         return;
       }
       const registration = await navigator.serviceWorker.ready;
@@ -59,9 +60,9 @@ export function PushOptIn({ publicKey }: { publicKey: string }) {
         return;
       }
       setSubscribed(true);
-      setMessage(en.alerts.pushDone);
+      setMessage(t.alerts.pushDone);
     } catch {
-      setMessage(en.alerts.pushUnsupported);
+      setMessage(t.alerts.pushUnsupported);
     } finally {
       setBusy(false);
     }
@@ -75,7 +76,7 @@ export function PushOptIn({ publicKey }: { publicKey: string }) {
       await deleteJson("/api/v1/push/subscribe");
       if (subscription) await subscription.unsubscribe();
       setSubscribed(false);
-      setMessage(en.alerts.pushStopped);
+      setMessage(t.alerts.pushStopped);
     } finally {
       setBusy(false);
     }
@@ -83,7 +84,7 @@ export function PushOptIn({ publicKey }: { publicKey: string }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-body-sm text-ink-2">{en.alerts.pushBody}</p>
+      <p className="text-body-sm text-ink-2">{t.alerts.pushBody}</p>
       {message ? (
         <p role="status" className="text-body-sm text-ink-2">
           {message}
@@ -95,7 +96,7 @@ export function PushOptIn({ publicKey }: { publicKey: string }) {
         disabled={busy}
         onClick={() => void (subscribed ? unsubscribe() : subscribe())}
       >
-        {subscribed ? en.alerts.pushOff : en.alerts.pushOn}
+        {subscribed ? t.alerts.pushOff : t.alerts.pushOn}
       </Button>
     </div>
   );

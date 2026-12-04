@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree, Fraunces, JetBrains_Mono, Mukta } from "next/font/google";
 import { brand } from "@/config/brand";
+import { LocaleProvider } from "@/i18n/client";
+import { dict, locale } from "@/i18n/server";
 import "./globals.css";
 
 // One Latin family for the whole product, the way Thumbtack uses Rise. The
@@ -75,10 +77,11 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const [current, dictionary] = await Promise.all([locale(), dict()]);
   return (
     <html
-      lang="en"
+      lang={current === "ne" ? "ne" : "en"}
       className={`${figtree.variable} ${mukta.variable} ${fraunces.variable} ${jetbrains.variable}`}
     >
       <body className="flex min-h-dvh flex-col">
@@ -88,7 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to content
         </a>
-        {children}
+        <LocaleProvider value={dictionary}>{children}</LocaleProvider>
       </body>
     </html>
   );

@@ -3,9 +3,10 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { patchJson } from "@/lib/client-api";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 
 export function ProfileForm({ name, email }: { name: string; email: string | null }) {
+  const t = useDict();
   const router = useRouter();
   const prefix = useId();
   const [values, setValues] = useState({ name, email: email ?? "" });
@@ -45,7 +46,7 @@ export function ProfileForm({ name, email }: { name: string; email: string | nul
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <label htmlFor={`${prefix}-name`} className="text-body-sm font-medium text-ink">
-            {en.account.nameLabel}
+            {t.account.nameLabel}
           </label>
           <input
             id={`${prefix}-name`}

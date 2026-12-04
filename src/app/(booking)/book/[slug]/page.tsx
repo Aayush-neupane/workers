@@ -9,7 +9,7 @@ import { listAddresses } from "@/features/auth/addresses";
 import { getServiceBySlug } from "@/features/catalog/catalog";
 import { getAdminSettings } from "@/features/admin/settings";
 import { getRewardBalance } from "@/features/rewards/rewards";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { bookableDates, nepalDateKey, slotsForDate } from "@/lib/time";
 
 type Params = Promise<{ slug: string }>;
@@ -26,6 +26,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default async function BookPage({ params }: { params: Params }) {
+  const t = await dict();
   const { slug } = await params;
   const service = await getServiceBySlug(slug);
   if (!service) notFound();
@@ -40,7 +41,7 @@ export default async function BookPage({ params }: { params: Params }) {
     <div className="min-w-0">
       <div className="flex flex-col gap-2 pt-8">
         <p className="container-page mono-label">{service.category.name}</p>
-        <h1 className="container-page font-display text-display-lg text-ink">{en.booking.pageTitle}</h1>
+        <h1 className="container-page font-display text-display-lg text-ink">{t.booking.pageTitle}</h1>
       </div>
 
       <div className="container-page max-w-[42rem] py-6">
@@ -63,16 +64,16 @@ export default async function BookPage({ params }: { params: Params }) {
           />
         ) : (
           <Card className="flex flex-col gap-3">
-            <h2 className="font-display text-heading text-ink">{en.auth.signInTitle}</h2>
-            <p className="text-body-sm text-ink-2">{en.account.signedOut}</p>
+            <h2 className="font-display text-heading text-ink">{t.auth.signInTitle}</h2>
+            <p className="text-body-sm text-ink-2">{t.account.signedOut}</p>
             <Link href="/signin" className={buttonClasses("primary", "sm")}>
-              {en.account.signIn}
+              {t.account.signIn}
             </Link>
             <Link
               href={`/services/${service.slug}`}
               className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4"
             >
-              {en.booking.backToService}
+              {t.booking.backToService}
             </Link>
           </Card>
         )}

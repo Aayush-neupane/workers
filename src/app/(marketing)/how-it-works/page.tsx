@@ -6,7 +6,7 @@ import { PageHero } from "@/components/marketing/page-hero";
 import { Card } from "@/components/ui/card";
 import { photos } from "@/config/photos";
 import { breadcrumbJsonLd } from "@/features/catalog/json-ld";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = {
   title: "How booking works",
@@ -17,12 +17,13 @@ export const metadata: Metadata = {
 
 const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
 
-export default function HowItWorksPage() {
+export default async function HowItWorksPage() {
+  const t = await dict();
   const details = [
-    { title: en.howItWorks.codeTitle, body: en.howItWorks.codeBody },
-    { title: en.howItWorks.paymentTitle, body: en.howItWorks.paymentBody },
-    { title: en.howItWorks.cancelTitle, body: en.howItWorks.cancelBody },
-    { title: en.howItWorks.areaTitle, body: en.howItWorks.areaBody },
+    { title: t.howItWorks.codeTitle, body: t.howItWorks.codeBody },
+    { title: t.howItWorks.paymentTitle, body: t.howItWorks.paymentBody },
+    { title: t.howItWorks.cancelTitle, body: t.howItWorks.cancelBody },
+    { title: t.howItWorks.areaTitle, body: t.howItWorks.areaBody },
   ];
 
   return (
@@ -44,8 +45,8 @@ export default function HowItWorksPage() {
       />
 
       <PageHero
-        title={en.howItWorks.title}
-        intro={en.howItWorks.intro}
+        title={t.howItWorks.title}
+        intro={t.howItWorks.intro}
         image={photos.projectRefresh}
         imageAlt="A bright living room after a refresh"
         crumbs={[
@@ -55,18 +56,18 @@ export default function HowItWorksPage() {
       />
 
       <section className="container-page flex flex-col gap-4 py-10 md:py-16">
-        <h2 className="font-display text-title text-ink">{en.howItWorks.stepsTitle}</h2>
+        <h2 className="font-display text-title text-ink">{t.howItWorks.stepsTitle}</h2>
         <HowItWorksSteps />
       </section>
 
       <section className="section-lazy border-y border-line bg-surface-2">
         <div className="container-page flex flex-col gap-5 py-10 md:py-14">
           <div className="flex flex-col gap-2">
-            <h2 className="font-display text-title text-ink">{en.howItWorks.afterTitle}</h2>
-            <p className="max-w-[60ch] text-body-sm text-ink-2">{en.howItWorks.afterBody}</p>
+            <h2 className="font-display text-title text-ink">{t.howItWorks.afterTitle}</h2>
+            <p className="max-w-[60ch] text-body-sm text-ink-2">{t.howItWorks.afterBody}</p>
           </div>
           <ol className="grid gap-3 md:grid-cols-5">
-            {en.howItWorks.statuses.map((status, index) => (
+            {t.howItWorks.statuses.map((status, index) => (
               <li
                 key={status.title}
                 className="reveal lift flex flex-col gap-2 rounded-card border border-line bg-surface p-4"
@@ -94,17 +95,17 @@ export default function HowItWorksPage() {
       <section className="border-t border-line">
         <div className="container-page py-10 md:py-16">
           <div className="flex max-w-[48rem] flex-col gap-4">
-            <h2 className="font-display text-title text-ink">{en.howItWorks.faqTitle}</h2>
-            <FaqList items={en.howItWorks.faq} />
+            <h2 className="font-display text-title text-ink">{t.howItWorks.faqTitle}</h2>
+            <FaqList items={t.howItWorks.faq} />
           </div>
         </div>
       </section>
 
       <CtaBand
-        title={en.home.ctaTitle}
-        body={en.home.ctaBody}
+        title={t.home.ctaTitle}
+        body={t.home.ctaBody}
         href="/services"
-        label={en.howItWorks.ctaAction}
+        label={t.howItWorks.ctaAction}
       />
     </div>
   );

@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
 export function AcceptInvite({ token }: { token: string }) {
+  const t = useDict();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,9 +30,9 @@ export function AcceptInvite({ token }: { token: string }) {
   if (done) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-body text-ink">{en.worker.joined}</p>
+        <p className="text-body text-ink">{t.worker.joined}</p>
         <Link href="/worker/profile" className={buttonClasses("primary")}>
-          {en.worker.goToProfile}
+          {t.worker.goToProfile}
         </Link>
       </div>
     );
@@ -45,7 +46,7 @@ export function AcceptInvite({ token }: { token: string }) {
         </p>
       ) : null}
       <Button disabled={busy} onClick={() => void accept()}>
-        {en.worker.joinAction}
+        {t.worker.joinAction}
       </Button>
     </div>
   );

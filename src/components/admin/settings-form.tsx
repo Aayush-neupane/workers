@@ -4,18 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { patchJson } from "@/lib/client-api";
 import { paisaToRupees, parseRupeesToPaisa } from "@/lib/money";
 import type { FeatureFlags } from "@/features/admin/settings";
 
-const FLAGS: { key: keyof FeatureFlags; label: string }[] = [
-  { key: "quotes", label: en.admin.flagQuotes },
-  { key: "rewards", label: en.admin.flagRewards },
-  { key: "assistant", label: en.admin.flagAssistant },
-  { key: "online_payments", label: en.admin.flagOnlinePayments },
-  { key: "push", label: en.admin.flagPush },
-];
+type Flag = { key: keyof FeatureFlags; label: string };
 
 export function SettingsForm({
   commissionBps,
@@ -30,7 +24,15 @@ export function SettingsForm({
   city: { slug: string; name: string; wards: number };
   wards: number[];
 }) {
+  const t = useDict();
   const router = useRouter();
+  const FLAGS: Flag[] = [
+    { key: "quotes", label: t.admin.flagQuotes },
+    { key: "rewards", label: t.admin.flagRewards },
+    { key: "assistant", label: t.admin.flagAssistant },
+    { key: "online_payments", label: t.admin.flagOnlinePayments },
+    { key: "push", label: t.admin.flagPush },
+  ];
   const [commission, setCommission] = useState(String(commissionBps));
   const [threshold, setThreshold] = useState(paisaToRupees(quoteThresholdPaisa));
   const [flags, setFlags] = useState(featureFlags);
@@ -71,18 +73,18 @@ export function SettingsForm({
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <Card className="flex flex-col gap-4">
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.settingsCommission}</span>
+          <span className="text-caption text-muted">{t.admin.settingsCommission}</span>
           <input
             value={commission}
             inputMode="numeric"
             onChange={(event) => setCommission(event.target.value)}
             className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
           />
-          <span className="text-caption text-muted">{en.admin.settingsCommissionHint}</span>
+          <span className="text-caption text-muted">{t.admin.settingsCommissionHint}</span>
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.settingsQuoteThreshold}</span>
+          <span className="text-caption text-muted">{t.admin.settingsQuoteThreshold}</span>
           <input
             value={threshold}
             inputMode="decimal"
@@ -92,7 +94,7 @@ export function SettingsForm({
         </label>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-caption text-muted">{en.admin.settingsFlags}</legend>
+          <legend className="text-caption text-muted">{t.admin.settingsFlags}</legend>
           {FLAGS.map((flag) => (
             <label key={flag.key} className="flex min-h-11 items-center gap-3">
               <input
@@ -106,11 +108,11 @@ export function SettingsForm({
               <span className="text-body-sm text-ink">{flag.label}</span>
             </label>
           ))}
-          <p className="text-caption text-muted">{en.admin.flagOfflineNote}</p>
+          <p className="text-caption text-muted">{t.admin.flagOfflineNote}</p>
         </fieldset>
 
         <label className="flex flex-col gap-1">
-          <span className="text-caption text-muted">{en.admin.settingsReason}</span>
+          <span className="text-caption text-muted">{t.admin.settingsReason}</span>
           <input
             value={reason}
             maxLength={300}
@@ -124,19 +126,19 @@ export function SettingsForm({
             {error}
           </p>
         ) : null}
-        {done ? <p className="text-body-sm text-success">{en.admin.settingsSaved}</p> : null}
+        {done ? <p className="text-body-sm text-success">{t.admin.settingsSaved}</p> : null}
 
         <Button size="sm" disabled={busy || reason.trim().length < 5} onClick={() => void submit()}>
-          {busy ? en.admin.saving : en.admin.settingsSave}
+          {busy ? t.admin.saving : t.admin.settingsSave}
         </Button>
       </Card>
 
       <Card className="flex h-fit flex-col gap-2">
-        <h2 className="font-display text-heading text-ink">{en.admin.settingsCity}</h2>
+        <h2 className="font-display text-heading text-ink">{t.admin.settingsCity}</h2>
         <p className="text-body-sm text-ink">
           {city.name} ({city.slug}) · {city.wards} wards
         </p>
-        <h3 className="mt-2 text-caption text-muted">{en.admin.settingsWards}</h3>
+        <h3 className="mt-2 text-caption text-muted">{t.admin.settingsWards}</h3>
         <p className="text-body-sm text-ink-2">{wards.join(", ")}</p>
       </Card>
     </div>

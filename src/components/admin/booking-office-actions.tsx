@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
 type Action = "cancel" | "override-complete";
@@ -18,6 +18,7 @@ export function BookingOfficeActions({
   canCancel: boolean;
   canOverride: boolean;
 }) {
+  const t = useDict();
   const router = useRouter();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<Action | null>(null);
@@ -41,10 +42,10 @@ export function BookingOfficeActions({
 
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="font-display text-heading text-ink">{en.admin.detailActions}</h2>
+      <h2 className="font-display text-heading text-ink">{t.admin.detailActions}</h2>
 
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{en.admin.actionReason}</span>
+        <span className="text-caption text-muted">{t.admin.actionReason}</span>
         <textarea
           value={reason}
           onChange={(event) => setReason(event.target.value)}
@@ -68,9 +69,9 @@ export function BookingOfficeActions({
             disabled={busy !== null || reason.trim().length < 5}
             onClick={() => void run("cancel")}
           >
-            {en.admin.cancelAction}
+            {t.admin.cancelAction}
           </Button>
-          <p className="text-caption text-muted">{en.admin.cancelHint}</p>
+          <p className="text-caption text-muted">{t.admin.cancelHint}</p>
         </div>
       ) : null}
 
@@ -81,9 +82,9 @@ export function BookingOfficeActions({
             disabled={busy !== null || reason.trim().length < 5}
             onClick={() => void run("override-complete")}
           >
-            {en.admin.overrideAction}
+            {t.admin.overrideAction}
           </Button>
-          <p className="text-caption text-muted">{en.admin.overrideHint}</p>
+          <p className="text-caption text-muted">{t.admin.overrideHint}</p>
         </div>
       ) : null}
     </Card>

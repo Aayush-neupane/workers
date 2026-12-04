@@ -20,7 +20,7 @@ import {
   listRewardTransactions,
 } from "@/features/rewards/rewards";
 import { listFavorites } from "@/features/favorites/favorites";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 import { maskPhone } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -31,21 +31,22 @@ export const metadata: Metadata = {
 };
 
 export default async function AccountPage() {
+  const t = await dict();
   const actor = await getActor();
 
   if (!actor) {
     return (
       <div className="flex flex-col">
         <PortalPageHero
-          eyebrow={en.portal.customerEyebrow}
-          title={en.account.heading}
-          body={en.account.signedOut}
+          eyebrow={t.portal.customerEyebrow}
+          title={t.account.heading}
+          body={t.account.signedOut}
         />
         <div className="container-page max-w-[34rem] py-8">
           <Card className="flex flex-col gap-3">
-            <p className="text-body text-ink-2">{en.account.signedOut}</p>
+            <p className="text-body text-ink-2">{t.account.signedOut}</p>
             <Link href="/signin" className={buttonClasses("primary", "md") + " self-start"}>
-              {en.account.signIn}
+              {t.account.signIn}
             </Link>
           </Card>
         </div>
@@ -68,9 +69,9 @@ export default async function AccountPage() {
   return (
     <div className="flex flex-col">
       <PortalPageHero
-        eyebrow={en.portal.customerEyebrow}
-        title={en.account.heading}
-        body={`${en.account.phoneLabel}: ${maskPhone(profile.phone)}`}
+        eyebrow={t.portal.customerEyebrow}
+        title={t.account.heading}
+        body={`${t.account.phoneLabel}: ${maskPhone(profile.phone)}`}
         actions={<SignOutButton />}
       />
 
@@ -79,7 +80,7 @@ export default async function AccountPage() {
           <div className="flex min-w-0 flex-col gap-6">
             <Card className="flex flex-col gap-4 p-4 md:p-5">
               <h2 className="font-display text-[20px] font-semibold text-ink">
-                {en.account.detailsTitle}
+                {t.account.detailsTitle}
               </h2>
               <ProfileForm name={profile.name} email={profile.email} />
             </Card>
@@ -87,13 +88,13 @@ export default async function AccountPage() {
             <section className="flex flex-col gap-3" id="addresses">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <h2 className="font-display text-[22px] font-semibold text-ink">
-                  {en.account.addressesTitle}
+                  {t.account.addressesTitle}
                 </h2>
                 <span className="mono-label text-muted">{addresses.length} saved</span>
               </div>
 
               {addresses.length === 0 ? (
-                <p className="text-body-sm text-ink-2">{en.account.addressesEmpty}</p>
+                <p className="text-body-sm text-ink-2">{t.account.addressesEmpty}</p>
               ) : (
                 <ul className="flex flex-col gap-3">
                   {addresses.map((address) => (
@@ -104,7 +105,7 @@ export default async function AccountPage() {
                             {address.label}
                           </p>
                           {address.isDefault ? (
-                            <Badge tone="success">{en.account.defaultBadge}</Badge>
+                            <Badge tone="success">{t.account.defaultBadge}</Badge>
                           ) : null}
                         </div>
                         <p className="text-body-sm text-ink-2">
@@ -126,7 +127,7 @@ export default async function AccountPage() {
 
               <Card className="flex flex-col gap-4 p-4 md:p-5">
                 <h3 className="font-display text-[18px] font-semibold text-ink">
-                  {en.address.addTitle}
+                  {t.address.addTitle}
                 </h3>
                 <AddressForm />
               </Card>
@@ -134,10 +135,10 @@ export default async function AccountPage() {
 
             <section className="flex flex-col gap-3">
               <h2 className="font-display text-[22px] font-semibold text-ink">
-                {en.favorites.title}
+                {t.favorites.title}
               </h2>
               {favorites.length === 0 ? (
-                <p className="text-body-sm text-ink-2">{en.favorites.empty}</p>
+                <p className="text-body-sm text-ink-2">{t.favorites.empty}</p>
               ) : (
                 <ul className="flex flex-col gap-3">
                   {favorites.map((pro) => (
@@ -160,7 +161,7 @@ export default async function AccountPage() {
                               prefetch={false}
                               className="inline-flex min-h-11 items-center justify-center rounded-pill bg-brick-100 px-4 text-body-sm font-semibold text-brand-700"
                             >
-                              {en.favorites.bookAgain}
+                              {t.favorites.bookAgain}
                             </Link>
                           </div>
                         ) : null}
@@ -182,13 +183,13 @@ export default async function AccountPage() {
                   href="/rewards"
                   className="inline-flex min-h-11 items-center text-body-sm font-medium text-brand-700 underline underline-offset-4"
                 >
-                  {en.rewards.openFull}
+                  {t.rewards.openFull}
                 </Link>
               </>
             ) : null}
 
             <Card className="flex flex-col gap-2 p-4">
-              <h3 className="font-display text-[18px] font-semibold text-ink">{en.portal.support}</h3>
+              <h3 className="font-display text-[18px] font-semibold text-ink">{t.portal.support}</h3>
               <p className="text-body-sm text-ink-2">
                 Office help with a booking, address or payment.
               </p>

@@ -4,24 +4,23 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import type { AvailabilityRow } from "@/features/worker/availability";
 
-const DAYS = [
-  en.worker.daySunday,
-  en.worker.dayMonday,
-  en.worker.dayTuesday,
-  en.worker.dayWednesday,
-  en.worker.dayThursday,
-  en.worker.dayFriday,
-  en.worker.daySaturday,
-];
-
-const HOURS = [8, 10, 12, 14, 16, 18];
-
-type Row = { enabled: boolean; startMinute: number; endMinute: number };
-
 export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) {
+  const t = useDict();
+  const DAYS = [
+    t.worker.daySunday,
+    t.worker.dayMonday,
+    t.worker.dayTuesday,
+    t.worker.dayWednesday,
+    t.worker.dayThursday,
+    t.worker.dayFriday,
+    t.worker.daySaturday,
+  ];
+  const HOURS = [8, 10, 12, 14, 16, 18];
+
+  type Row = { enabled: boolean; startMinute: number; endMinute: number };
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(
     DAYS.map((_, weekday) => {
@@ -66,7 +65,7 @@ export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) 
 
     if (!result.ok) {
       const body: unknown = await result.json().catch(() => null);
-      setError((body as { error?: { message?: string } })?.error?.message ?? en.auth.errorGeneric);
+      setError((body as { error?: { message?: string } })?.error?.message ?? t.auth.errorGeneric);
       return;
     }
 
@@ -77,8 +76,8 @@ export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) 
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h2 className="font-display text-heading text-ink">{en.worker.availabilityCard}</h2>
-        <p className="text-body-sm text-ink-2">{en.worker.availabilityIntro}</p>
+        <h2 className="font-display text-heading text-ink">{t.worker.availabilityCard}</h2>
+        <p className="text-body-sm text-ink-2">{t.worker.availabilityIntro}</p>
       </div>
 
       <ul className="flex flex-col gap-2">
@@ -97,7 +96,7 @@ export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) 
             {row.enabled ? (
               <div className="flex items-center gap-1">
                 <label className="sr-only" htmlFor={`start-${weekday}`}>
-                  {en.worker.from}
+                  {t.worker.from}
                 </label>
                 <select
                   id={`start-${weekday}`}
@@ -111,7 +110,7 @@ export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) 
                     </option>
                   ))}
                 </select>
-                <span className="text-caption text-muted">{en.worker.to}</span>
+                <span className="text-caption text-muted">{t.worker.to}</span>
                 <select
                   value={row.endMinute}
                   onChange={(event) => update(weekday, { endMinute: Number(event.target.value) })}
@@ -134,10 +133,10 @@ export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) 
           {error}
         </p>
       ) : null}
-      {saved ? <p className="text-body-sm text-success">{en.worker.availabilitySaved}</p> : null}
+      {saved ? <p className="text-body-sm text-success">{t.worker.availabilitySaved}</p> : null}
 
       <Button size="sm" disabled={busy} onClick={() => void save()}>
-        {en.worker.saveAvailability}
+        {t.worker.saveAvailability}
       </Button>
     </Card>
   );

@@ -3,13 +3,14 @@ import {
   DEV_PERSONA_ORDER,
   devLoginEnabled,
 } from "@/features/auth/dev-bypass";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 /**
  * Local-only shortcut card. The route re-checks DEV_LOGIN and a loopback
  * APP_ORIGIN, so the links are dead on a deployment even if this renders.
  */
-export function DevAccess() {
+export async function DevAccess() {
+  const t = await dict();
   if (!devLoginEnabled()) return null;
 
   return (
@@ -21,14 +22,14 @@ export function DevAccess() {
         <div>
           <p className="mono-label">Developer</p>
           <h2 id="dev-access-title" className="mt-1 font-display text-heading text-ink">
-            {en.dev.quickTitle}
+            {t.dev.quickTitle}
           </h2>
         </div>
         <span className="rounded-pill border border-line-strong bg-surface px-2.5 py-1 text-[11px] font-medium text-muted">
           Local only
         </span>
       </div>
-      <p className="mt-2 text-body-sm text-ink-2">{en.dev.quickBody}</p>
+      <p className="mt-2 text-body-sm text-ink-2">{t.dev.quickBody}</p>
       <div className="mt-4 grid grid-cols-3 gap-2">
         {DEV_PERSONA_ORDER.map((key) => (
           <a
@@ -44,7 +45,7 @@ export function DevAccess() {
         href="/dev"
         className="mt-3 inline-flex min-h-11 items-center text-body-sm text-ink-2 underline underline-offset-4"
       >
-        {en.dev.quickLink}
+        {t.dev.quickLink}
       </a>
     </section>
   );

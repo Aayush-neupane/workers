@@ -1,7 +1,8 @@
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 /** The three booking steps, shared by the home page and /how-it-works. */
-export function HowItWorksSteps() {
+export async function HowItWorksSteps() {
+  const t = await dict();
   return (
     <div className="relative">
       <span
@@ -9,7 +10,7 @@ export function HowItWorksSteps() {
         className="draw-line absolute top-[38px] right-8 left-8 hidden h-px bg-line-strong md:block"
       />
       <ol className="relative grid gap-3 md:grid-cols-3">
-        {en.howItWorks.steps.map((step, index) => (
+        {t.howItWorks.steps.map((step, index) => (
           <li
             key={step.title}
             className="reveal flex flex-col gap-2 rounded-card border border-line bg-surface p-4 md:p-5"

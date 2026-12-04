@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { en } from "@/i18n/en";
+import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
 export function QuoteProposalForm({ quoteId }: { quoteId: string }) {
+  const t = useDict();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [price, setPrice] = useState("");
@@ -19,7 +20,7 @@ export function QuoteProposalForm({ quoteId }: { quoteId: string }) {
   async function submit() {
     const pricePaisa = Math.round(Number(price) * 100);
     if (!Number.isInteger(pricePaisa) || pricePaisa <= 0) {
-      setError(en.quotes.priceLabel);
+      setError(t.quotes.priceLabel);
       return;
     }
     setPending(true);
@@ -40,7 +41,7 @@ export function QuoteProposalForm({ quoteId }: { quoteId: string }) {
   if (done) {
     return (
       <p role="status" className="text-body-sm text-success">
-        {done === "PENDING" ? en.quotes.proposalPendingNote : en.quotes.proposalApproved}
+        {done === "PENDING" ? t.quotes.proposalPendingNote : t.quotes.proposalApproved}
       </p>
     );
   }
@@ -48,7 +49,7 @@ export function QuoteProposalForm({ quoteId }: { quoteId: string }) {
   if (!open) {
     return (
       <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        {en.quotes.submitProposal}
+        {t.quotes.submitProposal}
       </Button>
     );
   }
@@ -56,7 +57,7 @@ export function QuoteProposalForm({ quoteId }: { quoteId: string }) {
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-3">
       <label className="flex flex-col gap-1">
-        <span className="text-body-sm text-ink-2">{en.quotes.priceLabel} (Rs)</span>
+        <span className="text-body-sm text-ink-2">{t.quotes.priceLabel} (Rs)</span>
         <input
           type="number"
           min="1"
@@ -68,7 +69,7 @@ export function QuoteProposalForm({ quoteId }: { quoteId: string }) {
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-body-sm text-ink-2">{en.quotes.scopeLabel}</span>
+        <span className="text-body-sm text-ink-2">{t.quotes.scopeLabel}</span>
         <textarea
           value={scope}
           rows={2}
@@ -78,7 +79,7 @@ export function QuoteProposalForm({ quoteId }: { quoteId: string }) {
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-body-sm text-ink-2">{en.quotes.availabilityLabel}</span>
+        <span className="text-body-sm text-ink-2">{t.quotes.availabilityLabel}</span>
         <input
           value={availability}
           maxLength={200}
@@ -93,10 +94,10 @@ export function QuoteProposalForm({ quoteId }: { quoteId: string }) {
       ) : null}
       <div className="flex gap-2">
         <Button size="sm" disabled={pending || !price} onClick={() => void submit()}>
-          {en.quotes.submitProposal}
+          {t.quotes.submitProposal}
         </Button>
         <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
-          {en.booking.back}
+          {t.booking.back}
         </Button>
       </div>
     </div>

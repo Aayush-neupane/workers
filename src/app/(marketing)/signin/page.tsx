@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { DevAccess } from "@/components/app/dev-access";
 import { SignInForm } from "@/components/app/sign-in-form";
 import { getActor } from "@/features/auth/session";
-import { en } from "@/i18n/en";
+import { dict } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +21,7 @@ function safeNext(value: string | undefined): string {
 type Search = Promise<{ next?: string }>;
 
 export default async function SignInPage({ searchParams }: { searchParams: Search }) {
+  const t = await dict();
   const { next } = await searchParams;
   const target = safeNext(next);
 
@@ -31,14 +32,14 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
     <div className="container-page flex max-w-[30rem] flex-col gap-6 py-12 md:py-20">
       <div className="flex flex-col gap-2">
         <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[40px]">
-          {en.auth.signInTitle}
+          {t.auth.signInTitle}
         </h1>
-        <p className="text-body text-ink-2">{en.auth.signInIntro}</p>
+        <p className="text-body text-ink-2">{t.auth.signInIntro}</p>
       </div>
 
       <SignInForm next={target} />
 
-      <p className="text-caption text-muted">{en.auth.consentNote}</p>
+      <p className="text-caption text-muted">{t.auth.consentNote}</p>
 
       <DevAccess />
     </div>
