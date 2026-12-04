@@ -29,6 +29,13 @@ export const supportTicketSchema = z.object({
   bookingId: z.string().uuid().optional(),
 });
 
+export const staffUpdateSchema = z.object({
+  userId: z.string().uuid("Choose an account."),
+  roles: z
+    .array(z.enum(["SUPPORT", "VERIFICATION", "ADMIN", "SUPERADMIN"]))
+    .max(4, "Too many roles."),
+});
+
 export const supportReplySchema = z.object({
   body: z.string().trim().min(1, "Write a reply.").max(2000),
   attachmentKey: z.string().max(300).optional(),

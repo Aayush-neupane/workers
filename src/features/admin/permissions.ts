@@ -24,6 +24,7 @@ export const PERMISSIONS = [
   "support.resolve",
   "settings.view",
   "settings.edit",
+  "staff.manage",
   "reviews.moderate",
   "customers.view",
   "reports.view",

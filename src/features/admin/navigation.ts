@@ -19,6 +19,7 @@ export function adminNav(roles: readonly Role[], t: Dict): AdminNavItem[] {
     { href: "/admin/finance", label: t.admin.nav.finance, permission: "finance.view" },
     { href: "/admin/support", label: t.admin.nav.support, permission: "support.view" },
     { href: "/admin/settings", label: t.admin.nav.settings, permission: "settings.view" },
+  { href: "/admin/staff", label: t.admin.nav.staff, permission: "staff.manage" },
     { href: "/admin/audit", label: t.admin.nav.audit, permission: "audit.view" },
   ];
 

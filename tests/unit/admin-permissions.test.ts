@@ -6,6 +6,9 @@ test("admin and superadmin get every office permission", () => {
   assert.equal(can(["ADMIN"], "finance.settle"), true);
   assert.equal(can(["SUPERADMIN"], "settings.edit"), true);
   assert.equal(can(["ADMIN"], "audit.view"), true);
+  assert.equal(can(["ADMIN"], "staff.manage"), true);
+  assert.equal(can(["ADMIN"], "customers.view"), true);
+  assert.equal(can(["SUPPORT"], "staff.manage"), false);
 });
 
 test("support can run bookings and tickets but not money or catalog", () => {
