@@ -1,4 +1,3 @@
-import { Card } from "@/components/ui/card";
 import { en } from "@/i18n/en";
 
 export function LegalDocument({
@@ -11,21 +10,30 @@ export function LegalDocument({
   sections: readonly { heading: string; body: string }[];
 }) {
   return (
-    <div className="container-page flex max-w-[42rem] flex-col gap-6 py-8">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-display-lg text-ink">{title}</h1>
-        <p className="text-body text-ink-2">{intro}</p>
-        <p className="rounded-control border border-brick-300 bg-brick-100 p-3 text-body-sm text-ink">
+    <div className="container-page flex max-w-[720px] flex-col gap-8 py-12 md:py-16">
+      <header className="flex flex-col gap-3">
+        <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
+          {title}
+        </h1>
+        <p className="text-[15px] leading-[24px] text-ink-2">{intro}</p>
+        <p className="rounded-card border border-brick-300 bg-brick-100 p-3 text-[13px] leading-[20px] text-ink">
           {en.legal.draftNotice}
         </p>
-      </div>
+      </header>
 
-      {sections.map((section) => (
-        <Card key={section.heading} className="flex flex-col gap-2">
-          <h2 className="font-display text-heading text-ink">{section.heading}</h2>
-          <p className="text-body-sm text-ink-2">{section.body}</p>
-        </Card>
-      ))}
+      <div className="flex flex-col">
+        {sections.map((section) => (
+          <section
+            key={section.heading}
+            className="flex flex-col gap-2 border-t border-line py-6 first:border-t-0 first:pt-0"
+          >
+            <h2 className="text-[19px] leading-[26px] font-semibold text-ink">{section.heading}</h2>
+            <p className="whitespace-pre-line text-[15px] leading-[24px] text-ink-2">
+              {section.body}
+            </p>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

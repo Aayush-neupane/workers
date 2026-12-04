@@ -17,5 +17,5 @@ export function Price({
       ? "text-[var(--type-price-lg-size)] leading-[var(--type-price-lg-line)]"
       : "text-[var(--type-price-size)] leading-[var(--type-price-line)]";
 
-  return <span className={`font-mono tabular text-ink ${scale} ${className}`}>{label}</span>;
+  return <span className={`font-semibold tabular text-ink ${scale} ${className}`}>{label}</span>;
 }

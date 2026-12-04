@@ -1,5 +1,5 @@
 /* Sajilo Damak service worker: cached public catalog, offline fallback, push. */
-const VERSION = "sajilo-v1";
+const VERSION = "sajilo-v2";
 const PAGES = `${VERSION}-pages`;
 const ASSETS = `${VERSION}-assets`;
 const PUBLIC_PATHS = [/^\/$/, /^\/services(?:\/|$)/, /^\/categories\/[^/]+$/, /^\/offline$/];

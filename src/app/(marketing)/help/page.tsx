@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AssistantChat } from "@/components/assistant/assistant-chat";
+import { PageHero } from "@/components/marketing/page-hero";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { photos } from "@/config/photos";
 import { getAdminSettings } from "@/features/admin/settings";
 import { en } from "@/i18n/en";
 
@@ -17,43 +19,51 @@ export default async function HelpPage() {
   const settings = await getAdminSettings();
 
   return (
-    <div className="container-page flex max-w-[46rem] flex-col gap-6 py-8">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-display-lg text-ink">{en.help.title}</h1>
-        <p className="text-body text-ink-2">{en.help.intro}</p>
-      </div>
+    <div className="flex flex-col">
+      <PageHero
+        title={en.help.title}
+        intro={en.help.intro}
+        image={photos.resourceBooking}
+        imageAlt="A person booking a two-hour slot on a phone"
+        crumbs={[
+          { name: "Home", path: "/" },
+          { name: "Help", path: "/help" },
+        ]}
+      />
 
-      {settings.featureFlags.assistant ? (
-        <Card className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <h2 className="font-display text-heading text-ink">{en.help.assistantTitle}</h2>
-            <p className="text-body-sm text-ink-2">{en.help.assistantIntro}</p>
+      <div className="container-page flex w-full max-w-[760px] flex-col gap-6 py-10 md:py-14">
+        {settings.featureFlags.assistant ? (
+          <Card className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <h2 className="text-[20px] font-semibold text-ink">{en.help.assistantTitle}</h2>
+              <p className="text-body-sm text-ink-2">{en.help.assistantIntro}</p>
+            </div>
+            <AssistantChat />
+          </Card>
+        ) : null}
+
+        <section className="flex flex-col gap-3">
+          <h2 className="text-[22px] font-semibold text-ink">{en.help.faqTitle}</h2>
+          <div className="flex flex-col gap-2">
+            {en.help.faq.map((item) => (
+              <details key={item.q} className="rounded-card border border-line bg-surface p-4">
+                <summary className="min-h-11 cursor-pointer text-body font-medium text-ink">
+                  {item.q}
+                </summary>
+                <p className="pt-2 text-body-sm text-ink-2">{item.a}</p>
+              </details>
+            ))}
           </div>
-          <AssistantChat />
+        </section>
+
+        <Card className="flex flex-col gap-2 bg-brick-100">
+          <h2 className="text-[20px] font-semibold text-brand-700">{en.help.contactTitle}</h2>
+          <p className="text-body-sm text-ink-2">{en.help.contactBody}</p>
+          <Link href="/support" className={buttonClasses("primary", "sm") + " self-start"}>
+            {en.help.supportCta}
+          </Link>
         </Card>
-      ) : null}
-
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-heading text-ink">{en.help.faqTitle}</h2>
-        <div className="flex flex-col gap-2">
-          {en.help.faq.map((item) => (
-            <details key={item.q} className="rounded-card border border-line bg-surface p-4">
-              <summary className="min-h-11 cursor-pointer text-body font-medium text-ink">
-                {item.q}
-              </summary>
-              <p className="pt-2 text-body-sm text-ink-2">{item.a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      <Card className="flex flex-col gap-2">
-        <h2 className="font-display text-heading text-ink">{en.help.contactTitle}</h2>
-        <p className="text-body-sm text-ink-2">{en.help.contactBody}</p>
-        <Link href="/support" className={buttonClasses("secondary", "sm") + " self-start"}>
-          {en.help.supportCta}
-        </Link>
-      </Card>
+      </div>
     </div>
   );
 }

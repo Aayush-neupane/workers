@@ -2,7 +2,7 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-04 (Thumbtack home committed as `0fe444e`; LCP gate still unmet — simulated LCP 3.0–3.1s, dominated by ~1.7s render delay in the shared shell; preview 'Loading' hang diagnosed as stale service worker (`sajilo-v1-pages`/`sajilo-v1-assets` caches) and cleared; new page verified in a clean incognito tab with all sections present and no horizontal overflow).
+Last updated: 2026-12-04 (Thumbtack 1:1 redesign across all public pages; navy/sky palette, single Figtree webfont, 27 local photos, photo hero and image-led cards; Lighthouse mobile home perf 99, LCP 2.3s, services 98/1.6s, detail 100/1.7s; polish audit 89 pages PASS; typecheck/lint/tests/build clean).
 
 ---
 
@@ -204,11 +204,12 @@ Verified M3 runtime: create + idempotent replay (same booking), offer → accept
 
 1. Done: M7 polish (accessibility/SEO audit, screenshots at 390/768/1440 in `.data/screens/m7-*.png`), full build, typecheck/lint/test and the M7 commit.
 2. Done: `npm run load:check` after the final build, results recorded above.
-3. Done: Thumbtack-led home rebuild (commit `0fe444e`) — white/green marketplace palette, photo hero, section order matching thumbtack.com, pill buttons, live catalog prices; Lighthouse perf 94, LCP 3.0–3.1s (gate unmet).
-4. Open: LCP under 2.5s — needs a design decision (one webfont, `font-display: optional`, or no above-the-fold photo). Ask the user which to take before implementing.
-5. Implement real eSewa/Khalti drivers behind the existing provider interface only when sandbox credentials exist, and run the full refund test before enabling `online_payments`.
-6. Stop before domain cutover, live SMS/payments, lawyer-reviewed legal pages, support rota and old-app archival; those need user/production decisions.
-7. M7 cutover deletes the legacy `frontend/` + `backend/`; do not touch them before then.
+3. Done: Thumbtack-led home rebuild (commit `0fe444e`) — white/green marketplace palette, photo hero, section order matching thumbtack.com, pill buttons, live catalog prices.
+4. Done: Thumbtack 1:1 redesign (2026-12-04) — navy/sky palette, one webfont, full-bleed photo hero, icon-tab category cards, tabbed project gallery, photo resources, photo CTA, new header/footer; all public pages. LCP gate met: home 2.3s, services 1.6s, detail 1.7s (Lighthouse mobile).
+5. Open: replace the local stock photo set with a real Damak shoot before launch (`public/images/CREDITS.md` tracks the temporary set).
+6. Implement real eSewa/Khalti drivers behind the existing provider interface only when sandbox credentials exist, and run the full refund test before enabling `online_payments`.
+7. Stop before domain cutover, live SMS/payments, lawyer-reviewed legal pages, support rota and old-app archival; those need user/production decisions.
+8. M7 cutover deletes the legacy `frontend/` + `backend/`; do not touch them before then.
 
 ---
 
@@ -246,16 +247,41 @@ Verified M3 runtime: create + idempotent replay (same booking), offer → accept
 
 ---
 
-## 11. Latest UI pass — Thumbtack-led home
+## 11. Latest design pass — Thumbtack 1:1 (2026-12-04)
 
-The public home now follows thumbtack.com's section order: a split photo hero with a white search card, a "Find a pro" pill and live review/service/ward stats; a "Skip the search and book instead" card with real service prices; "Why customers love Sajilo Damak" (three proof cards); "Explore more projects" grouped by category with live prices; the service marquee; "Resources for your home"; the ward map; then the closing CTA. The palette moved to white paper with a green accent (tokens regenerated from `src/design/tokens.ts`), the header is a white marketplace bar (pin mark, Sign in, "Book a service" pill), the search is a white card with a pill submit, and the hero uses a generated Damak porch photo at `public/images/hero-home.jpg`.
+The user set `https://www.thumbtack.com/` as the main design reference and allowed copying it 1:1 with real imagery, overriding the earlier Warm Utility palette. The whole public surface now follows it.
 
-Removed with the old layout: `src/components/marketing/stat-strip.tsx`, `src/components/app/category-card.tsx` (`category-icon.tsx` is still used). `en.home` gained the new copy blocks; `trust`, `ctaTitle`/`ctaBody` stay because booking and how-it-works pages read them.
+Design system:
+- Palette in `src/design/tokens.ts`: ink `#1F2022`, navy `#07344A`, sky `#009FD9`, readable blue `#007AA0`, icy `#7CDCFD`, pale `#EAF6FA`, warm grey `#F5F6F6`, gold stars. `brick-500` stays the vivid accent; `brick-600` is the text-safe blue.
+- One Latin family: Figtree (was Bricolage + Instrument + JetBrains Mono). Mukta stays Devanagari-only with `preload: false`. Removing two webfonts is what closed the LCP gate.
+- Pill buttons, 10/16px card radii, 1000px marketing column (`.container-marketing`), 44px targets.
+- Header: white sticky bar, pin + wordmark, Services / How it works / For pros / Contact, Sign in, pale-blue "Book a service" pill, full-screen mobile menu with office phone/hours.
+- Footer: four-column Thumbtack-style directory, pin wordmark, Customers / For pros / Company, legal line.
 
-Verified: typecheck 0, lint 0, tests 98/98, build 0. Lighthouse at 390px (simulated 4G): perf 94, TBT 30–40ms, CLS 0, LCP 3.0–3.1s with observed LCP 0.17–0.48s. The simulated LCP is dominated by the ~1.7s render delay in the shared shell; the hero photo transfer is small. Getting simulated LCP under 2.5s needs a font/hero-weight decision (one webfont, `font-display: optional`, or no above-the-fold photo), which is a design-direction call rather than a code fix.
+Home (`src/app/(marketing)/page.tsx`):
+- Full-bleed photo hero with dark left gradient, white h1, hero search card (textarea so the long placeholder wraps at 390), Damak location pill, navy CTA, trust line, live review/service/ward stats, floating service caption, down chevron.
+- "Pros for every project in Damak." — icon tabs over tall photo cards, one navy "See all" tile, with a "Find a pro" tile for two-service categories.
+- "Explore more projects" — text tabs, wide feature card over a photo, three photo tiles; pale-blue angled wedge behind it.
+- Category wordmark strip, "Resources for your home" photo cards, wards 1–10 on an angled pale band, photo CTA band, footer.
+- Motion remains CSS-only (transform/opacity), reduced-motion and print rules intact.
 
-Preview/cache note: old preview tabs hung on "Loading" because of a stale service worker and HTTP cache; the default-profile SW was unregistered and its caches (`sajilo-v1-pages`, `sajilo-v1-assets`) were deleted. A clean incognito tab (`0746853a-44de-418f-96de-481eaa5ff9ea`) renders correctly. The panel may need a hard reload.
+Other public pages:
+- Services list, category and service detail use photo cards, 4:3 images, pale-blue page bands, sticky booking card with trust bullets, gold review stars, mobile sticky CTA.
+- How it works, For pros, About, Contact, Help and legal documents share `PageHero` (breadcrumb, 48px title, photo) and the new card/typography scale.
+- Sign-in uses the new type scale; legal pages are a plain reading column.
 
-DOM verification (clean incognito, 390px): h1 "For everything your home could be."; all sections present (hero, book-instead card, why, explore groups, marquee, resources, ward map, closing CTA); hero photo loaded; 17 `/services/` links; ticker present; no horizontal overflow.
+Photography:
+- 27 local JPEGs in `public/images` (hero, six category sets, per-service shots, resources, for-pros, about, contact, closing). No third-party image host at runtime. Sources and licence in `public/images/CREDITS.md` (Pexels License; no attribution required).
+- Replace the stock set with a real Damak shoot before launch; the old "no foreign stock photo" rule is overridden by the user for this pass.
 
-Server: `npm run start` on port 3001 (listener PID 1216, wrapper 1200); health `http://127.0.0.1:3001/api/health`. Preview registered at `http://localhost:3001`.
+Cache:
+- `public/sw.js` cache version bumped to `sajilo-v2`, so `sajilo-v1-pages`/`sajilo-v1-assets` are deleted on activation and the old design cannot linger.
+
+Verification:
+- Typecheck 0, lint 0, tests **98/98**, build 0.
+- `.data/verify-m7.mjs`: **89 pages PASS** across public, customer, admin and worker at 390/768/1440 — no horizontal overflow, one h1 per page, html lang, alt text, accessible names, no unexpected failed requests or console errors, every touch target ≥44px.
+- Lighthouse mobile (simulated throttling, production build): home **99 / LCP 2.3s / FCP 0.9s / TBT 60ms / CLS 0**; services **98 / LCP 1.6s / TBT 170ms**; service detail **100 / LCP 1.7s / TBT 60ms**. The LCP gate is met.
+- Dev images can stay stale in Next's image optimiser after a same-name file swap; the closing and booking photos were renamed to fresh paths. Prefer a new filename when replacing an image.
+
+
+Server: `npm run start` on port 3001 (listener PID 30691); health `http://127.0.0.1:3001/api/health`. Preview registered at `http://localhost:3001`.

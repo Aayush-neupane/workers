@@ -14,6 +14,7 @@
   --color-brand-900: var(--brand-900);
   --color-brand-700: var(--brand-700);
   --color-brick-500: var(--brick-500);
+  --color-brick-600: var(--brick-600);
   --color-brick-300: var(--brick-300);
   --color-brick-100: var(--brick-100);
   --color-success: var(--success);
@@ -22,11 +23,12 @@
   --color-danger-100: var(--danger-100);
   --color-info: var(--info);
   --color-info-100: var(--info-100);
+  --color-gold: var(--gold);
   --color-white: var(--white);
 
-  --font-display: var(--font-bricolage);
-  --font-sans: var(--font-instrument);
-  --font-mono: var(--font-jetbrains);
+  --font-display: var(--font-figtree);
+  --font-sans: var(--font-figtree);
+  --font-mono: var(--font-figtree);
   --font-devanagari: var(--font-mukta);
 
   --text-display-xl: 32px;
@@ -59,7 +61,7 @@
   body {
     background-color: var(--paper);
     color: var(--ink);
-    font-family: var(--font-instrument), system-ui, -apple-system, sans-serif;
+    font-family: var(--font-figtree), system-ui, -apple-system, sans-serif;
     font-size: var(--type-body-size);
     line-height: var(--type-body-line);
     -webkit-font-smoothing: antialiased;
@@ -68,8 +70,9 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-bricolage), system-ui, sans-serif;
-    letter-spacing: -0.02em;
+    font-family: var(--font-figtree), system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
 
@@ -146,9 +149,10 @@
   }
 
   .mono-label {
-    font-family: var(--font-jetbrains), ui-monospace, monospace;
+    font-family: var(--font-figtree), system-ui, sans-serif;
     font-size: var(--type-mono-label-size);
     line-height: var(--type-mono-label-line);
+    font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
@@ -443,11 +447,41 @@
     animation: sd-draw 700ms var(--ease-out) both;
   }
 
-  /* Green wash behind the hero; both layers are token colours. */
+  /* Page-top wash: pale sky blue fading into paper, used by static pages. */
   .hero-wash {
     background-image:
-      radial-gradient(60% 50% at 12% 0%, var(--brick-100), transparent 70%),
-      radial-gradient(45% 45% at 100% 0%, var(--surface-2), transparent 72%);
+      radial-gradient(70% 90% at 15% 0%, var(--brick-100), transparent 72%),
+      radial-gradient(60% 80% at 100% 0%, #f2fbfe, transparent 76%);
+  }
+
+  /* Thumbtack's content column is narrower than the app shell. */
+  .container-marketing {
+    width: 100%;
+    max-width: 1000px;
+    margin-inline: auto;
+    padding-inline: var(--layout-gutter-mobile);
+  }
+
+  @media (min-width: 768px) {
+    .container-marketing {
+      padding-inline: var(--layout-gutter-tablet);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .container-marketing {
+      padding-inline: var(--layout-gutter-desktop);
+    }
+  }
+
+  .section-pad {
+    padding-block: 56px;
+  }
+
+  @media (min-width: 768px) {
+    .section-pad {
+      padding-block: 88px;
+    }
   }
 
   /* Display sizes come from the type tokens, mobile and desktop. */

@@ -16,7 +16,7 @@ export function SearchField({
   submitLabel?: string;
   size?: "md" | "lg";
 }) {
-  const height = size === "lg" ? "min-h-13" : "min-h-12";
+  const height = size === "lg" ? "min-h-14" : "min-h-12";
 
   return (
     <form
@@ -28,20 +28,46 @@ export function SearchField({
       <label htmlFor="catalog-search" className="sr-only">
         {label}
       </label>
-      <input
-        id="catalog-search"
-        type="search"
-        name="q"
-        defaultValue={defaultValue}
-        placeholder={placeholder}
-        autoComplete="off"
-        className={`${height} w-full min-w-0 rounded-control border border-control-line bg-surface px-4 text-[16px] text-ink placeholder:text-muted focus-visible:border-ink`}
-      />
+      <div className="relative w-full min-w-0">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.7}
+          strokeLinecap="round"
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-2"
+        >
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4 4" />
+        </svg>
+        <input
+          id="catalog-search"
+          type="search"
+          name="q"
+          defaultValue={defaultValue}
+          placeholder={placeholder}
+          autoComplete="off"
+          className={`${height} w-full rounded-pill border border-line bg-surface pr-4 pl-11 text-[16px] text-ink placeholder:text-muted focus-visible:border-brick-500 focus:outline-none`}
+        />
+      </div>
       <button
         type="submit"
-        className={`${height} press shrink-0 rounded-pill bg-brand-700 px-6 text-body-sm font-medium text-white transition-colors duration-[var(--motion-fast)] hover:bg-brand-900`}
+        className={`${height} press inline-flex shrink-0 items-center justify-center gap-2 rounded-pill bg-brand-700 px-6 text-[15px] font-semibold text-brick-300 transition-colors duration-[var(--motion-fast)] hover:bg-brand-900`}
       >
         {submitLabel}
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="size-4"
+        >
+          <path d="M4 12h15m0 0-5-5m5 5-5 5" />
+        </svg>
       </button>
     </form>
   );

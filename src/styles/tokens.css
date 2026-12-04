@@ -5,24 +5,26 @@
   /* Colour */
   --paper: #FFFFFF;
   --surface: #FFFFFF;
-  --surface-2: #F3F6F4;
-  --ink: #0B1F1A;
-  --ink-2: #3C4B46;
-  --muted: #63736D;
-  --line: #E2E8E5;
-  --line-strong: #C6D1CC;
-  --control-line: #8A9994;
-  --brand-900: #052A21;
-  --brand-700: #0E2F27;
-  --brick-500: #007A5F;
-  --brick-300: #7FD8BE;
-  --brick-100: #E1F5EE;
-  --success: #2E6B4E;
-  --success-100: #DDEBE2;
+  --surface-2: #F5F6F6;
+  --ink: #1F2022;
+  --ink-2: #4F5257;
+  --muted: #6E7378;
+  --line: #EFEFEF;
+  --line-strong: #DDE0E2;
+  --control-line: #A9AFB3;
+  --brand-900: #04222F;
+  --brand-700: #07344A;
+  --brick-500: #009FD9;
+  --brick-600: #007AA0;
+  --brick-300: #7CDCFD;
+  --brick-100: #EAF6FA;
+  --success: #0E7C5A;
+  --success-100: #E3F5EE;
   --danger: #B42318;
   --danger-100: #FEE4E2;
-  --info: #1D4ED8;
-  --info-100: #E0EAFF;
+  --info: #07344A;
+  --info-100: #EAF6FA;
+  --gold: #FFB400;
   --white: #FFFFFF;
 
   /* Space */
@@ -40,17 +42,17 @@
 
   /* Radius */
   --radius-sm: 8px;
-  --radius-md: 12px;
+  --radius-md: 10px;
   --radius-lg: 16px;
   --radius-full: 999px;
 
   /* Type */
-  --type-display-xl-size: 32px;
-  --type-display-xl-line: 36px;
-  --type-display-xl-desktop-size: 56px;
-  --type-display-xl-desktop-line: 60px;
+  --type-display-xl-size: 34px;
+  --type-display-xl-line: 40px;
+  --type-display-xl-desktop-size: 48px;
+  --type-display-xl-desktop-line: 52px;
   --type-display-lg-size: 28px;
-  --type-display-lg-line: 32px;
+  --type-display-lg-line: 34px;
   --type-display-lg-desktop-size: 44px;
   --type-display-lg-desktop-line: 48px;
   --type-title-size: 22px;
@@ -81,10 +83,10 @@
   --type-price-line: 22px;
   --type-price-desktop-size: 20px;
   --type-price-desktop-line: 24px;
-  --type-mono-label-size: 11px;
-  --type-mono-label-line: 14px;
-  --type-mono-label-desktop-size: 11px;
-  --type-mono-label-desktop-line: 14px;
+  --type-mono-label-size: 12px;
+  --type-mono-label-line: 16px;
+  --type-mono-label-desktop-size: 12px;
+  --type-mono-label-desktop-line: 16px;
 
   /* Motion */
   --motion-fast: 160ms;

@@ -56,7 +56,7 @@ export function ReviewForm({ bookingId }: { bookingId: string }) {
             onClick={() => setRating(value)}
             className={`flex min-h-11 min-w-11 items-center justify-center rounded-control border text-[22px] ${
               value <= rating
-                ? "border-brick-300 bg-brick-100 text-brick-500"
+                ? "border-brick-300 bg-brick-100 text-brick-600"
                 : "border-line bg-surface text-muted"
             }`}
           >

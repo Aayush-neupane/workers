@@ -1,34 +1,61 @@
+import Image from "next/image";
 import Link from "next/link";
+import { photos } from "@/config/photos";
 
-/** Closing call to action on the public pages. One action, no competing links. */
+/**
+ * Closing call to action: one photo, one action. The same band is used on
+ * every public page so the end of the page always feels the same.
+ */
 export function CtaBand({
   title,
   body,
   href,
   label,
+  image = photos.closing,
 }: {
   title: string;
   body: string;
   href: string;
   label: string;
+  image?: string;
 }) {
   return (
     <section className="relative overflow-hidden bg-brand-900">
-      <div
-        aria-hidden="true"
-        className="blob pointer-events-none absolute -top-24 right-[8%] size-[20rem] rounded-full bg-brick-500/20 blur-3xl"
+      <Image
+        src={image}
+        alt=""
+        fill
+        sizes="100vw"
+        className="object-cover object-center"
       />
-      <div className="container-page relative flex flex-col gap-5 py-10 md:flex-row md:items-center md:justify-between md:gap-8 md:py-14">
-        <div className="flex flex-col gap-2">
-          <h2 className="font-display text-title text-surface md:text-display-lg">{title}</h2>
-          <p className="max-w-[52ch] text-body-sm text-surface/80">{body}</p>
+      <div aria-hidden="true" className="absolute inset-0 bg-brand-900/60" />
+      <div className="relative mx-auto flex w-full max-w-[1000px] flex-col gap-6 px-4 py-16 md:flex-row md:items-end md:justify-between md:gap-10 md:px-6 md:py-24">
+        <div className="flex flex-col gap-3">
+          <h2 className="max-w-[18ch] text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-white md:text-[44px]">
+            {title}
+          </h2>
+          <p className="max-w-[52ch] text-[15px] leading-[23px] text-white/80 md:text-body">
+            {body}
+          </p>
         </div>
         <Link
           href={href as never}
           prefetch={false}
-          className="sheen press inline-flex min-h-12 shrink-0 items-center justify-center rounded-control bg-surface px-6 text-body font-medium text-ink"
+          className="press inline-flex min-h-12 w-fit shrink-0 items-center justify-center gap-2 rounded-pill bg-white px-6 text-[15px] font-semibold text-brand-900 transition-colors hover:bg-brick-100"
         >
           {label}
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="size-4"
+          >
+            <path d="M4 12h15m0 0-5-5m5 5-5 5" />
+          </svg>
         </Link>
       </div>
     </section>

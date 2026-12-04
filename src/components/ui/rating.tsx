@@ -17,10 +17,10 @@ export function Rating({
 
   return (
     <span className={`inline-flex items-center gap-1 text-body-sm text-ink-2 ${className}`}>
-      <span aria-hidden="true" className="text-brick-500">
+      <span aria-hidden="true" className="text-gold">
         ★
       </span>
-      <span className="font-mono tabular">{value.toFixed(1)}</span>
+      <span className="font-semibold tabular">{value.toFixed(1)}</span>
       <span className="text-muted">({count})</span>
       <span className="sr-only">
         Rated {value.toFixed(1)} out of 5 from {count} reviews

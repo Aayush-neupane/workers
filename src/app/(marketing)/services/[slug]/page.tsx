@@ -87,7 +87,13 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <article className="flex flex-col gap-6">
-          <ServiceImage label={service.category.name} aspect="16/9" />
+          <ServiceImage
+            label={service.name}
+            serviceSlug={service.slug}
+            categorySlug={service.category.slug}
+            aspect="16/9"
+            priority
+          />
 
           <header className="flex flex-col gap-3">
             <p className="mono-label">{service.category.name}</p>
@@ -160,7 +166,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
               <ul className="flex flex-col gap-3">
                 {reviews.reviews.map((review, index) => (
                   <li key={`${review.createdAt}-${index}`} className="rounded-card border border-line bg-surface p-3">
-                    <p className="text-body-sm text-brick-500" aria-label={`${review.rating} / 5`}>
+                    <p className="text-body-sm text-gold" aria-label={`${review.rating} / 5`}>
                       {"★".repeat(review.rating)}
                       <span className="text-line">{"★".repeat(5 - review.rating)}</span>
                     </p>
@@ -174,7 +180,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
         </article>
 
         <aside className="hidden lg:block">
-          <div className="sticky top-6 flex flex-col gap-4 rounded-sheet border border-line bg-surface p-5">
+          <div className="sticky top-24 flex flex-col gap-4 rounded-sheet border border-line bg-surface p-5">
             <Price paisa={service.basePricePaisa} pricingModel={service.pricingModel} size="lg" />
             <p className="text-body-sm text-ink-2">{ctaNote}</p>
             <Link
@@ -183,6 +189,25 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
             >
               {ctaLabel}
             </Link>
+            <ul className="flex flex-col gap-2 border-t border-line pt-4">
+              {en.home.trust.map((item) => (
+                <li key={item} className="flex items-center gap-2 text-body-sm text-ink-2">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-success"
+                  >
+                    <path d="m5 12 4 4 10-10" />
+                  </svg>
+                  {item}
+                </li>
+              ))}
+            </ul>
           </div>
         </aside>
       </div>

@@ -1,38 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Bricolage_Grotesque,
-  Instrument_Sans,
-  JetBrains_Mono,
-  Mukta,
-} from "next/font/google";
+import { Figtree, Mukta } from "next/font/google";
 import { brand } from "@/config/brand";
 import "./globals.css";
 
-const bricolage = Bricolage_Grotesque({
+// One Latin family for the whole product, the way Thumbtack uses Rise. The
+// variable file is the only webfont on the critical path; tabular numerals
+// replace the old mono face.
+const figtree = Figtree({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-bricolage",
+  variable: "--font-figtree",
 });
 
-const instrument = Instrument_Sans({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-instrument",
-});
-
-// Prices, booking numbers and labels: not on the critical path, so it is not
-// preloaded. Two static weights instead of the variable file keep the webfont
-// bytes down on the pages that show prices.
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "600"],
-  display: "swap",
-  preload: false,
-  variable: "--font-jetbrains",
-});
-
-// Devanagari only: Latin text uses Instrument Sans and Bricolage. Keeping one
-// weight and no preload keeps font bytes off the critical path.
+// Devanagari only: Latin text uses Figtree. Keeping one weight and no preload
+// keeps font bytes off the critical path.
 const mukta = Mukta({
   subsets: ["devanagari"],
   weight: ["400"],
@@ -82,7 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${bricolage.variable} ${instrument.variable} ${jetbrains.variable} ${mukta.variable}`}
+      className={`${figtree.variable} ${mukta.variable}`}
     >
       <body className="flex min-h-dvh flex-col">{children}</body>
     </html>

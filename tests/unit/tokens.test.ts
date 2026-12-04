@@ -24,6 +24,7 @@ test("design doc palette is present and complete", () => {
     "brand900",
     "brand700",
     "brick500",
+    "brick600",
     "brick300",
     "brick100",
     "success",
@@ -32,6 +33,7 @@ test("design doc palette is present and complete", () => {
     "danger100",
     "info",
     "info100",
+    "gold",
     "white",
   ] as const;
 

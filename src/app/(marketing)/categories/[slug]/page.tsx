@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ServiceCard } from "@/components/app/service-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CategoryChipRow } from "@/components/ui/category-chip";
+import { categoryPhoto } from "@/config/photos";
 import { getCategoryBySlug, listCategories, listServicesByCategory } from "@/features/catalog/catalog";
 import { breadcrumbJsonLd, categoryJsonLd } from "@/features/catalog/json-ld";
 import { en } from "@/i18n/en";
@@ -36,7 +38,7 @@ export default async function CategoryPage({ params }: { params: Params }) {
   const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
 
   return (
-    <div className="container-page flex flex-col gap-6 py-8 md:py-12">
+    <div className="flex flex-col">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(categoryJsonLd(category, origin)) }}
@@ -57,49 +59,65 @@ export default async function CategoryPage({ params }: { params: Params }) {
         }}
       />
 
-      <nav aria-label="Breadcrumb" className="text-body-sm text-muted">
-        <ol className="flex flex-wrap items-center gap-2">
-          <li>
-            <Link href="/" className="underline underline-offset-4">
-              {en.breadcrumb.home}
-            </Link>
-          </li>
-          <li aria-hidden="true">/</li>
-          <li>
-            <Link href="/services" className="underline underline-offset-4">
-              {en.breadcrumb.services}
-            </Link>
-          </li>
-        </ol>
-      </nav>
-
-      <header className="flex flex-col gap-2">
-        <p className="mono-label">{en.catalog.eyebrow}</p>
-        <h1 className="font-display text-display-lg text-ink">{category.name} in Damak</h1>
-        <p className="max-w-[52ch] text-body text-ink-2">{category.summary}</p>
-      </header>
-
-      <CategoryChipRow categories={categories} activeSlug={category.slug} />
-
-      {services.length === 0 ? (
-        <div className="max-w-[38rem]">
-          <EmptyState
-            title="No services in this category yet"
-            body="This category is opening soon. Browse everything else in the meantime."
-            action={{ href: "/services", label: en.catalog.browseAll }}
-          />
+      <section className="border-b border-line bg-brick-100/60">
+        <div className="container-page grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_300px] md:items-center md:py-12">
+          <div className="flex flex-col gap-4">
+            <nav aria-label="Breadcrumb" className="text-[13px] text-ink-2">
+              <ol className="flex flex-wrap items-center gap-2">
+                <li>
+                  <Link href="/" className="inline-flex min-h-11 items-center px-2 -mx-2 underline underline-offset-4">
+                    {en.breadcrumb.home}
+                  </Link>
+                </li>
+                <li aria-hidden="true">/</li>
+                <li>
+                  <Link href="/services" className="inline-flex min-h-11 items-center px-2 -mx-2 underline underline-offset-4">
+                    {en.breadcrumb.services}
+                  </Link>
+                </li>
+              </ol>
+            </nav>
+            <header className="flex flex-col gap-2">
+              <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
+                {category.name} in Damak
+              </h1>
+              <p className="max-w-[52ch] text-body text-ink-2">{category.summary}</p>
+            </header>
+          </div>
+          <div className="relative aspect-[16/10] overflow-hidden rounded-card md:aspect-[4/3]">
+            <Image
+              src={categoryPhoto(category.slug)}
+              alt=""
+              fill
+              priority
+              sizes="(max-width: 767px) 100vw, 300px"
+              className="object-cover"
+            />
+          </div>
         </div>
-      ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {services.map((service) => (
-            <li key={service.slug} className="flex">
-              <div className="flex w-full">
-                <ServiceCard service={service} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      </section>
+
+      <div className="container-page flex flex-col gap-5 py-8 md:py-12">
+        <CategoryChipRow categories={categories} activeSlug={category.slug} />
+
+        {services.length === 0 ? (
+          <div className="max-w-[38rem]">
+            <EmptyState
+              title="No services in this category yet"
+              body="This category is opening soon. Browse everything else in the meantime."
+              action={{ href: "/services", label: en.catalog.browseAll }}
+            />
+          </div>
+        ) : (
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {services.map((service, index) => (
+              <li key={service.slug} className="flex">
+                <ServiceCard service={service} priority={index === 0} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

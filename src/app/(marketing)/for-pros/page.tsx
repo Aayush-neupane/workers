@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CtaBand } from "@/components/marketing/cta-band";
+import { PageHero } from "@/components/marketing/page-hero";
 import { Card } from "@/components/ui/card";
 import { buttonClasses } from "@/components/ui/button";
 import { brand } from "@/config/brand";
+import { photos } from "@/config/photos";
 import { breadcrumbJsonLd } from "@/features/catalog/json-ld";
 import { en } from "@/i18n/en";
 
@@ -35,26 +37,25 @@ export default function ForProsPage() {
         }}
       />
 
-      <section className="hero-wash relative overflow-hidden border-b border-line">
-        <div
-          aria-hidden="true"
-          className="blob pointer-events-none absolute -top-40 right-[-10%] size-[22rem] rounded-full bg-brick-100 blur-3xl"
-        />
-        <div className="container-page relative pt-8 pb-10 md:pt-14 md:pb-16">
-          <div className="flex max-w-[46rem] flex-col gap-3">
-            <p className="mono-label flex items-center gap-2">
-              <span className="live-dot" aria-hidden="true" />
-              {en.catalog.eyebrow}
-            </p>
-            <h1 className="font-display text-display-lg text-ink md:text-[44px] md:leading-[48px]">
-              {en.forPros.title}
-            </h1>
-            <p className="text-body text-ink-2 md:text-[18px] md:leading-[26px]">
-              {en.forPros.intro}
-            </p>
-          </div>
+      <PageHero
+        title={en.forPros.title}
+        intro={en.forPros.intro}
+        image={photos.forPros}
+        imageAlt="Local pros repairing a home together"
+        crumbs={[
+          { name: "Home", path: "/" },
+          { name: "For pros", path: "/for-pros" },
+        ]}
+      >
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <Link href="/contact" className={buttonClasses("primary", "md")}>
+            {en.forPros.ctaAction}
+          </Link>
+          <a href={`tel:+977${brand.supportPhone}`} className={buttonClasses("secondary", "md")}>
+            {brand.supportPhone}
+          </a>
         </div>
-      </section>
+      </PageHero>
 
       <section className="container-page flex flex-col gap-4 py-10 md:py-16">
         <Card className="reveal flex flex-col gap-2">
@@ -69,7 +70,7 @@ export default function ForProsPage() {
               key={step.title}
               className="reveal lift flex flex-col gap-2 rounded-card border border-line bg-surface p-4"
             >
-              <span className="font-mono text-caption text-brick-500">
+              <span className="font-mono text-caption text-brick-600">
                 {String(index + 1).padStart(2, "0")}
               </span>
               <h3 className="font-display text-heading text-ink">{step.title}</h3>

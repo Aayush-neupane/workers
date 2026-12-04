@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageHero } from "@/components/marketing/page-hero";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { brand } from "@/config/brand";
+import { photos } from "@/config/photos";
 import { breadcrumbJsonLd } from "@/features/catalog/json-ld";
 import { en, fill } from "@/i18n/en";
 
@@ -34,26 +36,23 @@ export default function ContactPage() {
         }}
       />
 
-      <section className="hero-wash relative overflow-hidden border-b border-line">
-        <div
-          aria-hidden="true"
-          className="blob pointer-events-none absolute -top-40 right-[-10%] size-[22rem] rounded-full bg-brick-100 blur-3xl"
-        />
-        <div className="container-page relative pt-8 pb-10 md:pt-14 md:pb-16">
-          <div className="flex max-w-[46rem] flex-col gap-3">
-            <p className="mono-label flex items-center gap-2">
-              <span className="live-dot" aria-hidden="true" />
-              {en.catalog.eyebrow}
-            </p>
-            <h1 className="font-display text-display-lg text-ink md:text-[44px] md:leading-[48px]">
-              {en.contact.title}
-            </h1>
-            <p className="text-body text-ink-2 md:text-[18px] md:leading-[26px]">
-              {en.contact.intro}
-            </p>
-          </div>
-        </div>
-      </section>
+      <PageHero
+        title={en.contact.title}
+        intro={en.contact.intro}
+        image={photos.contact}
+        imageAlt="A desk with a calendar, phone and laptop"
+        crumbs={[
+          { name: "Home", path: "/" },
+          { name: "Contact", path: "/contact" },
+        ]}
+      >
+        <a
+          href={`tel:+977${brand.supportPhone}`}
+          className={buttonClasses("primary", "md") + " w-fit"}
+        >
+          {fill(en.contact.phoneLabel, { phone: brand.supportPhone })}
+        </a>
+      </PageHero>
 
       <section className="container-page grid gap-4 py-10 md:grid-cols-2 md:py-16">
         <Card className="reveal lift flex flex-col gap-3">

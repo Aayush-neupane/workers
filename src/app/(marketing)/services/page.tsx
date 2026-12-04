@@ -33,53 +33,66 @@ export default async function ServicesPage({ searchParams }: { searchParams: Sea
   const activeCategory = categories.find((category) => category.slug === categorySlug);
 
   return (
-    <div className="container-page flex flex-col gap-6 py-8 md:py-12">
-      <div className="flex flex-col gap-2">
-        <p className="mono-label">{en.catalog.eyebrow}</p>
-        <h1 className="font-display text-display-lg text-ink">
-          {activeCategory ? `${activeCategory.name} in Damak` : en.catalog.title}
-        </h1>
-        <p className="max-w-[52ch] text-body text-ink-2">
-          {activeCategory ? activeCategory.summary : en.catalog.intro}
-        </p>
-      </div>
-
-      <div className="max-w-[38rem]">
-        <SearchField defaultValue={query} />
-      </div>
-
-      <CategoryChipRow categories={categories} activeSlug={categorySlug} />
-
-      <p aria-live="polite" className="text-body-sm text-muted">
-        {fill(en.catalog.resultCount, { count: services.length })}
-      </p>
-
-      {services.length === 0 ? (
-        <div className="flex max-w-[38rem] flex-col gap-4">
-          <EmptyState
-            title={fill(en.catalog.noResultsTitle, { query: query || "that search" })}
-            body={en.catalog.noResultsBody}
-          />
-          <div className="flex flex-wrap gap-3">
-            <Link href="/services" className={buttonClasses("secondary", "sm")}>
-              {en.catalog.clearSearch}
-            </Link>
-            <Link href="/" className={buttonClasses("ghost", "sm")}>
-              {en.catalog.browseCategories}
-            </Link>
+    <div className="flex flex-col">
+      <section className="border-b border-line bg-brick-100/60">
+        <div className="container-page flex flex-col gap-4 py-8 md:py-12">
+          <nav aria-label="Breadcrumb" className="text-[13px] text-ink-2">
+            <ol className="flex flex-wrap items-center gap-2">
+              <li>
+                <Link href="/" className="inline-flex min-h-11 items-center px-2 -mx-2 underline underline-offset-4">
+                  {en.breadcrumb.home}
+                </Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page">Services</li>
+            </ol>
+          </nav>
+          <div className="flex flex-col gap-2">
+            <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
+              {activeCategory ? `${activeCategory.name} in Damak` : en.catalog.title}
+            </h1>
+            <p className="max-w-[52ch] text-body text-ink-2">
+              {activeCategory ? activeCategory.summary : en.catalog.intro}
+            </p>
+          </div>
+          <div className="max-w-[560px]">
+            <SearchField defaultValue={query} />
           </div>
         </div>
-      ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {services.map((service) => (
-            <li key={service.slug} className="flex">
-              <div className="flex w-full">
-                <ServiceCard service={service} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      </section>
+
+      <div className="container-page flex flex-col gap-5 py-8 md:py-12">
+        <CategoryChipRow categories={categories} activeSlug={categorySlug} />
+
+        <p aria-live="polite" className="text-body-sm text-muted">
+          {fill(en.catalog.resultCount, { count: services.length })}
+        </p>
+
+        {services.length === 0 ? (
+          <div className="flex max-w-[38rem] flex-col gap-4">
+            <EmptyState
+              title={fill(en.catalog.noResultsTitle, { query: query || "that search" })}
+              body={en.catalog.noResultsBody}
+            />
+            <div className="flex flex-wrap gap-3">
+              <Link href="/services" className={buttonClasses("secondary", "sm")}>
+                {en.catalog.clearSearch}
+              </Link>
+              <Link href="/" className={buttonClasses("ghost", "sm")}>
+                {en.catalog.browseCategories}
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {services.map((service, index) => (
+              <li key={service.slug} className="flex">
+                <ServiceCard service={service} priority={index === 0} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

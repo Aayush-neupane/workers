@@ -218,7 +218,7 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
       {role === "customer" && booking.review ? (
         <Card className="flex flex-col gap-2">
           <h2 className="font-display text-heading text-ink">{en.booking.reviewYour}</h2>
-          <p className="text-[22px] text-brick-500" aria-label={`${booking.review.rating} / 5`}>
+          <p className="text-[22px] text-gold" aria-label={`${booking.review.rating} / 5`}>
             {"★".repeat(booking.review.rating)}
             <span className="text-line">{"★".repeat(5 - booking.review.rating)}</span>
           </p>

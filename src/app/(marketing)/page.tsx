@@ -2,16 +2,13 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { CategoryIcon } from "@/components/app/category-icon";
-import { SearchField } from "@/components/app/search-field";
+import { HeroSearch } from "@/components/app/hero-search";
+import { CategoryShowcase } from "@/components/marketing/category-showcase";
 import { CtaBand } from "@/components/marketing/cta-band";
-import { Ticker } from "@/components/marketing/ticker";
-import { Price } from "@/components/ui/price";
+import { ExploreProjects } from "@/components/marketing/explore-projects";
 import { brand } from "@/config/brand";
-import {
-  countActiveServicesByCategory,
-  searchServices,
-  type CatalogService,
-} from "@/features/catalog/catalog";
+import { categoryPhoto, categoryPhotos, photos, servicePhoto } from "@/config/photos";
+import { searchServices, type CatalogService } from "@/features/catalog/catalog";
 import { localBusinessJsonLd } from "@/features/catalog/json-ld";
 import { getPublicReviewSummary } from "@/features/reviews/reviews";
 import { en, fill } from "@/i18n/en";
@@ -27,19 +24,17 @@ export const metadata: Metadata = {
 
 const WARDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
+const resourceImages = [photos.resourcePrices, photos.resourceBooking, photos.resourceAnswers];
+
 export default async function HomePage() {
-  const [services, counts, reviews] = await Promise.all([
+  const [services, reviews] = await Promise.all([
     searchServices({ limit: 50 }),
-    countActiveServicesByCategory(),
     getPublicReviewSummary(3),
   ]);
 
   const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
-  const serviceCount = Object.values(counts).reduce((total, count) => total + count, 0);
+  const serviceCount = services.length;
   const heroService = services.find((service) => service.pricingModel === "FIXED") ?? services[0];
-  // Six names are enough for the ticker; the track renders them twice.
-  const tickerItems = services.slice(0, 6).map((service) => service.name);
-  const bookInstead = services.slice(0, 4);
   const rating = reviews.average;
   const reviewCount = reviews.count;
 
@@ -50,6 +45,41 @@ export default async function HomePage() {
     byCategory.set(service.category.slug, list);
   }
 
+  const showcaseCategories = [...byCategory.entries()].map(([slug, list]) => ({
+    slug,
+    name: list[0]?.category.name ?? slug,
+    services: list.map((service) => ({
+      slug: service.slug,
+      name: service.name,
+      categorySlug: slug,
+      categoryName: service.category.name,
+      image: servicePhoto(service.slug, slug),
+      price: priceLabel(service.pricingModel, service.basePricePaisa),
+    })),
+  }));
+
+  const exploreGroups = en.home.exploreGroups.map((group, index) => {
+    const groupServices = group.categories.flatMap((slug) => byCategory.get(slug) ?? []);
+    const featureImage = [categoryPhotos.cleaning, photos.projectRefresh, categoryPhotos.carpentry][index];
+
+    return {
+      title: group.title,
+      feature: {
+        image: featureImage ?? categoryPhoto(group.categories[0]),
+        eyebrow: group.title,
+        title: en.home.exploreFeatureTitle,
+        action: fill(en.home.exploreFeatureAction, { category: group.title.toLowerCase() }),
+        href: `/services?category=${group.categories[0]}`,
+      },
+      cards: groupServices.slice(0, 3).map((service) => ({
+        name: service.name,
+        price: priceLabel(service.pricingModel, service.basePricePaisa),
+        image: servicePhoto(service.slug, service.category.slug),
+        href: `/services/${service.slug}`,
+      })),
+    };
+  });
+
   return (
     <div className="flex flex-col">
       <script
@@ -58,248 +88,188 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd(origin)) }}
       />
 
-      <section className="hero-wash relative overflow-hidden border-b border-line">
-        <div
-          aria-hidden="true"
-          className="blob pointer-events-none absolute -top-40 left-1/2 size-[24rem] -translate-x-1/2 rounded-full bg-brick-100 blur-3xl"
-        />
-        <div className="container-page relative grid gap-8 py-8 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] md:items-center md:gap-12 md:py-14">
-          <div className="flex flex-col items-start gap-5">
-            <h1 className="display-xl max-w-[20ch] font-display font-semibold text-ink">
-              {en.home.headline}
-            </h1>
-            <p className="max-w-[46ch] text-body text-ink-2">{en.home.subhead}</p>
-
-            <div className="hero-search stagger w-full max-w-[38rem] p-2">
-              <SearchField
-                label={en.home.searchLabel}
-                placeholder={en.home.searchPlaceholder}
-                submitLabel={en.home.searchAction}
-                size="lg"
-              />
-            </div>
-            <p className="-mt-2 text-caption text-muted">{en.home.searchNote}</p>
-
-            <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-body-sm text-ink-2">
-              {rating !== null && reviewCount > 0 ? (
-                <li className="flex items-center gap-1.5">
-                  <span aria-hidden="true" className="text-brick-500">
-                    ★
-                  </span>
-                  <span className="font-semibold text-ink">{rating.toFixed(1)}</span>
-                  <span>{fill(en.home.ratingFrom, { count: reviewCount })}</span>
-                </li>
-              ) : null}
-              <li>{fill(en.catalog.resultCount, { count: serviceCount })}</li>
-              <li>
-                {WARDS.length} {en.home.stats.wards}
-              </li>
-            </ul>
-          </div>
-
-          <div className="relative">
-            <div className="photo-frame relative aspect-[4/3] w-full">
-              <Image
-                src="/images/hero-home.jpg"
-                alt={en.home.heroImageAlt}
-                fill
-                priority
-                sizes="(max-width: 767px) 92vw, (max-width: 1200px) 46vw, 540px"
-                className="object-cover"
-              />
-              <span className="absolute top-3 left-3 inline-flex min-h-8 items-center rounded-pill bg-surface/95 px-3 text-caption font-medium text-ink">
-                {en.home.heroPhotoTag}
-              </span>
-            </div>
-
-            {heroService ? (
-              <div className="float-card absolute right-3 bottom-3 left-3 flex flex-col gap-1 p-3">
-                <p className="mono-label">{heroService.category.name}</p>
-                <p className="font-display text-heading text-ink">{heroService.name}</p>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <Price
-                    paisa={heroService.basePricePaisa}
-                    pricingModel={heroService.pricingModel}
-                  />
-                  <Link
-                    href={`/services/${heroService.slug}`}
-                    prefetch={false}
-                    className="press inline-flex min-h-11 items-center text-body-sm font-medium text-ink underline underline-offset-4"
-                  >
-                    {en.home.heroPhotoAction}
-                  </Link>
-                </div>
-              </div>
-            ) : null}
-          </div>
+      <section className="relative border-b border-line">
+        <div className="relative h-[240px] md:absolute md:inset-0 md:h-full">
+          <Image
+            src={photos.hero}
+            alt={en.home.heroImageAlt}
+            fill
+            priority
+            fetchPriority="high"
+            sizes="100vw"
+            className="object-cover object-center"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 hidden bg-gradient-to-r from-brand-900/85 via-brand-900/55 to-brand-900/10 md:block"
+          />
         </div>
-      </section>
 
-      <section className="section-lazy border-b border-line">
-        <div className="container-page py-10 md:py-16">
-          <div className="grid gap-6 rounded-sheet border border-line bg-surface p-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:gap-10 md:p-8">
-            <div className="flex flex-col items-start gap-4">
-              <span className="inline-flex min-h-8 items-center rounded-pill bg-brick-100 px-3 text-caption font-semibold text-brand-900">
-                {en.home.bookInstead.eyebrow}
-              </span>
-              <h2 className="max-w-[22ch] display-lg font-display text-ink">
-                {en.home.bookInstead.title}
-              </h2>
-              <p className="max-w-[46ch] text-body-sm text-ink-2">
-                {en.home.bookInstead.body}
+        <div className="relative md:flex md:min-h-[740px] md:items-center">
+          <div className="container-marketing py-7 md:py-20">
+            <div className="flex max-w-[590px] flex-col gap-5">
+              <h1 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.04em] text-ink md:text-[48px] md:leading-[1.05] md:text-white">
+                {en.home.headline}
+              </h1>
+              <p className="max-w-[46ch] text-[16px] leading-[24px] text-ink-2 md:text-[17px] md:leading-[26px] md:text-white/85">
+                {en.home.subhead}
               </p>
-              <ul className="flex flex-col gap-2 text-body-sm text-ink">
-                {en.home.bookInstead.points.map((point) => (
-                  <li key={point} className="flex items-start gap-2">
-                    <span aria-hidden="true" className="text-brick-500">
-                      ✓
-                    </span>
-                    {point}
-                  </li>
-                ))}
-              </ul>
-              <Link
-                href="/how-it-works"
-                prefetch={false}
-                className="inline-flex min-h-11 w-fit items-center text-body-sm font-medium text-ink underline underline-offset-4"
-              >
-                {en.home.bookInstead.how}
-              </Link>
-            </div>
 
-            <div className="flex flex-col gap-2">
-              <h3 className="mono-label">{en.home.bookInstead.servicesTitle}</h3>
-              <ul className="flex flex-col">
-                {bookInstead.map((service) => (
-                  <li key={service.slug}>
-                    <Link
-                      href={`/services/${service.slug}`}
-                      prefetch={false}
-                      className="group flex min-h-12 items-center justify-between gap-3 border-b border-line py-2 text-body-sm text-ink last:border-b-0"
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-brick-100 text-brick-500">
-                          <CategoryIcon slug={service.category.slug} />
-                        </span>
-                        <span className="truncate underline-offset-4 group-hover:underline">
-                          {service.name}
-                        </span>
+              <HeroSearch />
+
+              <p className="flex items-center gap-2 text-[12px] text-muted md:text-white/70">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.7}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className="size-4"
+                >
+                  <rect x="5" y="10" width="14" height="10" rx="2" />
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                </svg>
+                {en.home.heroTrust}
+              </p>
+
+              <dl className="flex flex-wrap gap-x-8 gap-y-3 md:gap-x-10">
+                {rating !== null && reviewCount > 0 ? (
+                  <div className="flex flex-col-reverse gap-0.5">
+                    <dt className="text-[12px] text-muted md:text-white/65">
+                      {fill(en.home.ratingFrom, { count: reviewCount })}
+                    </dt>
+                    <dd className="text-[22px] leading-[26px] font-semibold text-ink md:text-white">
+                      {rating.toFixed(1)}{" "}
+                      <span aria-hidden="true" className="text-gold">
+                        ★
                       </span>
-                      <span className="shrink-0 font-mono text-caption tabular text-ink-2">
-                        {priceLabel(service.pricingModel, service.basePricePaisa)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <Link
-                href="/services"
-                prefetch={false}
-                className="inline-flex min-h-11 items-center text-body-sm text-ink-2 underline underline-offset-4"
-              >
-                {en.home.bookInstead.seeAll}
-              </Link>
+                    </dd>
+                  </div>
+                ) : (
+                  <Stat value={String(serviceCount)} label={en.home.stats.services} />
+                )}
+                <Stat value={String(WARDS.length)} label={en.home.stats.wards} />
+                <Stat value={String(showcaseCategories.length)} label={en.home.stats.categories} />
+              </dl>
             </div>
           </div>
+
+          {heroService ? (
+            <Link
+              href={`/services/${heroService.slug}` as never}
+              prefetch={false}
+              className="absolute right-6 bottom-14 hidden max-w-[280px] flex-col gap-0.5 rounded-card bg-brand-900/70 px-4 py-3 text-white backdrop-blur-md lg:flex"
+            >
+              <span className="text-[10px] font-semibold tracking-[0.1em] text-white/60 uppercase">
+                {heroService.category.name}
+              </span>
+              <span className="text-[14px] font-semibold">{heroService.name}</span>
+              <span className="text-[13px] text-brick-300">
+                {priceLabel(heroService.pricingModel, heroService.basePricePaisa)}
+              </span>
+            </Link>
+          ) : null}
+
+          <a
+            href="#categories"
+            aria-label="See service categories"
+            className="absolute inset-x-0 bottom-4 mx-auto hidden size-11 items-center justify-center rounded-full border border-white/30 text-white/80 transition-colors hover:bg-white/10 md:flex"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="size-5"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </a>
         </div>
       </section>
 
-      <section className="section-lazy border-b border-line">
-        <div className="container-page flex flex-col gap-6 py-10 md:py-16">
-          <h2 className="max-w-[24ch] display-lg font-display text-ink">
-            {en.home.whyTitle}
-          </h2>
-          <ul className="grid gap-6 md:grid-cols-3 md:gap-8">
-            {en.home.why.map((item, index) => (
+      <div id="categories">
+        <CategoryShowcase categories={showcaseCategories} />
+      </div>
+
+      <ExploreProjects groups={exploreGroups} />
+
+      <section className="border-b border-line bg-paper">
+        <div className="container-marketing flex flex-col items-center gap-6 py-12 text-center md:py-16">
+          <div className="flex flex-col gap-2">
+            <h2 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] text-ink md:text-[34px]">
+              {en.home.poweredTitle}
+            </h2>
+            <p className="text-body-sm text-ink-2 md:text-body">{en.home.poweredIntro}</p>
+          </div>
+          <ul className="grid w-full grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:flex lg:items-center lg:justify-between">
+            {showcaseCategories.map((category) => (
               <li
-                key={item.title}
-                className="reveal flex flex-col gap-3 border-t border-line pt-4"
+                key={category.slug}
+                className="flex items-center justify-center gap-2 text-[16px] font-semibold text-muted lg:text-[18px]"
               >
-                <span className="flex size-10 items-center justify-center rounded-control bg-brick-100 text-brick-500">
-                  <WhyIcon index={index} />
-                </span>
-                <h3 className="font-display text-heading text-ink">{item.title}</h3>
-                <p className="max-w-[38ch] text-body-sm text-ink-2">{item.body}</p>
+                <CategoryIcon slug={category.slug} />
+                {category.name}
               </li>
             ))}
           </ul>
         </div>
       </section>
 
-      <section className="section-lazy border-b border-line">
-        <div className="container-page flex flex-col gap-6 py-10 md:py-16">
-          <div className="flex flex-col gap-1">
-            <h2 className="display-lg font-display text-ink">
-              {en.home.exploreTitle}
-            </h2>
-            <p className="max-w-[52ch] text-body-sm text-ink-2">{en.home.exploreIntro}</p>
-          </div>
-
-          <div className="grid gap-8 md:grid-cols-3">
-            {en.home.exploreGroups.map((group) => {
-              const groupServices = group.categories.flatMap(
-                (slug) => byCategory.get(slug) ?? [],
-              );
-
-              return (
-                <div key={group.title} className="flex flex-col gap-2">
-                  <h3 className="font-display text-heading text-ink">{group.title}</h3>
-                  <p className="text-body-sm text-ink-2">{group.body}</p>
-                  <ul className="mt-1 flex flex-col">
-                    {groupServices.slice(0, 4).map((service) => (
-                      <li key={service.slug}>
-                        <Link
-                          href={`/services/${service.slug}`}
-                          prefetch={false}
-                          className="group flex min-h-11 items-center justify-between gap-3 border-b border-line text-body-sm text-ink"
-                        >
-                          <span className="truncate underline-offset-4 group-hover:underline">
-                            {service.name}
-                          </span>
-                          <span className="shrink-0 font-mono text-caption tabular text-muted">
-                            {priceLabel(service.pricingModel, service.basePricePaisa)}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                  <Link
-                    href={`/services?category=${group.categories[0]}`}
-                    prefetch={false}
-                    className="inline-flex min-h-11 items-center text-body-sm text-ink-2 underline underline-offset-4"
-                  >
-                    {fill(en.home.exploreAll, { category: group.title })}
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <Ticker label={en.home.tickerLabel} items={tickerItems} />
-
-      <section className="section-lazy border-b border-line">
-        <div className="container-page flex flex-col gap-6 py-10 md:py-16">
-          <div className="flex flex-col gap-1">
-            <h2 className="display-lg font-display text-ink">
+      <section className="section-lazy border-b border-line bg-surface-2/70">
+        <div className="container-marketing section-pad flex flex-col gap-6 md:gap-8">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <h2 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
               {en.home.resourcesTitle}
             </h2>
-            <p className="max-w-[52ch] text-body-sm text-ink-2">{en.home.resourcesIntro}</p>
+            <p className="max-w-[52ch] text-body text-ink-2">{en.home.resourcesIntro}</p>
           </div>
+
           <ul className="grid gap-3 md:grid-cols-3">
-            {en.home.resources.map((item) => (
-              <li key={item.href} className="reveal flex">
+            {en.home.resources.map((item, index) => (
+              <li key={item.href} className="flex">
                 <Link
-                  href={item.href}
+                  href={item.href as never}
                   prefetch={false}
-                  className="lift press flex w-full flex-col gap-2 rounded-card border border-line bg-surface p-5"
+                  className="group relative flex w-full overflow-hidden rounded-card"
                 >
-                  <h3 className="font-display text-heading text-ink">{item.title}</h3>
-                  <p className="text-body-sm text-ink-2">{item.body}</p>
-                  <span className="mt-auto inline-flex min-h-11 items-center text-body-sm font-medium text-ink underline underline-offset-4">
-                    {item.action}
-                  </span>
+                  <div className="relative aspect-[4/3] w-full">
+                    <Image
+                      src={resourceImages[index] ?? photos.resourceAnswers}
+                      alt=""
+                      fill
+                      sizes="(max-width: 767px) 100vw, 310px"
+                      className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/35 to-brand-900/5"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-5 text-white">
+                      <p className="text-[19px] font-semibold">{item.title}</p>
+                      <p className="text-[14px] leading-[20px] text-white/80">{item.body}</p>
+                      <span className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-medium">
+                        {item.action}
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={1.8}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                          className="size-4"
+                        >
+                          <path d="M4 12h15m0 0-5-5m5 5-5 5" />
+                        </svg>
+                      </span>
+                    </div>
+                  </div>
                 </Link>
               </li>
             ))}
@@ -307,27 +277,36 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="section-lazy border-b border-line bg-surface-2">
-        <div className="container-page grid gap-6 py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-center md:py-16">
-          <div className="flex flex-col gap-2">
-            <p className="mono-label">{en.home.areaEyebrow}</p>
-            <h2 className="display-lg font-display text-ink">
-              {en.home.areaTitle}
-            </h2>
-            <p className="max-w-[46ch] text-body-sm text-ink-2">{en.home.areaBody}</p>
-            <p className="text-caption text-muted">{en.home.wardNote}</p>
-          </div>
-          <ul className="grid max-w-[22rem] grid-cols-5 gap-2">
+      <section className="section-lazy relative overflow-hidden border-b border-line bg-paper">
+        <div
+          aria-hidden="true"
+          className="absolute top-0 right-0 h-full w-[88%] bg-brick-100 md:w-[58%]"
+          style={{ clipPath: "polygon(16% 0, 100% 0, 100% 100%, 0 100%)" }}
+        />
+        <div className="container-marketing section-pad relative flex flex-col items-center gap-4 text-center">
+          <h2 className="max-w-[22ch] text-[30px] leading-[1.12] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
+            {en.home.areaTitle}
+          </h2>
+          <p className="max-w-[54ch] text-body text-ink-2">{en.home.areaBody}</p>
+          <ul className="mt-2 flex max-w-[540px] flex-wrap justify-center gap-2">
             {WARDS.map((ward) => (
               <li
                 key={ward}
-                className="lift flex aspect-square items-center justify-center rounded-control border border-line bg-surface font-mono text-body-sm tabular text-ink-2"
+                className="flex h-11 min-w-14 items-center justify-center rounded-card border border-line bg-surface px-3 text-[15px] font-medium tabular text-ink-2"
               >
                 {String(ward).padStart(2, "0")}
                 <span className="sr-only"> Ward {ward}</span>
               </li>
             ))}
           </ul>
+          <Link
+            href="/services"
+            prefetch={false}
+            className="mt-2 inline-flex min-h-11 items-center text-[15px] font-medium text-brick-600 underline underline-offset-4"
+          >
+            {en.home.ctaAction}
+          </Link>
+          <p className="text-[13px] text-muted">{en.home.wardNote}</p>
         </div>
       </section>
 
@@ -341,25 +320,11 @@ export default async function HomePage() {
   );
 }
 
-function WhyIcon({ index }: { index: number }) {
-  const paths = [
-    "M13 3 5 13h5l-1 8 8-10h-5l1-8Z",
-    "M12 3.5 5 6.2V11c0 4.3 2.9 7.9 7 9.3 4.1-1.4 7-5 7-9.3V6.2L12 3.5Z",
-    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-1 12.5-3.2-3.2 1.4-1.4L11 12.7l4.8-4.8 1.4 1.4L11 15.5Z",
-  ];
-
+function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="size-5"
-    >
-      <path d={paths[index] ?? paths[0]} />
-    </svg>
+    <div className="flex flex-col-reverse gap-0.5">
+      <dt className="text-[12px] text-muted md:text-white/65">{label}</dt>
+      <dd className="text-[22px] leading-[26px] font-semibold text-ink md:text-white">{value}</dd>
+    </div>
   );
 }

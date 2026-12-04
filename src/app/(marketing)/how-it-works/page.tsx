@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { CtaBand } from "@/components/marketing/cta-band";
 import { FaqList } from "@/components/marketing/faq-list";
 import { HowItWorksSteps } from "@/components/marketing/steps";
+import { PageHero } from "@/components/marketing/page-hero";
 import { Card } from "@/components/ui/card";
+import { photos } from "@/config/photos";
 import { breadcrumbJsonLd } from "@/features/catalog/json-ld";
 import { en } from "@/i18n/en";
 
@@ -41,26 +43,16 @@ export default function HowItWorksPage() {
         }}
       />
 
-      <section className="hero-wash relative overflow-hidden border-b border-line">
-        <div
-          aria-hidden="true"
-          className="blob pointer-events-none absolute -top-40 right-[-10%] size-[22rem] rounded-full bg-brick-100 blur-3xl"
-        />
-        <div className="container-page relative pt-8 pb-10 md:pt-14 md:pb-16">
-          <div className="flex max-w-[46rem] flex-col gap-3">
-            <p className="mono-label flex items-center gap-2">
-              <span className="live-dot" aria-hidden="true" />
-              {en.catalog.eyebrow}
-            </p>
-            <h1 className="font-display text-display-lg text-ink md:text-[44px] md:leading-[48px]">
-              {en.howItWorks.title}
-            </h1>
-            <p className="text-body text-ink-2 md:text-[18px] md:leading-[26px]">
-              {en.howItWorks.intro}
-            </p>
-          </div>
-        </div>
-      </section>
+      <PageHero
+        title={en.howItWorks.title}
+        intro={en.howItWorks.intro}
+        image={photos.projectRefresh}
+        imageAlt="A bright living room after a refresh"
+        crumbs={[
+          { name: "Home", path: "/" },
+          { name: "How booking works", path: "/how-it-works" },
+        ]}
+      />
 
       <section className="container-page flex flex-col gap-4 py-10 md:py-16">
         <h2 className="font-display text-title text-ink">{en.howItWorks.stepsTitle}</h2>
@@ -79,7 +71,7 @@ export default function HowItWorksPage() {
                 key={status.title}
                 className="reveal lift flex flex-col gap-2 rounded-card border border-line bg-surface p-4"
               >
-                <span className="font-mono text-caption text-brick-500">
+                <span className="font-mono text-caption text-brick-600">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <h3 className="font-display text-heading text-ink">{status.title}</h3>

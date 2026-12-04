@@ -7,7 +7,7 @@ const base =
   "inline-flex items-center justify-center gap-2 rounded-pill font-medium transition-[transform,background-color,border-color] duration-[var(--motion-fast)] hover:enabled:-translate-y-px active:enabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-brand-700 text-white hover:enabled:bg-brand-900",
+  primary: "bg-brand-700 text-brick-300 hover:enabled:bg-brand-900",
   secondary: "border border-control-line bg-surface text-ink hover:enabled:border-ink",
   ghost: "text-ink underline underline-offset-4",
   danger: "bg-danger text-white hover:enabled:opacity-90",

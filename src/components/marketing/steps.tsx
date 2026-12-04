@@ -14,7 +14,7 @@ export function HowItWorksSteps() {
             key={step.title}
             className="reveal flex flex-col gap-2 rounded-card border border-line bg-surface p-4 md:p-5"
           >
-            <span className="font-mono text-caption text-brick-500">
+            <span className="font-mono text-caption text-brick-600">
               {String(index + 1).padStart(2, "0")}
             </span>
             <h3 className="font-display text-heading text-ink">{step.title}</h3>

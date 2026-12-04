@@ -27,9 +27,11 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
   if (actor) redirect(target as never);
 
   return (
-    <div className="container-page flex max-w-[30rem] flex-col gap-6 py-10 md:py-16">
+    <div className="container-page flex max-w-[30rem] flex-col gap-6 py-12 md:py-20">
       <div className="flex flex-col gap-2">
-        <h1 className="font-display text-display-lg text-ink">{en.auth.signInTitle}</h1>
+        <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[40px]">
+          {en.auth.signInTitle}
+        </h1>
         <p className="text-body text-ink-2">{en.auth.signInIntro}</p>
       </div>
 
