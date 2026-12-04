@@ -35,7 +35,7 @@ export function LanguageToggle({ initial }: { initial: Locale }) {
           disabled={busy}
           aria-pressed={code === initial}
           onClick={() => void setLocale(code)}
-          className={`inline-flex min-h-9 min-w-11 items-center justify-center rounded-pill px-2 transition-colors disabled:opacity-60 ${
+          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill px-2 transition-colors disabled:opacity-60 ${
             code === initial ? "bg-brick-100 text-brand-700" : "text-ink-2 hover:text-ink"
           }`}
         >
