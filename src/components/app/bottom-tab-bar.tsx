@@ -13,7 +13,8 @@ export type TabIcon =
   | "jobs"
   | "availability"
   | "earnings"
-  | "profile";
+  | "profile"
+  | "reviews";
 
 export type BottomTab = {
   href: string;
@@ -68,6 +69,7 @@ const ICONS: Record<TabIcon, ReactNode> = {
       <path d="M5 20a7 7 0 0 1 14 0" />
     </>
   ),
+  reviews: <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" />,
 };
 
 /**

@@ -5,6 +5,7 @@ const items: BottomTab[] = [
   { href: "/worker/jobs", label: en.worker.navJobs, icon: "jobs" },
   { href: "/worker/availability", label: en.worker.navAvailability, icon: "availability" },
   { href: "/worker/earnings", label: en.worker.navEarnings, icon: "earnings" },
+  { href: "/worker/reviews", label: en.worker.navReviews, icon: "reviews" },
   { href: "/worker/profile", label: en.worker.navProfile, icon: "profile" },
 ];
 

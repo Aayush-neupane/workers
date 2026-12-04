@@ -82,6 +82,59 @@ export async function createReview(input: {
   return { reviewId: result.reviewId };
 }
 
+export type WorkerReviewItem = {
+  id: string;
+  rating: number;
+  text: string;
+  createdAt: string;
+  bookingNo: string;
+  serviceName: string;
+  customerName: string;
+};
+
+/** Approved reviews for a pro's own tab. Rejected and pending stay hidden. */
+export async function listWorkerReviews(userId: string): Promise<{
+  profile: { displayName: string; ratingAvg: number | null; ratingCount: number } | null;
+  reviews: WorkerReviewItem[];
+}> {
+  const prisma = getPrisma();
+  const profile = await prisma.workerProfile.findUnique({
+    where: { userId },
+    select: { id: true, displayName: true, ratingAvg: true, ratingCount: true },
+  });
+  if (!profile) return { profile: null, reviews: [] };
+
+  const rows = await prisma.review.findMany({
+    where: { workerId: profile.id, status: "APPROVED" },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: {
+      id: true,
+      rating: true,
+      text: true,
+      createdAt: true,
+      booking: { select: { bookingNo: true, service: { select: { name: true } } } },
+      customer: { select: { name: true } },
+    },
+  });
+  return {
+    profile: {
+      displayName: profile.displayName,
+      ratingAvg: profile.ratingAvg,
+      ratingCount: profile.ratingCount,
+    },
+    reviews: rows.map((row) => ({
+      id: row.id,
+      rating: row.rating,
+      text: row.text,
+      createdAt: row.createdAt.toISOString(),
+      bookingNo: row.booking.bookingNo,
+      serviceName: row.booking.service.name,
+      customerName: row.customer.name,
+    })),
+  };
+}
+
 export type ReviewQueueItem = {
   id: string;
   rating: number;

@@ -649,8 +649,11 @@ export const en = {
     navJobs: "Jobs",
     navAvailability: "Availability",
     navEarnings: "Earnings",
+    navReviews: "Reviews",
     navProfile: "Profile",
     navLabel: "Worker",
+    reviewsTitle: "Your reviews",
+    reviewsEmpty: "No approved reviews yet. Finish jobs and ask customers to rate you.",
   },
   admin: {
     nav: {

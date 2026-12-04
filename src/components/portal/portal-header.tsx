@@ -25,6 +25,7 @@ const LINKS: Record<PortalRole, { href: string; label: string }[]> = {
     { href: "/worker/jobs", label: "Jobs" },
     { href: "/worker/availability", label: "Availability" },
     { href: "/worker/earnings", label: "Earnings" },
+    { href: "/worker/reviews", label: "Reviews" },
     { href: "/worker/profile", label: "Profile" },
   ],
 };
@@ -39,6 +40,7 @@ const ACCOUNT_LINKS: Record<PortalRole, { href: string; label: string }[]> = {
   worker: [
     { href: "/worker/jobs", label: "My jobs" },
     { href: "/worker/earnings", label: "Earnings" },
+    { href: "/worker/reviews", label: "Reviews" },
     { href: "/worker/profile", label: "Profile & documents" },
   ],
 };
