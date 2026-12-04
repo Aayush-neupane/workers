@@ -19,6 +19,7 @@ import { pageActor } from "@/features/admin/guard";
 import { can } from "@/features/admin/permissions";
 import { canTransition } from "@/features/booking/state";
 import { dict } from "@/i18n/server";
+import { directionsUrl } from "@/lib/maps";
 import { formatNpr } from "@/lib/money";
 import { formatDateTime, formatSlotRange } from "@/lib/time";
 
@@ -92,7 +93,15 @@ export default async function AdminBookingDetailPage({
                 )}
               </Row>
               <Row label={t.admin.detailAddress}>
-                {booking.addressText}
+                {booking.addressText}{" "}
+                <a
+                  href={directionsUrl(booking.addressText)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 items-center text-body-sm font-medium text-brand-700 underline underline-offset-4"
+                >
+                  {t.booking.directions}
+                </a>
               </Row>
               <Row label={t.admin.detailNote}>{booking.customerNote || "—"}</Row>
               <Row label={t.admin.detailPayment}>

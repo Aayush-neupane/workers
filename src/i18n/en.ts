@@ -441,6 +441,7 @@ export const en = {
     reportMessage: "Tell us what happened",
     reportSubmit: "Send report",
     reportSupportCta: "View support thread",
+    directions: "Get directions",
     cancelDone: "Booking cancelled.",
     supportNote: "Need help? Call the office on 9800000000.",
     rescheduleCta: "Request a new time",

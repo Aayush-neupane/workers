@@ -13,6 +13,7 @@ import { formatNpr } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
 import type { WorkerJobView } from "@/features/worker/jobs";
 import { STATUS_LABEL_KEYS } from "@/features/booking/state";
+import { directionsUrl } from "@/lib/maps";
 
 export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: boolean }) {
   const t = useDict();
@@ -105,6 +106,16 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
       <div className="flex flex-col gap-1 text-body-sm text-ink-2">
         <span>{formatSlotRange(new Date(job.slotStart), new Date(job.slotEnd))}</span>
         <span>{job.addressText ?? `Ward ${job.ward}`}</span>
+        {job.addressText && !offer ? (
+          <a
+            href={directionsUrl(job.addressText)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 w-fit items-center text-body-sm font-medium text-brand-700 underline underline-offset-4"
+          >
+            {t.booking.directions}
+          </a>
+        ) : null}
         {job.customerNote ? <span>{job.customerNote}</span> : null}
         {job.customerPhone ? (
           <a href={`tel:${job.customerPhone}`} className="min-h-11 underline underline-offset-4">
