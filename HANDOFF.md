@@ -382,5 +382,18 @@ Done:
 - Report-a-problem: `POST /api/v1/bookings/[id]/report` creates a support ticket + flips `COMPLETED -> DISPUTED` + `DISPUTED` booking event in one txn; one open problem per booking; `ReportProblem` form on the customer booking page for `COMPLETED`, dispute card with support link for `DISPUTED`. New `BookingEventType.DISPUTED` (migration `report_problem`) + `eventLabels.DISPUTED`; `event-labels.test.ts` pins every event type to a label. Office resolves with existing actions (`override-complete` DISPUTED -> COMPLETED, admin cancel DISPUTED -> CANCELLED).
 - Commits `Phase A guards`, `Customer dispute flow`. Typecheck 0, lint 0, tests **103/103**, build 0.
 
-Open (in order): review moderation queue, Nepali toggle, eSewa/Khalti sandbox (blocked on credentials).
+Open (was): review moderation queue, Nepali toggle, eSewa/Khalti sandbox (blocked on credentials). All three shipped except the sandbox.
+
+## 17. Phase B — retention + reach (2026-12-04)
+
+- Booking SMS reminders: 24h + 2h via outbox `sendAfter`, scheduled on worker accept / office assign, replanned on reschedule approval, cancelled on cancel/complete. Best-effort (never breaks the booking txn). Pure `reminder-rules.ts` tested.
+- Worker reviews tab (`/worker/reviews`, APPROVED only) + tab-bar star icon + desktop/account-menu links.
+- Standalone rewards page (`/rewards`, shared `RewardsPanel` with account sidebar); bookings sidebar + account now link to it.
+- PWA install prompt in `PwaManager` (beforeinstallprompt, dismiss persisted, standalone-aware; offline banner kept).
+- Saved pros: `Favorite` model (migration `favorites` + `review_backfill` for pre-moderation rows), toggle API, heart button on booking detail, account list with one-tap rebook.
+- Admin customers console (`customers.view` for SUPPORT+, list with search + detail with jobs/tickets/points).
+- Full Nepali toggle: `ne.ts` (customer surfaces translated; legal + office console stay English deliberately), merged-over-English `dict()`, `sd_locale` cookie + `/api/v1/locale`, `LanguageToggle` in marketing/mobile/portal menus, `<html lang>`. All 104 `en` consumers converted (codemod + manual edge cases; scripts removed). Typecheck enforces key parity.
+- 404-status fix (the deep one): app-wide `src/app/loading.tsx` streamed the shell with 200 before `notFound()` resolved, so every unknown slug returned 200 with the right UI. Deleted the root loader and scoped the services skeleton to the list route via a `(list)` group — unknown slugs/ids now return real 404s again (verified services, categories, book, bookings). Added a quote-service picker so bare `/quotes/new` is a real 200 page.
+- Commits: reminders, reviews tab, rewards page, PWA prompt, saved pros, customers console, Nepali toggle, 404 fix. Typecheck 0, lint 0, tests **106/106**, build 0, smoke **19/19**, audit **89 PASS**.
+- Still open: admin Reports/Staff/Broadcast, map/route links, Nepali long-tail copy (falls back to English), native-speaker review of `ne.ts`, eSewa/Khalti sandbox (blocked on credentials), real photo shoot.
 
