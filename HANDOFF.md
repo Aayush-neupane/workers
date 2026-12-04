@@ -2,13 +2,13 @@
 
 Living status file. **Update this after every task** so a new session can pick up without re-reading the whole history.
 
-Last updated: 2026-12-04 (booking e2e on the production build: SD-2026-0014 completed customer → pro → admin; booking-number counter now floors on existing rows after the observed collision; prior: Thumbtack 1:1 redesign + motion/system pass, Lighthouse home 100 / LCP 1.4s; 89-page audit PASS, smoke 19/19, tests 98/98).
+Last updated: 2026-12-04 (logged-in portal redesign: warm paper/pine/brass, serif display, role header/account/bell, customer/worker/admin dashboards; public landing page unchanged. Prior: booking e2e, Thumbtack 1:1 redesign, motion/system pass.)
 
 ---
 
 ## 0. Start here for the next session
 
-**State:** M0–M7 code is complete. The public design (Thumbtack 1:1) and the motion/system pass are committed in `882055e`. Nothing is mid-edit. The missing post-redesign functional check is done: a full booking ran customer → pro → admin on the production build (§13). Last green checks: typecheck 0, lint 0, tests **98/98**, build 0, 89-page polish audit PASS, smoke **19/19**, Lighthouse home **100 / LCP 1.4s**.
+**State:** M0–M7 code is complete. The public landing page keeps the Thumbtack 1:1 navy/sky system; the logged-in customer, pro and admin surfaces now use the legacy warm paper/pine/brass portal system with a role-aware header, account menu, notification bell and dashboard layouts (§14–§15). Nothing is mid-edit. Last green checks: typecheck 0, lint 0, tests **98/98**, build 0, 89-page polish audit PASS, smoke **19/19**.
 
 **Do next, in order:**
 1. Replace the stock photo set with a real Damak shoot (`public/images/CREDITS.md` lists the temporary files). This is a user/production decision.
@@ -22,7 +22,7 @@ Last updated: 2026-12-04 (booking e2e on the production build: SD-2026-0014 comp
 
 **Gotchas:** the server is usually started with `npm run start` on port 3001 (background command; the listener PID changes). Service and category pages are SSG with 5m ISR, so a new catalog row can take up to 5 minutes to appear. The header category menu is cached for 5 minutes. When replacing an image, use a new filename — Next's image optimiser caches by URL. Start with `lsof -nP -iTCP:3001 -sTCP:LISTEN` if port 3001 is busy.
 
-**Last known good commit:** `882055e` (`fix: anchor offset`, on top of `b6f43fc` motion/system and the 1:1 redesign).
+**Last known good commit:** `6e4d36e` (`Fix CTA offset`, on top of `bcd8580` portal redesign and `eec213e` app shell).
 
 ---
 
@@ -332,7 +332,7 @@ Verification:
 - `npm run load:check` 10s @ 50 concurrency: 3842 requests, 384 rps, p50 105ms, p95 259ms, max 417ms, statuses 200/404.
 - Playwright functional checks: carousel dots and pause, 8s pause stability, sticky bar visibility/tab order, arrow-key tabs, reveal classes, mobile menu scroll lock/Escape, reduced-motion (no auto-advance, no Ken Burns, no pause control). No console errors.
 
-Server: `npm run start` on port 3001 (listener PID 43782); health `http://127.0.0.1:3001/api/health`. Preview registered at `http://localhost:3001`. For booking/OTP testing use `npm run dev` instead; the console SMS driver refuses production mode by design.
+Server: `npm run start` on port 3001; health `http://127.0.0.1:3001/api/health`. The listener PID changes on restart — check with `lsof -nP -iTCP:3001 -sTCP:LISTEN`. Preview registered at `http://localhost:3001`. For booking/OTP testing use `npm run dev` instead; the console SMS driver refuses production mode by design.
 
 ---
 
@@ -349,3 +349,26 @@ Test-fixture notes:
 - Bikash's Friday availability was temporarily extended to 20:00 for dispatch, then restored to 18:00.
 - Local counter drift: `booking_counter` was 11 while **SD-2026-0012** already existed (a manually inserted test row), so the first create returned 500 on the unique booking number. Setting the counter to 12 unblocked this run. The code now floors `nextBookingNumber` on the highest existing `SD-<year>-NNNN`, so future out-of-band rows cannot reproduce the 500; re-test one create after the next build.
 - **SD-2026-0013** (switchboard) was created and cancelled during routing because the offer went to Suraj, not the Bikash persona.
+
+---
+
+## 14. App shell + developer switcher (2026-12-04)
+
+- Public mobile tab bar (Home/Services/Bookings/Account) and five customer tabs (Home/Services/Bookings/Alerts/Me); pro tabs stay Jobs/Availability/Earnings/Profile. Shared inline-SVG tab component. Footer reserves the bar height; the public bar is phone-only.
+- `/signin` and `/account` show a local-only Developer access card (Customer/Pro/Admin) when `DEV_LOGIN=1` and `APP_ORIGIN` is loopback. Pro profile and admin shell link back to `/dev`. `/dev/login` now redirects to the requesting host so a 127.0.0.1 cookie is not stranded on localhost.
+- Home app teaser (`Your home help, in your pocket.`) with informational App Store / Google Play badges and launch-update link. The old PWA icon was an unrelated `N.` mark; replaced with the navy/sky pin and v2 filenames for metadata, manifest, SW and the teaser to bust Next's image cache.
+- Mobile baseline: tap highlight removed, `touch-action: manipulation` and selection guard on controls, 16px form floor, 44px+ targets.
+- Signed-out `/bookings` now links to `/signin?next=/bookings`.
+- Commit `eec213e`.
+
+## 15. Logged-in portal redesign (2026-12-04)
+
+- Landing page untouched. `.portal` scopes the existing token variables to warm paper `#F7F4ED`, pine `#0B1F16`, brass `#F2C76A`, warm outlines and serif display; marketing keeps navy/sky and Figtree. Added Fraunces + JetBrains Mono as portal-only fonts (`preload: false`).
+- New `PortalShell` for customer and pro: role-aware sticky header, desktop nav, notification bell with unread count/recent items, account menu with sign-out. Admin shell recoloured and `AdminPageHeader` turned into an editorial hero.
+- Customer `/bookings` is now a dashboard: hero, upcoming/completed/quotes/points stats, rich upcoming cards, open/past quotes, history receipts, loyalty, notifications and support sidebar.
+- Pro `/worker/jobs` is now a dashboard: hero + verification, today/offers/net/rating stats, offers first, today/upcoming/history, quote requests, earnings/availability/support sidebar.
+- Account rebuilt as a hero + two-column profile/addresses/rewards page. Alerts, support, booking detail, availability, profile and earnings got portal heroes and 44px links. Public service-detail mobile CTA offset fixed for the new public tab bar.
+- Verification: typecheck 0, lint 0, tests **98/98**, build 0, smoke **19/19**, `.data/verify-m7.mjs` **89 pages PASS**. Screens at 390/768/1440: no overflow, no console errors, all three dev logins signed in.
+- Commits `bcd8580` (portal) and `6e4d36e` (CTA offset).
+- Still missing from the legacy system (features, not styling): map/route views, customer report-a-problem, standalone rewards page, worker reviews tab, and the admin Customers/Rewards/Reviews/Broadcast/Reports/Staff workflows.
+
