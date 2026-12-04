@@ -21,6 +21,7 @@ dist-ssr/
 docs/
 tests/
 .env.example
+*.md
 
 # tests and tooling
 coverage/
