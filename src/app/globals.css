@@ -25,6 +25,10 @@
   --color-info-100: var(--info-100);
   --color-gold: var(--gold);
   --color-white: var(--white);
+  --color-pine: #0B1F16;
+  --color-brass: #F2C76A;
+  --color-brass-soft: #FBEECB;
+  --color-paper-warm: #F7F4ED;
 
   --font-display: var(--font-figtree);
   --font-sans: var(--font-figtree);
@@ -52,6 +56,59 @@
   --radius-pill: var(--radius-full);
 
   --font-weight-semibold: 560;
+}
+
+/* ---- Portal ------------------------------------------------------------
+ * The logged-in product keeps the legacy warm paper/pine/brass identity;
+ * the public marketing site stays on the Thumbtack navy/sky system. All
+ * existing token utilities re-colour inside `.portal` without forking
+ * every component.
+ */
+.portal {
+  --paper: #f7f4ed;
+  --surface: #fffdf9;
+  --surface-2: #f0ece1;
+  --ink: #141c17;
+  --ink-2: #5c655e;
+  --muted: #7a817b;
+  --line: #e2dacb;
+  --line-strong: #cfc5b2;
+  --control-line: #b4a996;
+  --brand-900: #0b1f16;
+  --brand-700: #15613f;
+  --brick-500: #d99a2b;
+  --brick-600: #a8761a;
+  --brick-300: #f2c76a;
+  --brick-100: #fbeecb;
+  --success: #15613f;
+  --success-100: #e3f0e5;
+  --danger: #a3271f;
+  --danger-100: #fbe7e3;
+  --info: #3f4a42;
+  --info-100: #eae4d5;
+  --gold: #d99a2b;
+  --white: #fffdf9;
+  background-color: var(--paper);
+  color: var(--ink);
+}
+
+.portal h1,
+.portal h2,
+.portal h3,
+.portal .font-display {
+  font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  font-optical-sizing: auto;
+  letter-spacing: -0.035em;
+}
+
+.portal .mono-label,
+.portal .font-mono {
+  font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.portal ::selection {
+  background: var(--brick-300);
+  color: var(--brand-900);
 }
 
 @layer base {

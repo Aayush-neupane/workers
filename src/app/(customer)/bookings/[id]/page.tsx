@@ -3,8 +3,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
+import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PushOptIn } from "@/components/app/push-opt-in";
+import { PortalPageHero } from "@/components/portal/portal-page-hero";
 import { CancelBooking } from "@/components/booking/cancel-booking";
 import { LiveStatus } from "@/components/booking/live-status";
 import { PayOnline } from "@/components/booking/pay-online";
@@ -67,21 +69,26 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
         : en.booking.paymentCash;
 
   return (
-    <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
-      <div className="flex flex-col gap-2">
-        <Link href="/bookings" className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
-          {en.bookings.heading}
-        </Link>
-        <p className="mono-label">{booking.bookingNo}</p>
-        <h1 className="font-display text-display-lg text-ink">{booking.service.name}</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          <Badge tone={TONE[booking.status] ?? "info"}>{statusLabel}</Badge>
-          <span className="text-body-sm text-ink-2">
-            {formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))}
-          </span>
-        </div>
+    <div className="flex flex-col">
+      <PortalPageHero
+        eyebrow="Live job"
+        title={booking.service.name}
+        body={`${booking.bookingNo} · ${formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))}`}
+        meta={
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge tone={TONE[booking.status] ?? "info"}>{statusLabel}</Badge>
+            <span className="text-body-sm text-ink-2">{booking.addressText}</span>
+          </div>
+        }
+        actions={
+          <Link href="/bookings" className={buttonClasses("secondary", "sm")}>
+            {en.bookings.heading}
+          </Link>
+        }
+      />
+
+      <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
         <LiveStatus bookingId={booking.id} status={booking.status} />
-      </div>
 
       {booking.status === "AWAITING_WORKER" ? (
         <Card className="flex flex-col gap-1">
@@ -278,7 +285,8 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
 
       {role === "customer" && booking.canCancel ? <CancelBooking bookingId={booking.id} /> : null}
 
-      <p className="text-caption text-muted">{en.booking.supportNote}</p>
+        <p className="text-caption text-muted">{en.booking.supportNote}</p>
+      </div>
     </div>
   );
 }

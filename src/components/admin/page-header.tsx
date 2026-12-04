@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
+import { en } from "@/i18n/en";
 
+/**
+ * Admin pages sit inside the shell's padded main column, so the hero bleeds
+ * back to its edges and uses the same paper-grid / serif rhythm as the portal.
+ */
 export function AdminPageHeader({
   title,
   intro,
@@ -11,24 +16,35 @@ export function AdminPageHeader({
   action?: { href: string; label: string };
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-display text-display-lg text-ink">{title}</h1>
-        {intro ? <p className="max-w-[65ch] text-body-sm text-ink-2">{intro}</p> : null}
+    <div className="relative -mx-4 -mt-6 mb-6 overflow-hidden border-b border-line md:-mx-6 lg:-mx-8">
+      <span aria-hidden="true" className="grid-paper pointer-events-none absolute inset-0" />
+      <div className="relative px-4 py-7 md:px-6 md:py-9 lg:px-8">
+        <p className="mono-label flex items-center gap-2.5 text-brand-700">
+          <span aria-hidden="true" className="h-px w-7 bg-brand-700/40" />
+          {en.portal.officeEyebrow}
+        </p>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+          <h1 className="max-w-[24ch] font-display text-[32px] leading-[1.04] font-semibold tracking-[-0.04em] text-ink md:text-[40px]">
+            {title}
+          </h1>
+          {action ? (
+            action.href.startsWith("/api/") ? (
+              // A file download, not an app route: a plain anchor avoids a router
+              // prefetch of the CSV response.
+              <a href={action.href} className={buttonClasses("secondary", "sm")}>
+                {action.label}
+              </a>
+            ) : (
+              <Link href={action.href as never} className={buttonClasses("secondary", "sm")}>
+                {action.label}
+              </Link>
+            )
+          ) : null}
+        </div>
+        {intro ? (
+          <p className="mt-3 max-w-[58ch] text-body-sm text-ink-2">{intro}</p>
+        ) : null}
       </div>
-      {action ? (
-        action.href.startsWith("/api/") ? (
-          // A file download, not an app route: a plain anchor avoids a router
-          // prefetch of the CSV response.
-          <a href={action.href} className={buttonClasses("secondary", "sm")}>
-            {action.label}
-          </a>
-        ) : (
-          <Link href={action.href as never} className={buttonClasses("secondary", "sm")}>
-            {action.label}
-          </Link>
-        )
-      ) : null}
     </div>
   );
 }

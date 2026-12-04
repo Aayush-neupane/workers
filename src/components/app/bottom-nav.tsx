@@ -10,5 +10,5 @@ const items: BottomTab[] = navigation.customer.map((item) => ({
 
 /** Customer bottom navigation: app-style tabs with a 44px+ target each. */
 export function BottomNav() {
-  return <BottomTabBar items={items} label="Customer" desktop />;
+  return <BottomTabBar items={items} label="Customer" />;
 }

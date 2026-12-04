@@ -69,8 +69,8 @@ export default async function AdminDashboardPage() {
         {stats.map((stat) => {
           const body = (
             <>
-              <dt className="text-caption text-muted">{stat.label}</dt>
-              <dd className="font-mono tabular text-title text-ink">{stat.value}</dd>
+              <dt className="mono-label text-muted">{stat.label}</dt>
+              <dd className="font-display text-[28px] leading-none font-semibold tabular text-ink">{stat.value}</dd>
             </>
           );
           const classes =

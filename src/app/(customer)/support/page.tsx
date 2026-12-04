@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PortalPageHero } from "@/components/portal/portal-page-hero";
 import { SupportTicketForm } from "@/components/support/support-ticket-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
@@ -22,12 +23,20 @@ export default async function SupportPage() {
   const actor = await getActor();
   if (!actor) {
     return (
-      <div className="container-page flex max-w-[34rem] flex-col gap-4 py-8">
-        <h1 className="font-display text-display-lg text-ink">{en.support.title}</h1>
-        <p className="text-body text-ink-2">{en.account.signedOut}</p>
-        <Link href="/signin" className={buttonClasses("primary", "md") + " self-start"}>
-          {en.account.signIn}
-        </Link>
+      <div className="flex flex-col">
+        <PortalPageHero
+          eyebrow={en.portal.customerEyebrow}
+          title={en.support.title}
+          body={en.account.signedOut}
+        />
+        <div className="container-page max-w-[34rem] py-8">
+          <Card className="flex flex-col gap-3">
+            <p className="text-body text-ink-2">{en.account.signedOut}</p>
+            <Link href="/signin" className={buttonClasses("primary", "md") + " self-start"}>
+              {en.account.signIn}
+            </Link>
+          </Card>
+        </div>
       </div>
     );
   }
@@ -38,12 +47,13 @@ export default async function SupportPage() {
   ]);
 
   return (
-    <div className="container-page flex max-w-[42rem] flex-col gap-6 py-8">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-display-lg text-ink">{en.support.title}</h1>
-        <p className="text-body-sm text-ink-2">{en.support.intro}</p>
-      </div>
-
+    <div className="flex flex-col">
+      <PortalPageHero
+        eyebrow={en.portal.customerEyebrow}
+        title={en.support.title}
+        body={en.support.intro}
+      />
+      <div className="container-page flex max-w-[42rem] flex-col gap-6 py-8">
       <Card className="flex flex-col gap-4">
         <h2 className="font-display text-heading text-ink">{en.support.newTitle}</h2>
         <SupportTicketForm
@@ -82,6 +92,7 @@ export default async function SupportPage() {
           </ul>
         )}
       </section>
+      </div>
     </div>
   );
 }

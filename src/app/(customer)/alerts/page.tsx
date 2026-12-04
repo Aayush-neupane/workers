@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MarkAlertsRead } from "@/components/alerts/mark-alerts-read";
 import { PushOptIn } from "@/components/app/push-opt-in";
+import { PortalPageHero } from "@/components/portal/portal-page-hero";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -21,16 +22,14 @@ export default async function AlertsPage() {
   const pushKey = getEnv().VAPID_PUBLIC_KEY;
 
   return (
-    <div className="container-page flex flex-col gap-6 py-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-display text-display-lg text-ink">{en.alerts.heading}</h1>
-          {unread > 0 ? (
-            <p className="text-body-sm text-ink-2">{fill(en.alerts.unread, { count: unread })}</p>
-          ) : null}
-        </div>
-        {unread > 0 ? <MarkAlertsRead /> : null}
-      </div>
+    <div className="flex flex-col">
+      <PortalPageHero
+        eyebrow={en.portal.customerEyebrow}
+        title={en.alerts.heading}
+        body={unread > 0 ? fill(en.alerts.unread, { count: unread }) : en.portal.allCaughtUp}
+        actions={unread > 0 ? <MarkAlertsRead /> : null}
+      />
+      <div className="container-page flex max-w-[860px] flex-col gap-6 py-8">
 
       {!actor ? (
         <EmptyState
@@ -71,6 +70,7 @@ export default async function AlertsPage() {
           )}
         </>
       )}
+      </div>
     </div>
   );
 }

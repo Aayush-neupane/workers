@@ -9,5 +9,5 @@ const items: BottomTab[] = [
 ];
 
 export function WorkerNav() {
-  return <BottomTabBar items={items} label={en.worker.navLabel} desktop />;
+  return <BottomTabBar items={items} label={en.worker.navLabel} />;
 }

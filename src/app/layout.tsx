@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, Mukta } from "next/font/google";
+import { Figtree, Fraunces, JetBrains_Mono, Mukta } from "next/font/google";
 import { brand } from "@/config/brand";
 import "./globals.css";
 
@@ -20,6 +20,22 @@ const mukta = Mukta({
   display: "swap",
   preload: false,
   variable: "--font-mukta",
+});
+
+// Portal-only editorial faces. `preload: false` keeps them off the marketing
+// critical path; they only download on logged-in pages.
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
+  variable: "--font-fraunces",
+});
+
+const jetbrains = JetBrains_Mono({
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
+  variable: "--font-jetbrains",
 });
 
 const appOrigin = process.env.APP_ORIGIN ?? "http://localhost:3001";
@@ -63,7 +79,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${figtree.variable} ${mukta.variable}`}
+      className={`${figtree.variable} ${mukta.variable} ${fraunces.variable} ${jetbrains.variable}`}
     >
       <body className="flex min-h-dvh flex-col">
         <a

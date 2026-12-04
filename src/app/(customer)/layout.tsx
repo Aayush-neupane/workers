@@ -1,19 +1,23 @@
-import { BottomNav } from "@/components/app/bottom-nav";
-import { PwaManager } from "@/components/app/pwa-manager";
-import { SiteHeader } from "@/components/app/site-header";
+import { PortalShell } from "@/components/portal/portal-shell";
+import { getProfile } from "@/features/auth/profile";
+import { getActor } from "@/features/auth/session";
+import { listNotifications } from "@/features/notifications/notifications";
 
-export default function CustomerLayout({ children }: { children: React.ReactNode }) {
+export default async function CustomerLayout({ children }: { children: React.ReactNode }) {
+  const actor = await getActor();
+  const [profile, notifications] = await Promise.all([
+    actor ? getProfile(actor.userId) : Promise.resolve(null),
+    actor ? listNotifications(actor.userId) : Promise.resolve([]),
+  ]);
+
   return (
-    <>
-      <SiteHeader />
-      <main
-        id="main"
-        className="flex-1 pb-[calc(var(--layout-bottom-nav-height)+env(safe-area-inset-bottom)+1rem)]"
-      >
-        {children}
-      </main>
-      <BottomNav />
-      <PwaManager />
-    </>
+    <PortalShell
+      role="customer"
+      name={profile?.name}
+      phone={profile?.phone}
+      notifications={notifications}
+    >
+      {children}
+    </PortalShell>
   );
 }
