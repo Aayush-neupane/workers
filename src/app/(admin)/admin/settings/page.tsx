@@ -40,6 +40,12 @@ export default async function AdminSettingsPage() {
             <dd className="font-mono tabular text-ink">{settings.quoteThresholdPaisa}</dd>
           </div>
           <div className="sm:col-span-2">
+            <dt className="text-caption text-muted">{t.admin.settingsCity}</dt>
+            <dd className="text-body-sm text-ink">
+              {settings.city.name} · {t.admin.settingsWards}: {settings.wards.join(", ")}
+            </dd>
+          </div>
+          <div className="sm:col-span-2">
             <dt className="text-caption text-muted">{t.admin.settingsFlags}</dt>
             <dd className="text-body-sm text-ink">
               {Object.entries(settings.featureFlags)

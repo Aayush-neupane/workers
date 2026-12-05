@@ -60,6 +60,7 @@ export default async function WorkerJobsPage() {
     ? await listWorkerQuoteRequests(actor.userId)
     : [];
   const rating = jobs.profile.ratingAvg ? jobs.profile.ratingAvg.toFixed(1) : "—";
+  const noJobs = jobs.today.length === 0 && jobs.upcoming.length === 0;
 
   return (
     <div className="flex flex-col">
@@ -81,14 +82,19 @@ export default async function WorkerJobsPage() {
           </div>
         }
         actions={
-          <Link href="/worker/availability" className={buttonClasses("secondary", "sm")}>
-            {t.portal.editAvailability}
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/worker/week" className={buttonClasses("secondary", "sm")}>
+              {t.worker.weekTitle}
+            </Link>
+            <Link href="/worker/availability" className={buttonClasses("secondary", "sm")}>
+              {t.portal.editAvailability}
+            </Link>
+          </div>
         }
       />
 
       <div className="container-page py-8">
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
           <PortalStat
             label={t.portal.today}
             value={String(jobs.today.length)}
@@ -125,7 +131,7 @@ export default async function WorkerJobsPage() {
                 <ul className="flex flex-col gap-3">
                   {jobs.offers.map((job) => (
                     <li key={job.id}>
-                      <WorkerJobCard job={job} offer />
+                      <WorkerJobCard job={job} offer cityName={settings.city.name} />
                     </li>
                   ))}
                 </ul>
@@ -140,37 +146,51 @@ export default async function WorkerJobsPage() {
                 <span className="mono-label text-muted">{jobs.today.length} jobs</span>
               </div>
               {jobs.today.length === 0 ? (
-                <EmptyState title={t.worker.noJobs} body="Accepted jobs for today appear here." />
+                <EmptyState
+                  title={noJobs ? t.worker.dayClear : t.worker.noJobs}
+                  body={
+                    noJobs
+                      ? t.worker.dayClearBody
+                      : t.worker.todayEmptyBody
+                  }
+                  action={{ href: "/worker/availability", label: t.portal.editAvailability }}
+                />
               ) : (
                 <ul className="flex flex-col gap-3">
                   {jobs.today.map((job) => (
                     <li key={job.id}>
-                      <WorkerJobCard job={job} />
+                      <WorkerJobCard job={job} cityName={settings.city.name} />
                     </li>
                   ))}
                 </ul>
               )}
             </section>
 
-            <section className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <h2 className="font-display text-[24px] font-semibold text-ink">
-                  {t.worker.upcoming}
-                </h2>
-                <span className="mono-label text-muted">{jobs.upcoming.length} scheduled</span>
-              </div>
-              {jobs.upcoming.length === 0 ? (
-                <EmptyState title={t.worker.noJobs} body="New accepted jobs will appear here." />
-              ) : (
-                <ul className="flex flex-col gap-3">
-                  {jobs.upcoming.map((job) => (
-                    <li key={job.id}>
-                      <WorkerJobCard job={job} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            {!noJobs ? (
+              <section className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <h2 className="font-display text-[24px] font-semibold text-ink">
+                    {t.worker.upcoming}
+                  </h2>
+                  <span className="mono-label text-muted">{jobs.upcoming.length} scheduled</span>
+                </div>
+                {jobs.upcoming.length === 0 ? (
+                  <EmptyState
+                    title={t.worker.noJobs}
+                    body={t.worker.upcomingEmptyBody}
+                    action={{ href: "/worker/week", label: t.worker.weekTitle }}
+                  />
+                ) : (
+                  <ul className="flex flex-col gap-3">
+                    {jobs.upcoming.map((job) => (
+                      <li key={job.id}>
+                        <WorkerJobCard job={job} cityName={settings.city.name} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ) : null}
 
             {quoteRequests.length > 0 ? (
               <section className="flex flex-col gap-3">
@@ -215,18 +235,33 @@ export default async function WorkerJobsPage() {
             ) : null}
 
             {jobs.history.length > 0 ? (
-              <details className="flex flex-col gap-3">
-                <summary className="flex min-h-11 cursor-pointer items-center font-display text-[20px] font-semibold text-ink">
-                  {t.worker.history} ({jobs.history.length})
-                </summary>
-                <ul className="mt-3 flex flex-col gap-3">
-                  {jobs.history.map((job) => (
-                    <li key={job.id}>
-                      <WorkerJobCard job={job} />
-                    </li>
-                  ))}
-                </ul>
-              </details>
+              noJobs ? (
+                <section className="flex flex-col gap-3">
+                  <h2 className="font-display text-[24px] font-semibold text-ink">
+                    {t.worker.history} ({jobs.history.length})
+                  </h2>
+                  <ul className="flex flex-col gap-3">
+                    {jobs.history.map((job) => (
+                      <li key={job.id}>
+                        <WorkerJobCard job={job} cityName={settings.city.name} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : (
+                <details className="flex flex-col gap-3">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-display text-[20px] font-semibold text-ink">
+                    {t.worker.history} ({jobs.history.length})
+                  </summary>
+                  <ul className="mt-3 flex flex-col gap-3">
+                    {jobs.history.map((job) => (
+                      <li key={job.id}>
+                        <WorkerJobCard job={job} cityName={settings.city.name} />
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )
             ) : null}
           </div>
 
@@ -262,8 +297,11 @@ export default async function WorkerJobsPage() {
                 </Link>
               </div>
               <p className="text-body-sm text-ink-2">
-                Mon–Sat, 8:00–18:00. Jobs are offered only inside your saved windows.
+                Jobs are offered only inside the availability windows you save.
               </p>
+              <Link href="/worker/week" className="inline-flex min-h-11 items-center text-body-sm font-medium text-brand-700 underline underline-offset-4">
+                {t.worker.weekTitle}
+              </Link>
               <Link href="/worker/profile" className="inline-flex min-h-11 items-center text-body-sm font-medium text-brand-700 underline underline-offset-4">
                 {t.portal.viewProfile}
               </Link>

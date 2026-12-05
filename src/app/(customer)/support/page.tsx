@@ -54,7 +54,7 @@ export default async function SupportPage() {
         title={t.support.title}
         body={t.support.intro}
       />
-      <div className="container-page flex max-w-[42rem] flex-col gap-6 py-8">
+      <div className="container-page grid max-w-[980px] gap-8 py-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
       <Card className="flex flex-col gap-4">
         <h2 className="font-display text-heading text-ink">{t.support.newTitle}</h2>
         <SupportTicketForm
@@ -68,7 +68,7 @@ export default async function SupportPage() {
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-heading text-ink">{t.support.listTitle}</h2>
         {tickets.length === 0 ? (
-          <EmptyState title={t.support.listTitle} body={t.support.empty} />
+          <EmptyState title={t.support.empty} body={t.support.emptyBody} />
         ) : (
           <ul className="flex flex-col gap-3">
             {tickets.map((ticket) => (

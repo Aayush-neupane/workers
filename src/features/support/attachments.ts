@@ -12,6 +12,7 @@ export async function requestSupportAttachment(input: {
   ticketId: string;
   contentType: string;
   sizeBytes: number;
+  office?: boolean;
 }): Promise<{ key: string; uploadUrl: string; method: "PUT" }> {
   if (
     !ATTACHMENT_TYPES.includes(input.contentType) ||
@@ -23,12 +24,14 @@ export async function requestSupportAttachment(input: {
   }
 
   const ticket = await getPrisma().supportTicket.findFirst({
-    where: { id: input.ticketId, customerId: input.userId },
-    select: { id: true },
+    where: input.office
+      ? { id: input.ticketId }
+      : { id: input.ticketId, customerId: input.userId },
+    select: { id: true, customerId: true },
   });
   if (!ticket) throw new AppError("NOT_FOUND", "That ticket does not exist.", 404);
 
-  const key = `${supportAttachmentPrefix(input.userId, ticket.id)}${randomToken(12)}.bin`;
+  const key = `${supportAttachmentPrefix(ticket.customerId, ticket.id)}${randomToken(12)}.bin`;
   const upload = createUploadTicket({
     key,
     contentType: input.contentType,

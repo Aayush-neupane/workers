@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { MessageThread } from "@/components/booking/message-thread";
+import { RequestReviewButton } from "@/components/worker/request-review-button";
 import { RescheduleForm } from "@/components/booking/reschedule-form";
 import { BookingPhotoUpload } from "@/components/worker/booking-photo-upload";
 import { useDict } from "@/i18n/client";
@@ -15,7 +17,15 @@ import type { WorkerJobView } from "@/features/worker/jobs";
 import { STATUS_LABEL_KEYS } from "@/features/booking/state";
 import { directionsUrl } from "@/lib/maps";
 
-export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: boolean }) {
+export function WorkerJobCard({
+  job,
+  offer,
+  cityName,
+}: {
+  job: WorkerJobView;
+  offer?: boolean;
+  cityName: string;
+}) {
   const t = useDict();
   const ACTION_COPY = {
     en_route: t.worker.enRoute,
@@ -28,6 +38,7 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState("");
   const [code, setCode] = useState("");
+  const [codeRequested, setCodeRequested] = useState(false);
 
   async function accept() {
     if (!job.offerId) return;
@@ -89,6 +100,21 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
     router.refresh();
   }
 
+  async function requestCode() {
+    setPending(true);
+    setError(null);
+    const result = await postJson<{ requested: boolean }>(
+      `/api/v1/worker/jobs/${job.id}/completion-code`,
+      {},
+    );
+    setPending(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setCodeRequested(true);
+  }
+
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
@@ -108,7 +134,7 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
         <span>{job.addressText ?? `Ward ${job.ward}`}</span>
         {job.addressText && !offer ? (
           <a
-            href={directionsUrl(job.addressText)}
+            href={directionsUrl(job.addressText, cityName)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex min-h-11 w-fit items-center text-body-sm font-medium text-brand-700 underline underline-offset-4"
@@ -204,9 +230,38 @@ export function WorkerJobCard({ job, offer }: { job: WorkerJobView; offer?: bool
         <BookingPhotoUpload bookingId={job.id} />
       ) : null}
 
+      {!offer && job.nextAction ? (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <h3 className="text-body font-medium text-ink">{t.booking.messagesTitle}</h3>
+          <MessageThread
+            bookingId={job.id}
+            summary={{
+              title: t.worker.payoutLabel,
+              lines: [formatNpr(job.payoutPaisa)],
+              href: { path: "/worker/earnings", label: t.worker.navEarnings },
+            }}
+          />
+        </div>
+      ) : null}
+
+      {!offer && job.canRequestReview ? (
+        <div className="border-t border-line pt-3">
+          <RequestReviewButton bookingId={job.id} />
+        </div>
+      ) : null}
+
       {job.nextAction === "complete" ? (
         <div className="flex flex-col gap-2 border-t border-line pt-3">
           <h3 className="text-body font-medium text-ink">{t.worker.completeTitle}</h3>
+          <p className="text-body-sm text-ink-2">{t.worker.codeHint}</p>
+          <Button size="sm" variant="secondary" disabled={pending} onClick={() => void requestCode()}>
+            {codeRequested ? t.worker.codeRequestAgain : t.worker.codeRequest}
+          </Button>
+          {codeRequested ? (
+            <p role="status" className="text-body-sm text-success">
+              {t.worker.codeSentToApp}
+            </p>
+          ) : null}
           <label className="flex flex-col gap-1">
             <span className="text-body-sm text-ink-2">{t.worker.codeLabel}</span>
             <input

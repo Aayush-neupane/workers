@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -49,6 +50,18 @@ export function ReviewDecisionCard({ review }: { review: ReviewQueueItem }) {
       </div>
 
       {review.text ? <p className="text-body-sm text-ink">{review.text}</p> : null}
+      {review.photos.length > 0 ? (
+        <div className="grid grid-cols-3 gap-2">
+          {review.photos.map((photo) => (
+            <div
+              key={photo.id}
+              className="relative aspect-square overflow-hidden rounded-control border border-line bg-surface-2"
+            >
+              <Image src={photo.url} alt="" fill sizes="30vw" className="object-cover" unoptimized />
+            </div>
+          ))}
+        </div>
+      ) : null}
       <p className="text-caption text-muted">
         {t.admin.reviewBy} {review.customerName}
       </p>

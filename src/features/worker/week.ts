@@ -1,0 +1,68 @@
+import "server-only";
+import { getPrisma } from "@/lib/db";
+import { nepalDateKey } from "@/lib/time";
+
+export type WeekDay = {
+  date: string;
+  isToday: boolean;
+  weekday: string;
+  jobs: { id: string; slotStart: string; slotEnd: string; serviceName: string; ward: number }[];
+};
+
+/** Next 7 days of assigned jobs, read-only. Uses Nepal calendar days. */
+export async function listWorkerWeek(userId: string): Promise<WeekDay[]> {
+  const prisma = getPrisma();
+  const profile = await prisma.workerProfile.findUnique({
+    where: { userId },
+    select: { id: true },
+  });
+  if (!profile) return [];
+
+  const start = new Date();
+  const end = new Date(start.getTime() + 7 * 24 * 60 * 60_000);
+  const rows = await prisma.booking.findMany({
+    where: {
+      workerId: profile.id,
+      slotStart: { gte: start, lt: end },
+      status: { in: ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION", "COMPLETED"] },
+    },
+    orderBy: { slotStart: "asc" },
+    select: {
+      id: true,
+      slotStart: true,
+      slotEnd: true,
+      ward: true,
+      service: { select: { name: true } },
+    },
+  });
+
+  const byDay = new Map<string, WeekDay["jobs"]>();
+  for (const row of rows) {
+    const key = nepalDateKey(row.slotStart);
+    const list = byDay.get(key) ?? [];
+    list.push({
+      id: row.id,
+      slotStart: row.slotStart.toISOString(),
+      slotEnd: row.slotEnd.toISOString(),
+      serviceName: row.service.name,
+      ward: row.ward,
+    });
+    byDay.set(key, list);
+  }
+
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(start.getTime() + index * 24 * 60 * 60_000);
+    const key = nepalDateKey(day);
+    return {
+      date: key,
+      isToday: index === 0,
+      weekday: day.toLocaleDateString("en-GB", {
+        weekday: "long",
+        day: "numeric",
+        month: "short",
+        timeZone: "Asia/Kathmandu",
+      }),
+      jobs: byDay.get(key) ?? [],
+    };
+  });
+}

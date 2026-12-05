@@ -3,6 +3,17 @@ import { z } from "zod";
 export const createBookingSchema = z.object({
   serviceSlug: z.string().trim().min(2).max(80),
   addressId: z.string().uuid("Choose a saved address."),
+  /** Optional saved pro the customer asked for; they get the first offer. */
+  requestedWorkerId: z.string().uuid("Choose a saved pro.").optional(),
+  /** Optional festival coupon code. */
+  couponCode: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())
+    .refine((value) => value === "" || /^[A-Z0-9]{4,12}$/.test(value), {
+      message: "Check the coupon code.",
+    })
+    .optional(),
   /** ISO instant that must sit on a published two-hour window. */
   slotStart: z.string().datetime({ offset: true }),
   customerNote: z.string().trim().max(300).optional(),
@@ -49,6 +60,20 @@ export const bookingPhotoSchema = z.object({
   kind: z.enum(["BEFORE", "AFTER"]),
   contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
   sizeBytes: z.number().int().positive().max(5 * 1024 * 1024),
+});
+
+export const chatMessageSchema = z.object({
+  body: z.string().trim().min(1, "Write a message.").max(500, "Keep it under 500 characters."),
+});
+
+export const draftBeaconSchema = z.object({
+  serviceSlug: z.string().trim().min(2).max(80),
+  /** ISO instant on the published two-hour grid. */
+  slotStart: z.string().datetime({ offset: true }),
+});
+
+export const seriesCreateSchema = z.object({
+  bookingId: z.string().uuid("Choose a booking to repeat."),
 });
 
 export const assignBookingSchema = z.object({

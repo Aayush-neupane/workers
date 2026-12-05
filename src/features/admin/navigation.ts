@@ -2,25 +2,35 @@ import type { Dict } from "@/i18n/dict";
 import type { Role } from "@prisma/client";
 import { can, type Permission } from "./permissions";
 
-export type AdminNavItem = { href: string; label: string; permission: Permission };
+export type AdminNavGroup = "overview" | "operations" | "people" | "money" | "catalog" | "system";
+
+export type AdminNavItem = {
+  href: string;
+  label: string;
+  permission: Permission;
+  group: AdminNavGroup;
+};
 
 export function adminNav(roles: readonly Role[], t: Dict): AdminNavItem[] {
-  const ITEMS: { href: string; label: string; permission: Permission }[] = [
-    { href: "/admin", label: t.admin.nav.dashboard, permission: "dashboard.view" },
-    { href: "/admin/bookings", label: t.admin.nav.bookings, permission: "bookings.view" },
-    { href: "/admin/dispatch", label: t.admin.nav.dispatch, permission: "bookings.assign" },
-    { href: "/admin/quotes", label: t.admin.nav.quotes, permission: "bookings.view" },
-    { href: "/admin/workers", label: t.admin.nav.workers, permission: "workers.view" },
-    { href: "/admin/verification", label: t.admin.nav.verification, permission: "workers.verify" },
-    { href: "/admin/customers", label: t.admin.nav.customers, permission: "customers.view" },
-    { href: "/admin/reviews", label: t.admin.nav.reviews, permission: "reviews.moderate" },
-  { href: "/admin/reports", label: t.admin.nav.reports, permission: "reports.view" },
-    { href: "/admin/catalog", label: t.admin.nav.catalog, permission: "catalog.view" },
-    { href: "/admin/finance", label: t.admin.nav.finance, permission: "finance.view" },
-    { href: "/admin/support", label: t.admin.nav.support, permission: "support.view" },
-    { href: "/admin/settings", label: t.admin.nav.settings, permission: "settings.view" },
-  { href: "/admin/staff", label: t.admin.nav.staff, permission: "staff.manage" },
-    { href: "/admin/audit", label: t.admin.nav.audit, permission: "audit.view" },
+  const ITEMS: AdminNavItem[] = [
+    { href: "/admin", label: t.admin.nav.dashboard, permission: "dashboard.view", group: "overview" },
+    { href: "/admin/bookings", label: t.admin.nav.bookings, permission: "bookings.view", group: "operations" },
+    { href: "/admin/dispatch", label: t.admin.nav.dispatch, permission: "bookings.assign", group: "operations" },
+    { href: "/admin/quotes", label: t.admin.nav.quotes, permission: "bookings.view", group: "operations" },
+    { href: "/admin/support", label: t.admin.nav.support, permission: "support.view", group: "operations" },
+    { href: "/admin/workers", label: t.admin.nav.workers, permission: "workers.view", group: "people" },
+    { href: "/admin/verification", label: t.admin.nav.verification, permission: "workers.verify", group: "people" },
+    { href: "/admin/customers", label: t.admin.nav.customers, permission: "customers.view", group: "people" },
+    { href: "/admin/reviews", label: t.admin.nav.reviews, permission: "reviews.moderate", group: "people" },
+    { href: "/admin/broadcast", label: t.admin.nav.broadcast, permission: "broadcast.send", group: "people" },
+    { href: "/admin/staff", label: t.admin.nav.staff, permission: "staff.manage", group: "people" },
+    { href: "/admin/finance", label: t.admin.nav.finance, permission: "finance.view", group: "money" },
+    { href: "/admin/coupons", label: t.admin.nav.coupons, permission: "coupons.manage", group: "money" },
+    { href: "/admin/rewards", label: t.admin.nav.rewards, permission: "finance.view", group: "money" },
+    { href: "/admin/reports", label: t.admin.nav.reports, permission: "reports.view", group: "money" },
+    { href: "/admin/catalog", label: t.admin.nav.catalog, permission: "catalog.view", group: "catalog" },
+    { href: "/admin/settings", label: t.admin.nav.settings, permission: "settings.view", group: "system" },
+    { href: "/admin/audit", label: t.admin.nav.audit, permission: "audit.view", group: "system" },
   ];
 
   return ITEMS.filter((item) => can(roles, item.permission));
@@ -39,6 +49,7 @@ const NAV_PERMISSIONS: Permission[] = [
   "support.view",
   "settings.view",
   "audit.view",
+  "broadcast.send",
 ];
 
 export function cantSeeAnyAdminPage(roles: readonly Role[]): boolean {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneSchema } from "@/contracts/auth";
 
 const reason = z.string().trim().min(5, "Give a reason of at least 5 characters.").max(300);
 const slug = z
@@ -34,6 +35,17 @@ export const staffUpdateSchema = z.object({
   roles: z
     .array(z.enum(["SUPPORT", "VERIFICATION", "ADMIN", "SUPERADMIN"]))
     .max(4, "Too many roles."),
+});
+
+export const staffCreateSchema = z.object({
+  phone: phoneSchema,
+  name: z.string().trim().max(80).default(""),
+  role: z.enum(["SUPPORT", "VERIFICATION", "ADMIN", "SUPERADMIN"]),
+});
+
+export const staffStatusSchema = z.object({
+  action: z.enum(["suspend", "restore", "remove"]),
+  reason: z.string().trim().min(5, "Give a reason of at least 5 characters.").max(300),
 });
 
 export const supportReplySchema = z.object({
@@ -92,18 +104,55 @@ const featureFlagsSchema = z.object({
   push: z.boolean(),
 });
 
+export const couponCreateSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())
+    .refine((value) => /^[A-Z0-9]{4,12}$/.test(value), {
+      message: "Codes are 4–12 letters and numbers.",
+    }),
+  amountRupees: z.string().trim().min(1, "Enter an amount."),
+  maxUses: z.number().int().min(1).max(10_000).default(100),
+  expiresAt: z.string().datetime({ offset: true }).optional(),
+  reason,
+});
+
+export const couponDeactivateSchema = z.object({ reason });
+
+export const broadcastSchema = z.object({
+  audience: z.enum(["customers", "pros", "everyone"]),
+  title: z.string().trim().min(3, "Add a title.").max(80),
+  body: z.string().trim().min(3, "Write the message.").max(400),
+  href: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((value) => value === "" || (value.startsWith("/") && !value.startsWith("//")), {
+      message: "Use an in-app path such as /bookings.",
+    })
+    .default(""),
+});
+
 export const settingsUpdateSchema = z
   .object({
     commissionBps: z.number().int().min(0).max(5000).optional(),
     quoteThresholdPaisa: z.number().int().min(0).max(100_000_000).optional(),
     featureFlags: featureFlagsSchema.optional(),
+    coverage: z
+      .object({
+        name: z.string().trim().min(2, "Name the city.").max(80),
+        wards: z.array(z.number().int().min(1).max(99)).min(1, "Pick at least one ward.").max(99),
+      })
+      .optional(),
     reason,
   })
   .refine(
     (value) =>
       value.commissionBps !== undefined ||
       value.quoteThresholdPaisa !== undefined ||
-      value.featureFlags !== undefined,
+      value.featureFlags !== undefined ||
+      value.coverage !== undefined,
     { message: "Nothing to update." },
   );
 

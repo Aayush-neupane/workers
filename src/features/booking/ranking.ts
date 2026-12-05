@@ -44,3 +44,18 @@ export function jitter(workerId: string, seed: string): number {
   }
   return hash / 100_000;
 }
+
+/**
+ * A requested saved pro jumps the queue: if they are eligible they get the
+ * first offer, everyone else keeps ranked order. Pure, so it is unit tested.
+ */
+export function preferredFirst<T extends WorkerCandidate>(
+  candidates: T[],
+  requestedId: string | null | undefined,
+): T[] {
+  if (!requestedId) return candidates;
+  const index = candidates.findIndex((worker) => worker.id === requestedId);
+  if (index <= 0) return candidates;
+  const preferred = candidates[index] as T;
+  return [preferred, ...candidates.slice(0, index), ...candidates.slice(index + 1)];
+}

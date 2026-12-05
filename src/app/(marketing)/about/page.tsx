@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/marketing/page-hero";
 import { Card } from "@/components/ui/card";
 import { photos } from "@/config/photos";
+import { getAdminSettings } from "@/features/admin/settings";
 import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = {
@@ -10,15 +11,14 @@ export const metadata: Metadata = {
   alternates: { canonical: "/about" },
 };
 
-const facts = [
-  { label: "City", value: "Damak, Jhapa" },
-  { label: "Wards", value: "1–10" },
-  { label: "Pros", value: "Invite only" },
-  { label: "Prices", value: "Fixed in NPR" },
-];
-
 export default async function AboutPage() {
-  const t = await dict();
+  const [t, settings] = await Promise.all([dict(), getAdminSettings()]);
+  const facts = [
+    { label: "City", value: settings.city.name },
+    { label: "Wards", value: settings.wards.join(", ") },
+    { label: "Pros", value: "Invite only" },
+    { label: "Prices", value: "Fixed in NPR" },
+  ];
   const sections = [
     { title: t.about.missionTitle, body: t.about.missionBody },
     { title: t.about.howTitle, body: t.about.howBody },

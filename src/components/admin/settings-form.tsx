@@ -36,6 +36,8 @@ export function SettingsForm({
   const [commission, setCommission] = useState(String(commissionBps));
   const [threshold, setThreshold] = useState(paisaToRupees(quoteThresholdPaisa));
   const [flags, setFlags] = useState(featureFlags);
+  const [cityName, setCityName] = useState(city.name);
+  const [wardsSelected, setWardsSelected] = useState<number[]>(wards);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +59,7 @@ export function SettingsForm({
       commissionBps: Number(commission),
       quoteThresholdPaisa: quoteThresholdPaisaValue,
       featureFlags: flags,
+      coverage: { name: cityName.trim(), wards: wardsSelected },
       reason: reason.trim(),
     });
     setBusy(false);
@@ -111,6 +114,40 @@ export function SettingsForm({
           <p className="text-caption text-muted">{t.admin.flagOfflineNote}</p>
         </fieldset>
 
+        <fieldset className="flex flex-col gap-2 border-t border-line pt-3">
+          <legend className="text-caption text-muted">{t.admin.settingsCoverage}</legend>
+          <label className="flex flex-col gap-1">
+            <span className="text-caption text-muted">{t.admin.settingsCityName}</span>
+            <input
+              value={cityName}
+              maxLength={80}
+              onChange={(event) => setCityName(event.target.value)}
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            />
+          </label>
+          <span className="text-caption text-muted">{t.admin.settingsWards}</span>
+          <div className="grid grid-cols-5 gap-1">
+            {Array.from({ length: Math.max(10, city.wards) }, (_, index) => index + 1).map((ward) => (
+              <label key={ward} className="flex min-h-11 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={wardsSelected.includes(ward)}
+                  onChange={(event) =>
+                    setWardsSelected((current) =>
+                      event.target.checked
+                        ? [...current, ward].sort((a, b) => a - b)
+                        : current.filter((entry) => entry !== ward),
+                    )
+                  }
+                  className="h-5 w-5"
+                />
+                <span className="text-body-sm text-ink">{ward}</span>
+              </label>
+            ))}
+          </div>
+          <p className="text-caption text-muted">{t.admin.settingsWardsHint}</p>
+        </fieldset>
+
         <label className="flex flex-col gap-1">
           <span className="text-caption text-muted">{t.admin.settingsReason}</span>
           <input
@@ -128,7 +165,16 @@ export function SettingsForm({
         ) : null}
         {done ? <p className="text-body-sm text-success">{t.admin.settingsSaved}</p> : null}
 
-        <Button size="sm" disabled={busy || reason.trim().length < 5} onClick={() => void submit()}>
+        <Button
+          size="sm"
+          disabled={
+            busy ||
+            reason.trim().length < 5 ||
+            cityName.trim().length < 2 ||
+            wardsSelected.length === 0
+          }
+          onClick={() => void submit()}
+        >
           {busy ? t.admin.saving : t.admin.settingsSave}
         </Button>
       </Card>
@@ -136,10 +182,10 @@ export function SettingsForm({
       <Card className="flex h-fit flex-col gap-2">
         <h2 className="font-display text-heading text-ink">{t.admin.settingsCity}</h2>
         <p className="text-body-sm text-ink">
-          {city.name} ({city.slug}) · {city.wards} wards
+          {cityName || city.name} ({city.slug}) · {wardsSelected.length} {t.admin.settingsWards.toLowerCase()}
         </p>
         <h3 className="mt-2 text-caption text-muted">{t.admin.settingsWards}</h3>
-        <p className="text-body-sm text-ink-2">{wards.join(", ")}</p>
+        <p className="text-body-sm text-ink-2">{wardsSelected.join(", ") || "—"}</p>
       </Card>
     </div>
   );

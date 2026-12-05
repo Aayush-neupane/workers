@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { postJson } from "@/lib/client-api";
 import { useDict } from "@/i18n/client";
 
-const WARDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const FALLBACK_WARDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 const emptyForm = {
   label: "",
@@ -17,7 +17,7 @@ const emptyForm = {
   isDefault: false,
 };
 
-export function AddressForm() {
+export function AddressForm({ wards = FALLBACK_WARDS }: { wards?: number[] }) {
   const t = useDict();
   const router = useRouter();
   const prefix = useId();
@@ -108,7 +108,7 @@ export function AddressForm() {
             className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
           >
             <option value="">{t.address.wardPlaceholder}</option>
-            {WARDS.map((ward) => (
+            {wards.map((ward) => (
               <option key={ward} value={ward}>
                 Ward {ward}
               </option>

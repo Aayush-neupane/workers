@@ -3,6 +3,7 @@ import { requireActor } from "@/features/auth/session";
 import { getAdminSettings } from "@/features/admin/settings";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { isAllowedPushEndpoint } from "@/lib/push-crypto";
 import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,9 @@ export async function POST(request: Request) {
     const parsed = pushSubscribeSchema.safeParse(await readJson(request));
     if (!parsed.success) {
       return fail(422, "VALIDATION", "Invalid push subscription.", parsed.error.flatten().fieldErrors);
+    }
+    if (!isAllowedPushEndpoint(parsed.data.endpoint)) {
+      return fail(422, "VALIDATION", "That push service is not supported.");
     }
 
     await getPrisma().pushSubscription.upsert({

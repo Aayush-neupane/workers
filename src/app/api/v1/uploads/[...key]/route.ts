@@ -1,6 +1,7 @@
 import { requireActor } from "@/features/auth/session";
+import { can } from "@/features/admin/permissions";
 import { putObject, verifyUploadToken } from "@/lib/storage";
-import { fail, handleRouteError } from "@/lib/api";
+import { assertSameOrigin, fail, handleRouteError } from "@/lib/api";
 import { getPrisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ type Params = { params: Promise<{ key: string[] }> };
  */
 export async function PUT(request: Request, { params }: Params) {
   try {
+    assertSameOrigin(request);
     const actor = await requireActor(request);
     const { key: parts } = await params;
     const key = parts.map(decodeURIComponent).join("/");
@@ -20,10 +22,22 @@ export async function PUT(request: Request, { params }: Params) {
     if (key.startsWith("support/")) {
       const [, ownerId, ticketId] = key.split("/");
       const ticket = await getPrisma().supportTicket.findFirst({
-        where: { id: ticketId ?? "", customerId: actor.userId },
-        select: { id: true },
+        where: { id: ticketId ?? "" },
+        select: { id: true, customerId: true },
       });
-      if (!ticket || ownerId !== actor.userId) {
+      const allowed =
+        ticket &&
+        ownerId === ticket.customerId &&
+        (ticket.customerId === actor.userId || can(actor.roles, "support.reply"));
+      if (!allowed) {
+        return fail(403, "FORBIDDEN", "That upload link is not yours.");
+      }
+    } else if (key.startsWith("reviews/")) {
+      const photo = await getPrisma().reviewPhoto.findFirst({
+        where: { storageKey: key },
+        select: { id: true, review: { select: { customerId: true } } },
+      });
+      if (!photo || photo.review.customerId !== actor.userId) {
         return fail(403, "FORBIDDEN", "That upload link is not yours.");
       }
     } else {
@@ -33,7 +47,9 @@ export async function PUT(request: Request, { params }: Params) {
         select: { id: true },
       });
       if (!profile || profile.id !== workerId) {
-        return fail(403, "FORBIDDEN", "That upload link is not yours.");
+        if (!can(actor.roles, "workers.verify")) {
+          return fail(403, "FORBIDDEN", "That upload link is not yours.");
+        }
       }
     }
 
@@ -49,6 +65,16 @@ export async function PUT(request: Request, { params }: Params) {
 
     if (key.startsWith("photos/")) {
       const photo = await getPrisma().bookingPhoto.findFirst({
+        where: { storageKey: key },
+        select: { contentType: true },
+      });
+      if (!photo || photo.contentType !== contentType) {
+        return fail(404, "NOT_FOUND", "That upload link is not valid.");
+      }
+    }
+
+    if (key.startsWith("reviews/")) {
+      const photo = await getPrisma().reviewPhoto.findFirst({
         where: { storageKey: key },
         select: { contentType: true },
       });

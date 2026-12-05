@@ -45,10 +45,16 @@ export async function updateProfile(
   patch: { name?: string; email?: string },
 ): Promise<Profile> {
   const prisma = getPrisma();
+  const email = patch.email?.trim().toLowerCase();
+  const current = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { email: true },
+  });
+  const emailChanged = email !== undefined && email !== current?.email;
 
-  if (patch.email) {
+  if (email) {
     const taken = await prisma.user.findFirst({
-      where: { email: patch.email, NOT: { id: userId } },
+      where: { email, NOT: { id: userId } },
       select: { id: true },
     });
     if (taken) {
@@ -62,7 +68,9 @@ export async function updateProfile(
     where: { id: userId },
     data: {
       ...(patch.name !== undefined ? { name: patch.name } : {}),
-      ...(patch.email !== undefined ? { email: patch.email } : {}),
+      ...(email !== undefined ? { email } : {}),
+      // A changed, self-entered email is never proof of identity.
+      ...(emailChanged ? { emailVerifiedAt: null } : {}),
     },
   });
 

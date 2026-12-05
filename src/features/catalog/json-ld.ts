@@ -3,6 +3,11 @@ import type { CatalogCategory, CatalogService } from "./catalog.ts";
 
 /** Structured data for the public catalog. No fake ratings or review counts. */
 
+/** JSON safe to inline in a script tag: `<` cannot close the element. */
+export function jsonLdHtml(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, "\\u003c");
+}
+
 function rupees(paisa: number): number {
   return paisa / 100;
 }

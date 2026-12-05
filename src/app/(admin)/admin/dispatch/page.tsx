@@ -9,6 +9,7 @@ import { listUnassigned } from "@/features/booking/dispatch";
 import { getPrisma } from "@/lib/db";
 import { dict } from "@/i18n/server";
 import { formatDateTime, formatSlotRange } from "@/lib/time";
+import { slaBreached } from "@/features/booking/sla-rules";
 
 export const metadata: Metadata = { title: "Dispatch", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -62,6 +63,11 @@ export default async function DispatchPage() {
                     <p className="text-caption text-muted">
                       {t.admin.waitingSince} {formatDateTime(new Date(booking.createdAt))}
                       {booking.events[0] ? ` · ${t.admin.escalated}` : ""}
+                      {slaBreached(new Date(booking.createdAt), new Date()) ? (
+                        <span className="ml-2 rounded-pill bg-brick-100 px-2 py-0.5 font-semibold text-brand-700">
+                          {t.admin.slaOver}
+                        </span>
+                      ) : null}
                     </p>
                   </div>
                   <AssignWorkerForm bookingId={booking.id} workers={eligible} />

@@ -9,6 +9,7 @@ import {
   SESSION_COOKIE,
   sessionCookieOptions,
 } from "@/features/auth/session";
+import { isOfficeRoles, OFFICE_COOKIE, officeCookieOptions } from "@/features/auth/cookies";
 import { getPrisma } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
 
@@ -63,6 +64,11 @@ export async function GET(request: Request) {
 
   const response = NextResponse.redirect(destination);
   response.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(session.expiresAt));
+  if (isOfficeRoles(persona.roles)) {
+    response.cookies.set(OFFICE_COOKIE, "1", officeCookieOptions(session.expiresAt));
+  } else {
+    response.cookies.set(OFFICE_COOKIE, "", { ...officeCookieOptions(session.expiresAt), maxAge: 0 });
+  }
 
   createLogger("dev-login").warn("dev.session.minted", { persona: key });
   return response;

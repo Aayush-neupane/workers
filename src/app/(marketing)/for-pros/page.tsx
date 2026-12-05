@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { buttonClasses } from "@/components/ui/button";
 import { brand } from "@/config/brand";
 import { photos } from "@/config/photos";
-import { breadcrumbJsonLd } from "@/features/catalog/json-ld";
+import { breadcrumbJsonLd, jsonLdHtml } from "@/features/catalog/json-ld";
 import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = {
@@ -26,7 +26,7 @@ export default async function ForProsPage() {
         type="application/ld+json"
         // Structured data only; no user input is interpolated.
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdHtml(
             breadcrumbJsonLd(
               [
                 { name: "Home", path: "/" },

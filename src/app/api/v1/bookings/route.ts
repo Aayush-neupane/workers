@@ -53,7 +53,6 @@ export async function POST(request: Request) {
           bookingNo: created.bookingNo,
           status: created.status,
         },
-        completionCode: created.completionCode,
         discountPaisa: created.discountPaisa,
       },
       { status: 201 },

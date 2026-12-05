@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export function Table({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
+    <div className="hidden overflow-x-auto rounded-sheet border border-line/85 bg-surface shadow-[0_1px_0_rgb(255_255_255/0.7)_inset,0_18px_44px_-42px_rgb(11_31_22/0.5)] md:block">
       <table aria-label={label} className="w-full min-w-[44rem] border-collapse text-left">
         {children}
       </table>
@@ -14,7 +14,7 @@ export function Th({ children, right = false }: { children: ReactNode; right?: b
   return (
     <th
       scope="col"
-      className={`border-b border-line bg-surface-2 px-4 py-3 text-caption font-medium text-muted ${
+      className={`border-b border-line bg-surface-2/70 px-4 py-3 font-mono text-[10px] font-medium tracking-[0.08em] text-muted uppercase ${
         right ? "text-right" : ""
       }`}
     >

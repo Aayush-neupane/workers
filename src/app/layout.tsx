@@ -1,17 +1,25 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, Fraunces, JetBrains_Mono, Mukta } from "next/font/google";
+import { Bricolage_Grotesque, Figtree, Fraunces, JetBrains_Mono, Mukta } from "next/font/google";
+import { ServiceWorkerDevCleanup } from "@/components/app/service-worker-dev-cleanup";
 import { brand } from "@/config/brand";
 import { LocaleProvider } from "@/i18n/client";
 import { dict, locale } from "@/i18n/server";
 import "./globals.css";
 
-// One Latin family for the whole product, the way Thumbtack uses Rise. The
-// variable file is the only webfont on the critical path; tabular numerals
-// replace the old mono face.
+// Body and UI.
 const figtree = Figtree({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-figtree",
+});
+
+// Marketing display. Warm, slightly human, strong at the large sizes the
+// public pages use; the logged-in portal keeps Fraunces.
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
+  variable: "--font-bricolage",
 });
 
 // Devanagari only: Latin text uses Figtree. Keeping one weight and no preload
@@ -52,8 +60,8 @@ export const metadata: Metadata = {
   applicationName: brand.name,
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [{ url: "/icon-v2.svg", type: "image/svg+xml" }, { url: "/icon-192-v2.png", sizes: "192x192", type: "image/png" }],
-    apple: "/apple-touch-icon-v2.png",
+    icon: [{ url: "/icon-v3.svg", type: "image/svg+xml" }, { url: "/icon-192-v3.png", sizes: "192x192", type: "image/png" }],
+    apple: "/apple-touch-icon-v3.png",
   },
   formatDetection: { telephone: false },
   openGraph: {
@@ -73,7 +81,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#FFFFFF",
+  themeColor: "#F7F4ED",
   viewportFit: "cover",
 };
 
@@ -82,7 +90,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
       lang={current === "ne" ? "ne" : "en"}
-      className={`${figtree.variable} ${mukta.variable} ${fraunces.variable} ${jetbrains.variable}`}
+      className={`${figtree.variable} ${bricolage.variable} ${mukta.variable} ${fraunces.variable} ${jetbrains.variable}`}
     >
       <body className="flex min-h-dvh flex-col">
         <a
@@ -92,6 +100,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Skip to content
         </a>
         <LocaleProvider value={dictionary}>{children}</LocaleProvider>
+        <ServiceWorkerDevCleanup />
       </body>
     </html>
   );

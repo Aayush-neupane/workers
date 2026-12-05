@@ -188,10 +188,13 @@ export async function getWeeklyPayouts(days = 7): Promise<WeeklyPayout[]> {
   const payouts = new Map<string, WeeklyPayout>();
   for (const row of rows) {
     if (!row.workerId) continue;
+    // The PRD treats loyalty discounts as platform-funded, so the pro's gross
+    // stays at the booking price; the ledger already carries the net commission.
+    const grossPaisa = row.estimatePaisa;
     const adjustment = row.adjustments.reduce((sum, entry) => sum + entry.amountPaisa, 0);
     const commission = effectiveCommissionPaisa(
       row.ledger?.commissionPaisa ??
-        Math.round((row.estimatePaisa * row.commissionBps) / 10_000),
+        Math.round((grossPaisa * row.commissionBps) / 10_000),
       adjustment,
     );
     const current = payouts.get(row.workerId) ?? {
@@ -204,9 +207,9 @@ export async function getWeeklyPayouts(days = 7): Promise<WeeklyPayout[]> {
       onlineJobs: 0,
     };
     current.jobs += 1;
-    current.grossPaisa += row.estimatePaisa;
+    current.grossPaisa += grossPaisa;
     current.commissionPaisa += commission;
-    current.netPaisa += row.estimatePaisa - commission;
+    current.netPaisa += grossPaisa - commission;
     if (row.paymentMethod !== "CASH") current.onlineJobs += 1;
     payouts.set(row.workerId, current);
   }
@@ -233,7 +236,14 @@ export async function getCashReconciliation(days = 14): Promise<ReconciliationDa
       paymentMethod: "CASH",
       completedAt: { gte: since },
     },
-    select: { completedAt: true, estimatePaisa: true, commissionBps: true },
+    select: {
+      completedAt: true,
+      estimatePaisa: true,
+      discountPaisa: true,
+      commissionBps: true,
+      ledger: { select: { commissionPaisa: true } },
+      adjustments: { select: { amountPaisa: true } },
+    },
   });
 
   const byDate = new Map<string, ReconciliationDay>();
@@ -247,11 +257,17 @@ export async function getCashReconciliation(days = 14): Promise<ReconciliationDa
       commissionPaisa: 0,
       netPaisa: 0,
     };
-    const commission = Math.round((booking.estimatePaisa * booking.commissionBps) / 10_000);
+    const grossPaisa = Math.max(0, booking.estimatePaisa - booking.discountPaisa);
+    const adjustment = booking.adjustments.reduce((sum, entry) => sum + entry.amountPaisa, 0);
+    const commission = effectiveCommissionPaisa(
+      booking.ledger?.commissionPaisa ??
+        Math.round((grossPaisa * booking.commissionBps) / 10_000),
+      adjustment,
+    );
     day.jobs += 1;
-    day.grossPaisa += booking.estimatePaisa;
+    day.grossPaisa += grossPaisa;
     day.commissionPaisa += commission;
-    day.netPaisa += booking.estimatePaisa - commission;
+    day.netPaisa += grossPaisa - commission;
     byDate.set(date, day);
   }
 
@@ -319,10 +335,12 @@ export async function createSettlement(input: {
       })),
     });
 
-    const settledIds = effective
-      .filter((row) => row.commissionPaisa === 0)
-      .map((row) => row.id)
-      .concat(selection.rows.map((row) => row.id));
+    const settledIds = [
+      ...new Set([
+        ...effective.filter((row) => row.commissionPaisa === 0).map((row) => row.id),
+        ...selection.rows.map((row) => row.id),
+      ]),
+    ];
     const updated = await tx.commissionLedger.updateMany({
       where: { id: { in: settledIds }, isSettled: false },
       data: { isSettled: true, settledAt: now },

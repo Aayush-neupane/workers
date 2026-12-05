@@ -82,7 +82,7 @@ export default async function WorkerEarningsPage() {
               </p>
             </div>
 
-            <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+            <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-3">
               <PortalStat label={t.worker.grossTotal} value={formatNpr(earnings.grossPaisa)} />
               <PortalStat label={t.worker.commissionTotal} value={formatNpr(earnings.commissionPaisa)} />
               <PortalStat label={t.worker.settled} value={formatNpr(earnings.commissionSettledPaisa)} />

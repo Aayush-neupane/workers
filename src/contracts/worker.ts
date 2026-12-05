@@ -4,11 +4,17 @@ import { phoneSchema } from "@/contracts/auth";
 export const inviteSchema = z.object({
   name: z.string().trim().min(2, "Enter the pro's name.").max(80),
   phone: phoneSchema,
-  serviceSlug: z.string().trim().min(2).max(80),
+  categorySlug: z.string().trim().min(2).max(80),
 });
 
 export const acceptInviteSchema = z.object({
-  token: z.string().trim().min(16).max(200),
+  code: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())
+    .refine((value) => /^[A-Z0-9]{8}$/.test(value), {
+      message: "Enter the 8-character invite code.",
+    }),
 });
 
 export const workerProfileSchema = z
@@ -24,6 +30,11 @@ export const documentSchema = z.object({
   kind: z.enum(["CITIZENSHIP", "PAN", "TRADE_CERTIFICATE", "PROFILE_PHOTO"]),
   contentType: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
   sizeBytes: z.number().int().positive().max(5 * 1024 * 1024),
+});
+
+export const documentReviewSchema = z.object({
+  decision: z.enum(["approve", "reject"]),
+  note: z.string().trim().max(300).optional(),
 });
 
 export const availabilitySchema = z.object({

@@ -10,9 +10,10 @@ import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { getAdminSettings } from "@/features/admin/settings";
 import { notifyUser } from "@/features/notifications/notifications";
-import { generateCompletionCode, hashCompletionCode } from "@/features/booking/code";
+import { generateCompletionCode, hashCompletionCode, sealCompletionCode } from "@/features/booking/code";
 import { nextBookingNumber } from "@/features/booking/booking";
 import { resolveBookableSlot } from "@/features/booking/slots";
+import { scheduleReminders } from "@/features/booking/reminders";
 
 const QUOTE_PRICING: PricingModel[] = ["INSPECTION_QUOTE", "CUSTOM_QUOTE"];
 
@@ -284,7 +285,8 @@ export async function listWorkerQuoteRequests(userId: string): Promise<WorkerQuo
     title: row.title,
     description: row.description,
     ward: row.ward,
-    addressText: row.addressText,
+    // Pros are not hired yet; the street and landmark stay private.
+    addressText: `Ward ${row.ward}`,
     slotStart: row.slotStart.toISOString(),
     slotEnd: row.slotEnd.toISOString(),
     serviceName: row.service.name,
@@ -506,7 +508,7 @@ export async function acceptQuoteProposal(input: {
   userId: string;
   quoteId: string;
   proposalId: string;
-}): Promise<{ bookingId: string; bookingNo: string; completionCode: string }> {
+}): Promise<{ bookingId: string; bookingNo: string }> {
   const prisma = getPrisma();
   const quote = await prisma.quoteRequest.findFirst({
     where: { id: input.quoteId, customerId: input.userId },
@@ -520,6 +522,7 @@ export async function acceptQuoteProposal(input: {
       ward: true,
       addressText: true,
       serviceId: true,
+      customer: { select: { phone: true } },
       service: { select: { name: true, category: { select: { commissionBps: true } } } },
     },
   });
@@ -559,7 +562,8 @@ export async function acceptQuoteProposal(input: {
   }
 
   const completionCode = generateCompletionCode();
-  const commissionBps = quote.service.category.commissionBps ?? 1500;
+  const settings = await getAdminSettings();
+  const commissionBps = quote.service.category.commissionBps ?? settings.commissionBps;
 
   const created = await prisma.$transaction(async (tx) => {
     const claimedProposal = await tx.quoteProposal.updateMany({
@@ -597,6 +601,7 @@ export async function acceptQuoteProposal(input: {
         commissionBps,
         paymentMethod: "CASH",
         completionCodeHash: hashCompletionCode(completionCode),
+        completionCodeEnc: sealCompletionCode(completionCode),
         customerNote: quote.title,
         assignedAt: new Date(),
         events: {
@@ -623,6 +628,14 @@ export async function acceptQuoteProposal(input: {
     href: "/worker/jobs",
     bookingId: created.id,
   });
+  await scheduleReminders({
+    bookingId: created.id,
+    bookingNo: created.bookingNo,
+    serviceName: quote.service.name,
+    phone: quote.customer.phone,
+    slotStart: quote.slotStart,
+    slotEnd: quote.slotEnd,
+  });
 
-  return { bookingId: created.id, bookingNo: created.bookingNo, completionCode };
+  return { bookingId: created.id, bookingNo: created.bookingNo };
 }

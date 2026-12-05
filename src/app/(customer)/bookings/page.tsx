@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NextVisitCard } from "@/components/portal/next-visit-card";
 import { PortalPageHero } from "@/components/portal/portal-page-hero";
 import { PortalStat } from "@/components/portal/portal-stat";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,6 @@ import { listNotifications } from "@/features/notifications/notifications";
 import { listCustomerQuotes } from "@/features/quotes/quotes";
 import { getRewardBalance } from "@/features/rewards/rewards";
 import { dict } from "@/i18n/server";
-import { formatNpr } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Bookings" };
@@ -59,8 +59,12 @@ export default async function BookingsPage() {
     listNotifications(actor.userId),
   ]);
 
-  const upcoming = bookings.filter((booking) => !CLOSED.has(booking.status));
+  const upcoming = bookings
+    .filter((booking) => !CLOSED.has(booking.status))
+    .sort((left, right) => left.slotStart.localeCompare(right.slotStart));
   const history = bookings.filter((booking) => CLOSED.has(booking.status));
+  const nextVisit = upcoming[0];
+  const alsoUpcoming = upcoming.slice(1);
   const activeQuotes = quotes.filter(
     (quote) => quote.status !== "ACCEPTED" && quote.status !== "CANCELLED",
   );
@@ -84,7 +88,7 @@ export default async function BookingsPage() {
       />
 
       <div className="container-page py-8">
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
           <PortalStat label={t.portal.upcoming} value={String(upcoming.length)} hint="Active bookings" />
           <PortalStat label="Completed" value={String(completed)} hint="Finished jobs" />
           <PortalStat
@@ -109,80 +113,53 @@ export default async function BookingsPage() {
                 <span className="mono-label text-muted">{upcoming.length} active</span>
               </div>
 
-              {upcoming.length === 0 ? (
+              {!nextVisit ? (
                 <EmptyState
-                  title="Nothing scheduled"
-                  body="Book a fixed-price service or request a quote for a bigger job."
+                  title={t.bookings.noUpcoming}
+                  body={t.bookings.noUpcomingBody}
                   action={{ href: "/services", label: t.portal.bookService }}
                 />
               ) : (
-                <ul className="flex flex-col gap-3">
-                  {upcoming.map((booking) => (
-                    <li key={booking.id}>
-                      <Card className="flex flex-col gap-4 p-4 md:p-5">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="flex min-w-0 flex-col gap-1">
-                            <p className="mono-label text-muted">{booking.bookingNo}</p>
-                            <h3 className="font-display text-[20px] leading-tight font-semibold text-ink">
-                              {booking.service.name}
-                            </h3>
-                          </div>
-                          <Badge tone={statusTone(booking.status)}>
-                            {statusLabel(t, booking.status)}
-                          </Badge>
-                        </div>
+                <div className="flex flex-col gap-4">
+                  <NextVisitCard booking={nextVisit} t={t} />
 
-                        <dl className="grid gap-3 border-y border-line py-3 text-body-sm sm:grid-cols-2">
-                          <div>
-                            <dt className="mono-label text-muted">When</dt>
-                            <dd className="mt-0.5 text-ink">
-                              {formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="mono-label text-muted">Pro</dt>
-                            <dd className="mt-0.5 text-ink">
-                              {booking.worker?.name ?? "Assigning a pro…"}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="mono-label text-muted">Address</dt>
-                            <dd className="mt-0.5 text-ink">
-                              Ward {booking.ward}
-                              {booking.addressLabel ? ` · ${booking.addressLabel}` : ""}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="mono-label text-muted">Total</dt>
-                            <dd className="mt-0.5 font-mono tabular text-ink">
-                              {formatNpr(Math.max(0, booking.estimatePaisa - booking.discountPaisa))}
-                            </dd>
-                          </div>
-                        </dl>
-
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <span className="text-caption text-muted">
-                            {booking.paymentMethod === "CASH" ? "Cash on completion" : "Online payment"}
-                          </span>
-                          <div className="flex flex-wrap gap-2">
-                            <Link
-                              href={`/bookings/${booking.id}`}
-                              className={buttonClasses("primary", "sm")}
-                            >
-                              Track job
-                            </Link>
-                            <Link
-                              href={`/bookings/${booking.id}`}
-                              className={buttonClasses("secondary", "sm")}
-                            >
-                              Details
-                            </Link>
-                          </div>
-                        </div>
-                      </Card>
-                    </li>
-                  ))}
-                </ul>
+                  {alsoUpcoming.length > 0 ? (
+                    <div className="flex flex-col gap-2">
+                      <p className="mono-label text-muted">{t.bookings.alsoUpcoming}</p>
+                      <ul className="flex flex-col gap-2">
+                        {alsoUpcoming.map((booking) => (
+                          <li key={booking.id}>
+                            <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+                              <div className="min-w-0">
+                                <p className="mono-label text-muted">{booking.bookingNo}</p>
+                                <p className="font-display text-[17px] font-semibold text-ink">
+                                  {booking.service.name}
+                                </p>
+                                <p className="text-caption text-ink-2">
+                                  {formatSlotRange(
+                                    new Date(booking.slotStart),
+                                    new Date(booking.slotEnd),
+                                  )}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <Badge tone={statusTone(booking.status)}>
+                                  {statusLabel(t, booking.status)}
+                                </Badge>
+                                <Link
+                                  href={`/bookings/${booking.id}`}
+                                  className="inline-flex min-h-11 items-center text-caption font-medium text-brand-700 underline underline-offset-4"
+                                >
+                                  {t.bookings.track}
+                                </Link>
+                              </div>
+                            </Card>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </div>
               )}
             </section>
 
@@ -287,7 +264,7 @@ export default async function BookingsPage() {
           </div>
 
           <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
-            <div className="rounded-card bg-brand-900 p-5 text-white">
+            <div className="rounded-sheet bg-brand-900 p-5 text-white shadow-[0_24px_56px_-40px_rgb(11_31_22/0.85)]">
               <p className="mono-label text-brick-300">{t.portal.loyalty}</p>
               <p className="mt-1 font-display text-[42px] leading-none font-semibold text-white">
                 {balance}

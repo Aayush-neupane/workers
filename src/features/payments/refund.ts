@@ -11,3 +11,11 @@ export function refundCommissionPaisa(input: {
   const proportional = Math.round((input.refundPaisa * input.commissionBps) / 10_000);
   return Math.max(0, Math.min(proportional, input.remainingCommissionPaisa));
 }
+
+/** Commission still owed after existing refund adjustments; never negative. */
+export function remainingCommissionPaisa(
+  commissionPaisa: number,
+  adjustmentPaisa: number,
+): number {
+  return Math.max(0, commissionPaisa + adjustmentPaisa);
+}

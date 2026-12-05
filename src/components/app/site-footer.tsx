@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { brand } from "@/config/brand";
+import { getActor } from "@/features/auth/session";
+import { getAdminSettings, serviceAreaLabel } from "@/features/admin/settings";
+import { homePathFor } from "@/features/auth/home-path";
 import { dict } from "@/i18n/server";
 
 const linkClass =
@@ -23,7 +26,8 @@ function Column({ title, links }: { title: string; links: readonly { href: strin
 }
 
 export async function SiteFooter() {
-  const t = await dict();
+  const [t, actor, settings] = await Promise.all([dict(), getActor(), getAdminSettings()]);
+  const accountHref = actor ? homePathFor(actor.roles) : "/signin";
 
   const bookLinks = [
     { href: "/services", label: t.footer.services },
@@ -34,7 +38,8 @@ export async function SiteFooter() {
 
   const proLinks = [
     { href: "/for-pros", label: t.footer.forPros },
-    { href: "/signin", label: t.footer.account },
+    { href: "/app", label: t.footer.getApp },
+    { href: accountHref, label: t.footer.account },
     { href: "/support", label: t.footer.support },
   ] as const;
 
@@ -73,7 +78,7 @@ export async function SiteFooter() {
             <span className="ml-1 font-semibold tabular text-ink">{brand.supportPhone}</span>
           </a>
           <p className="text-[13px] text-muted">{t.footer.hours}</p>
-          <p className="text-[13px] text-muted">Damak, Jhapa · Wards 1–10</p>
+          <p className="text-[13px] text-muted">{serviceAreaLabel(settings)}</p>
         </div>
 
         <Column title={t.footer.customersTitle} links={bookLinks} />

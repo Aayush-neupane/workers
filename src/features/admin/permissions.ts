@@ -16,6 +16,7 @@ export const PERMISSIONS = [
   "workers.suspend",
   "catalog.view",
   "catalog.edit",
+  "coupons.manage",
   "finance.view",
   "finance.settle",
   "refunds.create",
@@ -27,6 +28,7 @@ export const PERMISSIONS = [
   "staff.manage",
   "reviews.moderate",
   "customers.view",
+  "broadcast.send",
   "reports.view",
   "audit.view",
 ] as const;

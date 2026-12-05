@@ -6,9 +6,66 @@ import { AppError } from "@/lib/errors";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/totp";
 
 function secret(): string {
-  const value = getEnv().AUTH_SECRET;
-  if (!value) throw new AppError("INTERNAL", "AUTH_SECRET is not configured.", 500);
-  return value;
+  return getEnv().AUTH_SECRET;
+}
+
+const MFA_TICKET_MS = 5 * 60_000;
+export const MFA_COOKIE = "sd_mfa_pending";
+
+export function mfaCookieOptions() {
+  return {
+    httpOnly: true as const,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: MFA_TICKET_MS / 1000,
+  };
+}
+
+export function clearedMfaCookieOptions() {
+  return { ...mfaCookieOptions(), maxAge: 0 };
+}
+
+/** Short-lived proof that the first factor passed. */
+export function sealMfaTicket(input: { userId: string; next?: string | null }): string {
+  return encryptString(
+    JSON.stringify({ userId: input.userId, next: input.next ?? null, exp: Date.now() + MFA_TICKET_MS }),
+    secret(),
+  );
+}
+
+export function openMfaTicket(sealed: string): { userId: string; next: string | null } {
+  let parsed: { userId?: unknown; next?: unknown; exp?: unknown } | null = null;
+  try {
+    parsed = JSON.parse(decryptString(sealed, secret())) as {
+      userId?: unknown;
+      next?: unknown;
+      exp?: unknown;
+    };
+  } catch {
+    parsed = null;
+  }
+  if (
+    !parsed ||
+    typeof parsed.userId !== "string" ||
+    typeof parsed.exp !== "number" ||
+    parsed.exp <= Date.now()
+  ) {
+    throw new AppError("UNAUTHORIZED", "That sign-in step expired. Start again.", 401);
+  }
+  return {
+    userId: parsed.userId,
+    next: typeof parsed.next === "string" ? parsed.next : null,
+  };
+}
+
+/** True once the user has confirmed a second factor. */
+export async function mfaRequired(userId: string): Promise<boolean> {
+  const user = await getPrisma().user.findUnique({
+    where: { id: userId },
+    select: { mfaEnabledAt: true },
+  });
+  return Boolean(user?.mfaEnabledAt);
 }
 
 /**

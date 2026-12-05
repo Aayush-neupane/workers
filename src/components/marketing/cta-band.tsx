@@ -42,21 +42,23 @@ export function CtaBand({
         <Link
           href={href as never}
           prefetch={false}
-          className="press inline-flex min-h-12 w-fit shrink-0 items-center justify-center gap-2 rounded-pill bg-white px-6 text-[15px] font-semibold text-brand-900 transition-colors hover:bg-brick-100"
+          className="press group inline-flex min-h-12 w-fit shrink-0 items-center justify-center gap-3 rounded-pill bg-white py-1.5 pr-1.5 pl-6 text-[15px] font-semibold text-brand-900 transition-colors hover:bg-brick-100"
         >
           {label}
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className="size-4"
-          >
-            <path d="M4 12h15m0 0-5-5m5 5-5 5" />
-          </svg>
+          <span className="flex size-9 items-center justify-center rounded-full bg-brand-900/10 text-brand-900 transition-transform duration-[var(--motion-fast)] group-hover:translate-x-0.5">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="size-4"
+            >
+              <path d="M4 12h15m0 0-5-5m5 5-5 5" />
+            </svg>
+          </span>
         </Link>
       </Reveal>
     </section>

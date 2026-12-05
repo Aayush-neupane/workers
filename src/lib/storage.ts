@@ -78,7 +78,8 @@ export function documentKey(workerId: string, kind: string): string {
 /** Writes an object. Keys are generated server-side, never user supplied. */
 export async function putObject(key: string, body: Uint8Array): Promise<void> {
   assertSafeStorageKey(key);
-  const path = join(UPLOAD_ROOT, key);
+  // Object keys are runtime data, not build inputs; do not trace the project.
+  const path = join(/*turbopackIgnore: true*/ UPLOAD_ROOT, key);
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, body);
 }
@@ -86,7 +87,7 @@ export async function putObject(key: string, body: Uint8Array): Promise<void> {
 export async function readObject(key: string): Promise<Buffer> {
   assertSafeStorageKey(key);
   try {
-    return await readFile(join(UPLOAD_ROOT, key));
+    return await readFile(join(/*turbopackIgnore: true*/ UPLOAD_ROOT, key));
   } catch {
     throw new AppError("NOT_FOUND", "That file does not exist.", 404);
   }

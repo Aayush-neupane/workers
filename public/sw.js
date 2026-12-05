@@ -1,18 +1,21 @@
 /* Sajilo Damak service worker: cached public catalog, offline fallback, push. */
-const VERSION = "sajilo-v2";
+const VERSION = "sajilo-v4";
 const PAGES = `${VERSION}-pages`;
 const ASSETS = `${VERSION}-assets`;
 const PUBLIC_PATHS = [/^\/$/, /^\/services(?:\/|$)/, /^\/categories\/[^/]+$/, /^\/offline$/];
+// Development chunks keep stable URLs while their contents change; caching
+// them makes `next dev` serve the previous UI forever.
+const LOCAL = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname);
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(PAGES)
-      .then((cache) =>
-        Promise.allSettled(["/", "/services", "/offline"].map((path) => cache.add(path))),
-      )
-      .then(() => self.skipWaiting()),
-  );
+  const precache = LOCAL
+    ? Promise.resolve()
+    : caches
+        .open(PAGES)
+        .then((cache) =>
+          Promise.allSettled(["/", "/services", "/offline"].map((path) => cache.add(path))),
+        );
+  event.waitUntil(precache.then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -22,7 +25,11 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith("sajilo-") && key !== PAGES && key !== ASSETS)
+            .filter(
+              (key) =>
+                key.startsWith("sajilo-") &&
+                (LOCAL || (key !== PAGES && key !== ASSETS)),
+            )
             .map((key) => caches.delete(key)),
         ),
       )
@@ -31,6 +38,9 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  // No caching or interception on a developer machine.
+  if (LOCAL) return;
+
   const request = event.request;
   if (request.method !== "GET") return;
 
@@ -61,7 +71,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/_next/image") ||
     url.pathname.startsWith("/icon-") ||
-    url.pathname === "/icon-v2.svg";
+    url.pathname === "/icon-v3.svg";
 
   if (!isAsset) return;
 
@@ -92,8 +102,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icon-192-v2.png",
-      badge: "/icon-192-v2.png",
+      icon: "/icon-192-v3.png",
+      badge: "/icon-192-v3.png",
       data: { href: payload.href },
     }),
   );

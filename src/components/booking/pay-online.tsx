@@ -24,15 +24,19 @@ export function PayOnline({
   const [busy, setBusy] = useState<"ESEWA" | "KHALTI" | null>(null);
   const [started, setStarted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A retry (or double tap) must replay the same payment, not create another.
+  // The method suffix keeps switching providers from colliding with the replay.
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   async function pay(method: "ESEWA" | "KHALTI") {
     setBusy(method);
     setError(null);
 
-    const result = await postJson<{ payment: Payment }>("/api/v1/payments/initiate", {
-      bookingId,
-      method,
-    });
+    const result = await postJson<{ payment: Payment }>(
+      "/api/v1/payments/initiate",
+      { bookingId, method },
+      { "idempotency-key": `${idempotencyKey}-${method}` },
+    );
     setBusy(null);
     if (!result.ok) {
       setError(result.message);

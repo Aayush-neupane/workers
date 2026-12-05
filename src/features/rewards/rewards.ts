@@ -130,6 +130,11 @@ export async function redeemRewardsAtCheckout(
       useRewards: ["You need 100 points to redeem."],
     });
   }
+  if (input.pricePaisa < REDEEM_DISCOUNT_PAISA) {
+    throw new AppError("VALIDATION", "Rewards need at least Rs 50 left to discount.", 422, {
+      useRewards: ["Rewards need at least Rs 50 left to discount."],
+    });
+  }
 
   const discountPaisa = Math.min(REDEEM_DISCOUNT_PAISA, input.pricePaisa);
   await tx.rewardLedger.create({

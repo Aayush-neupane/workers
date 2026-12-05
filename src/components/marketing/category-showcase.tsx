@@ -71,8 +71,8 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
     <section className="border-b border-line bg-paper">
       <div className="container-marketing section-pad flex flex-col gap-6 md:gap-8">
         <Reveal>
-          <div className="flex flex-col items-center gap-3 text-center">
-            <h2 className="max-w-[20ch] text-[32px] leading-[1.12] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
+          <div className="flex flex-col gap-2">
+            <h2 className="max-w-[18ch] text-[34px] leading-[1.06] font-semibold tracking-[-0.04em] text-ink md:text-[48px]">
               {t.home.categoryTitleLead}{" "}
               <span className="text-brick-600">{t.home.categoryTitleAccent}</span>
             </h2>

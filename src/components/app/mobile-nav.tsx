@@ -7,11 +7,24 @@ import { useDict } from "@/i18n/client";
 import type { Locale } from "@/i18n/dict";
 import { HeaderAccountLink } from "@/components/app/header-account-link";
 import { LanguageToggle } from "@/components/app/language-toggle";
+import type { Role } from "@prisma/client";
 
 type LinkItem = { href: string; label: string };
 
 /** Thumbtack-style mobile menu: a small disclosure under the header. */
-export function MobileNav({ links, locale }: { links: readonly LinkItem[]; locale: Locale }) {
+export function MobileNav({
+  links,
+  locale,
+  signedIn,
+  roles,
+  areaLabel,
+}: {
+  links: readonly LinkItem[];
+  locale: Locale;
+  signedIn: boolean;
+  roles: readonly Role[];
+  areaLabel: string;
+}) {
   const t = useDict();
   const [open, setOpen] = useState(false);
 
@@ -74,7 +87,12 @@ export function MobileNav({ links, locale }: { links: readonly LinkItem[]; local
                 {item.label}
               </Link>
             ))}
-            <HeaderAccountLink variant="mobile" onNavigate={() => setOpen(false)} />
+            <HeaderAccountLink
+              variant="mobile"
+              signedIn={signedIn}
+              roles={roles}
+              onNavigate={() => setOpen(false)}
+            />
             <div className="flex min-h-12 items-center border-b border-line">
               <LanguageToggle initial={locale} />
             </div>
@@ -99,7 +117,7 @@ export function MobileNav({ links, locale }: { links: readonly LinkItem[]; local
               {brand.supportPhone}
             </a>
             <p className="text-[13px] text-muted">{t.footer.hours}</p>
-            <p className="text-[13px] text-muted">Damak, Jhapa · Wards 1–10</p>
+            <p className="text-[13px] text-muted">{areaLabel}</p>
           </div>
         </div>
       ) : null}

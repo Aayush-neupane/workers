@@ -44,7 +44,7 @@ export function parseBookingFilters(
   }
 
   const ward = Number(first(searchParams.ward));
-  if (Number.isInteger(ward) && ward >= 1 && ward <= 10) filters.ward = ward;
+  if (Number.isInteger(ward) && ward >= 1 && ward <= 99) filters.ward = ward;
 
   const date = first(searchParams.date);
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) filters.date = date;
@@ -391,6 +391,7 @@ export async function overrideCompleteBooking(input: {
         bookingNo: true,
         workerId: true,
         estimatePaisa: true,
+        discountPaisa: true,
         commissionBps: true,
         paymentMethod: true,
         paymentStatus: true,
@@ -399,9 +400,10 @@ export async function overrideCompleteBooking(input: {
       },
     });
 
+    const netPaisa = Math.max(0, booking.estimatePaisa - booking.discountPaisa);
     await tx.booking.update({
       where: { id: booking.id },
-      data: { status: "COMPLETED", completedAt: new Date() },
+      data: { status: "COMPLETED", completedAt: new Date(), finalPaisa: netPaisa },
     });
     await tx.bookingEvent.create({
       data: {
@@ -421,8 +423,8 @@ export async function overrideCompleteBooking(input: {
         data: {
           bookingId: booking.id,
           workerId: booking.workerId,
-          grossPaisa: booking.estimatePaisa,
-          commissionPaisa: Math.round((booking.estimatePaisa * booking.commissionBps) / 10_000),
+          grossPaisa: netPaisa,
+          commissionPaisa: Math.round((netPaisa * booking.commissionBps) / 10_000),
         },
       });
     }
@@ -445,6 +447,7 @@ export async function overrideCompleteBooking(input: {
       customerId: booking.customer.id,
       customerPhone: booking.customer.phone,
       paymentMethod: booking.paymentMethod,
+      paymentStatus: booking.paymentStatus,
     };
   });
 
@@ -454,54 +457,109 @@ export async function overrideCompleteBooking(input: {
     bookingId: result.bookingId,
     bookingNo: result.bookingNo,
     paymentMethod: result.paymentMethod,
+    paymentStatus: result.paymentStatus,
   });
   return result;
 }
 
-/** Today's operational numbers for the dashboard. */
+/** Today's operational numbers plus a seven-day trend and recent office activity. */
 export async function getDashboard() {
   const prisma = getPrisma();
   const today = nepalDateKey(new Date());
   const todayStart = nepalInstant(today, 0);
   const todayEnd = new Date(todayStart.getTime() + 24 * 60 * 60_000);
+  const trendStart = new Date(todayStart.getTime() - 6 * 24 * 60 * 60_000);
 
-  const [todayCount, unassigned, inProgress, disputes, commissionDue, todayBookings, queue, openTickets] =
-    await Promise.all([
-      prisma.booking.count({ where: { slotStart: { gte: todayStart, lt: todayEnd } } }),
-      prisma.booking.count({ where: { status: "AWAITING_WORKER" } }),
-      prisma.booking.count({ where: { status: { in: ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS"] } } }),
-      prisma.booking.count({ where: { status: "DISPUTED" } }),
-      openCommissionPaisa(),
-      prisma.booking.findMany({
-        where: { slotStart: { gte: todayStart, lt: todayEnd } },
-        orderBy: { slotStart: "asc" },
-        take: 6,
-        select: {
-          id: true,
-          bookingNo: true,
-          status: true,
-          slotStart: true,
-          slotEnd: true,
-          service: { select: { name: true } },
-          worker: { select: { displayName: true } },
-        },
-      }),
-      prisma.booking.findMany({
-        where: { status: "AWAITING_WORKER" },
-        orderBy: { createdAt: "asc" },
-        take: 5,
-        select: {
-          id: true,
-          bookingNo: true,
-          status: true,
-          slotStart: true,
-          slotEnd: true,
-          ward: true,
-          service: { select: { name: true } },
-        },
-      }),
-      prisma.supportTicket.count({ where: { status: "OPEN" } }),
-    ]);
+  const [
+    todayCount,
+    unassigned,
+    inProgress,
+    disputes,
+    commissionDue,
+    todayBookings,
+    queue,
+    openTickets,
+    pendingVerifications,
+    pendingReviews,
+    awaitingCode,
+    trendRows,
+    activityRows,
+  ] = await Promise.all([
+    prisma.booking.count({ where: { slotStart: { gte: todayStart, lt: todayEnd } } }),
+    prisma.booking.count({ where: { status: "AWAITING_WORKER" } }),
+    prisma.booking.count({ where: { status: { in: ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS"] } } }),
+    prisma.booking.count({ where: { status: "DISPUTED" } }),
+    openCommissionPaisa(),
+    prisma.booking.findMany({
+      where: { slotStart: { gte: todayStart, lt: todayEnd } },
+      orderBy: { slotStart: "asc" },
+      take: 6,
+      select: {
+        id: true,
+        bookingNo: true,
+        status: true,
+        slotStart: true,
+        slotEnd: true,
+        service: { select: { name: true } },
+        worker: { select: { displayName: true } },
+      },
+    }),
+    prisma.booking.findMany({
+      where: { status: "AWAITING_WORKER" },
+      orderBy: { createdAt: "asc" },
+      take: 5,
+      select: {
+        id: true,
+        bookingNo: true,
+        status: true,
+        slotStart: true,
+        slotEnd: true,
+        ward: true,
+        service: { select: { name: true } },
+      },
+    }),
+    prisma.supportTicket.count({ where: { status: "OPEN" } }),
+    prisma.workerProfile.count({ where: { verificationState: "UNDER_REVIEW" } }),
+    prisma.review.count({ where: { status: "PENDING" } }),
+    prisma.booking.count({ where: { status: "AWAITING_CONFIRMATION" } }),
+    prisma.booking.findMany({
+      where: { createdAt: { gte: trendStart } },
+      select: { createdAt: true },
+    }),
+    prisma.auditLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      select: {
+        id: true,
+        action: true,
+        entityType: true,
+        createdAt: true,
+        actorUserId: true,
+      },
+    }),
+  ]);
+
+  const actorIds = [
+    ...new Set(activityRows.map((row) => row.actorUserId).filter((id): id is string => Boolean(id))),
+  ];
+  const actors =
+    actorIds.length > 0
+      ? await prisma.user.findMany({
+          where: { id: { in: actorIds } },
+          select: { id: true, name: true },
+        })
+      : [];
+  const actorNames = new Map(actors.map((row) => [row.id, row.name]));
+
+  const counts = new Map<string, number>();
+  for (const row of trendRows) {
+    const key = nepalDateKey(row.createdAt);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const trend = Array.from({ length: 7 }, (_, index) => {
+    const day = nepalDateKey(new Date(trendStart.getTime() + index * 24 * 60 * 60_000));
+    return { day, count: counts.get(day) ?? 0 };
+  });
 
   return {
     today: todayCount,
@@ -510,6 +568,17 @@ export async function getDashboard() {
     disputes,
     commissionDuePaisa: commissionDue,
     openTickets,
+    pendingVerifications,
+    pendingReviews,
+    awaitingCode,
+    trend,
+    activity: activityRows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      entityType: row.entityType,
+      actorName: row.actorUserId ? actorNames.get(row.actorUserId) ?? null : null,
+      createdAt: row.createdAt.toISOString(),
+    })),
     todayBookings: todayBookings.map((row) => ({
       ...row,
       slotStart: row.slotStart.toISOString(),

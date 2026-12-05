@@ -11,8 +11,12 @@ import { CancelBooking } from "@/components/booking/cancel-booking";
 import { ReportProblem } from "@/components/booking/report-problem";
 import { FavoriteButton } from "@/components/favorites/favorite-button";
 import { LiveStatus } from "@/components/booking/live-status";
+import { MessageThread } from "@/components/booking/message-thread";
+import { RepeatBookingButton } from "@/components/booking/repeat-booking-button";
 import { PayOnline } from "@/components/booking/pay-online";
+import { RevealCompletionCode } from "@/components/booking/reveal-completion-code";
 import { ReviewForm } from "@/components/booking/review-form";
+import { ReviewPhotoUpload } from "@/components/booking/review-photo-upload";
 import { RescheduleForm } from "@/components/booking/reschedule-form";
 import { getActor } from "@/features/auth/session";
 import { getAdminSettings } from "@/features/admin/settings";
@@ -109,9 +113,14 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
       ) : null}
 
       {booking.status === "AWAITING_CONFIRMATION" ? (
-        <Card className="flex flex-col gap-1 border-brick-300 bg-brick-100">
+        <Card className="flex flex-col gap-2 border-brick-300 bg-brick-100">
           <h2 className="font-display text-heading text-ink">{t.booking.codeWaitingTitle}</h2>
           <p className="text-body-sm text-ink-2">{t.booking.codeWaitingBody}</p>
+          {booking.canRevealCode ? (
+            <RevealCompletionCode bookingId={booking.id} />
+          ) : (
+            <p className="text-body-sm text-ink-2">{t.booking.codeAlreadyShown}</p>
+          )}
         </Card>
       ) : null}
 
@@ -218,6 +227,43 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
         ) : null}
       </Card>
 
+      {role === "customer" && !booking.seriesId &&
+      ["AWAITING_WORKER", "CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION"].includes(
+        booking.status,
+      ) ? (
+        <Card className="flex flex-col gap-2">
+          <h2 className="font-display text-heading text-ink">{t.booking.repeatTitle}</h2>
+          <RepeatBookingButton bookingId={booking.id} />
+        </Card>
+      ) : null}
+      {role === "customer" && booking.seriesId ? (
+        <Card className="flex flex-col gap-1">
+          <h2 className="font-display text-heading text-ink">{t.booking.repeatTitle}</h2>
+          <p className="text-body-sm text-ink-2">{t.booking.repeatActive}</p>
+        </Card>
+      ) : null}
+
+      {booking.worker &&
+      ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION", "DISPUTED"].includes(
+        booking.status,
+      ) ? (
+        <Card className="flex flex-col gap-3">
+          <h2 className="font-display text-heading text-ink">{t.booking.messagesTitle}</h2>
+          <MessageThread
+            bookingId={booking.id}
+            summary={{
+              title: t.booking.chatAmount,
+              lines: [
+                `${formatNpr(Math.max(0, booking.estimatePaisa - booking.discountPaisa))} · ${
+                  booking.paymentMethod === "CASH" ? t.booking.chatCash : paymentMethodLabel
+                }`,
+              ],
+              href: { path: `/bookings/${booking.id}`, label: t.booking.chatReceipt },
+            }}
+          />
+        </Card>
+      ) : null}
+
       {canPayOnline ? (
         <Card className="flex flex-col gap-2">
           <h2 className="font-display text-heading text-ink">{t.booking.payOnlineTitle}</h2>
@@ -246,13 +292,18 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
           ) : null}
           {booking.review.status === "APPROVED" && booking.review.text ? (
             <p className="text-body-sm text-ink-2">{booking.review.text}</p>
+          ) : booking.review.status === "PENDING" ? (
+            <p className="text-body-sm text-ink-2">{t.booking.reviewPending}</p>
           ) : (
-            <p className="text-body-sm text-ink-2">
-              {booking.review.status === "PENDING"
-                ? t.booking.reviewPending
-                : t.booking.reviewRejected}
-            </p>
+            <p className="text-body-sm text-ink-2">{t.booking.reviewRejected}</p>
           )}
+          {booking.review.status !== "REJECTED" ? (
+            <ReviewPhotoUpload
+              reviewId={booking.review.id}
+              existing={booking.review.photos}
+              canAdd={booking.review.canAddPhoto}
+            />
+          ) : null}
         </Card>
       ) : role === "customer" && booking.canReview ? (
         <Card className="flex flex-col gap-2">

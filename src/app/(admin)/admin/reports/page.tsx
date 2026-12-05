@@ -23,6 +23,8 @@ export default async function AdminReportsPage() {
   const t = await dict();
   if (!actor) return <AdminForbidden title={t.admin.reportsTitle} />;
   const report = await getReportsSummary(30);
+  const maxStatus = Math.max(1, ...report.byStatus.map((row) => row.count));
+  const maxWard = Math.max(1, ...report.byWard.map((row) => row.count));
 
   const percent = (ratio: number | null) =>
     ratio === null ? "—" : `${Math.round(ratio * 100)}%`;
@@ -47,11 +49,19 @@ export default async function AdminReportsPage() {
           <h2 className="font-display text-heading text-ink">{t.admin.reportsByStatus}</h2>
           <ul className="flex flex-col divide-y divide-line">
             {report.byStatus.map((row) => (
-              <li key={row.status} className="flex items-center justify-between gap-3 py-2">
-                <span className="text-body-sm text-ink">
-                  {t.admin.status[row.status as keyof typeof t.admin.status] ?? row.status}
-                </span>
-                <span className="font-mono tabular text-body-sm text-ink-2">{row.count}</span>
+              <li key={row.status} className="flex flex-col gap-1 py-2">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-body-sm text-ink">
+                    {t.admin.status[row.status as keyof typeof t.admin.status] ?? row.status}
+                  </span>
+                  <span className="font-mono tabular text-body-sm text-ink-2">{row.count}</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-pill bg-surface-2">
+                  <div
+                    className="h-full rounded-pill bg-brand-700/70"
+                    style={{ width: `${Math.round((row.count / maxStatus) * 100)}%` }}
+                  />
+                </div>
               </li>
             ))}
           </ul>
@@ -60,14 +70,30 @@ export default async function AdminReportsPage() {
         <Card className="flex flex-col gap-2 p-4">
           <h2 className="font-display text-heading text-ink">{t.admin.reportsByWard}</h2>
           <ul className="flex flex-col divide-y divide-line">
-            {report.byWard.map((row) => (
-              <li key={row.ward} className="flex items-center justify-between gap-3 py-2">
-                <span className="text-body-sm text-ink">
-                  {t.booking.wardLabel} {row.ward}
-                </span>
-                <span className="font-mono tabular text-body-sm text-ink-2">{row.count}</span>
-              </li>
-            ))}
+            {report.byWard.map((row) => {
+              const open = report.openByWard.find((entry) => entry.ward === row.ward)?.open ?? 0;
+              return (
+                <li key={row.ward} className="flex flex-col gap-1 py-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-body-sm text-ink">
+                      {t.booking.wardLabel} {row.ward}
+                      {open > 0 ? (
+                        <span className="ml-2 rounded-pill bg-brick-100 px-2 py-0.5 text-caption font-semibold text-brand-700">
+                          {open} {t.admin.reportsOpen}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="font-mono tabular text-body-sm text-ink-2">{row.count}</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-pill bg-surface-2">
+                    <div
+                      className="h-full rounded-pill bg-brand-700/70"
+                      style={{ width: `${Math.round((row.count / maxWard) * 100)}%` }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </Card>
       </div>

@@ -35,7 +35,11 @@ export function assertSameOrigin(request: Request): void {
   const origin = request.headers.get("origin");
   if (!origin) return;
 
-  const allowed = new Set([appOrigin(), new URL(appOrigin()).origin]);
+  // Also accept the host the request actually arrived on. The dev server is
+  // reachable as both localhost and 127.0.0.1; a proxy may add another name.
+  const allowed = new Set([appOrigin(), new URL(appOrigin()).origin, new URL(request.url).origin]);
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (host) allowed.add(`${new URL(appOrigin()).protocol}//${host}`);
   if (!allowed.has(origin)) {
     throw new AppError("FORBIDDEN", "Cross-origin request rejected.", 403);
   }

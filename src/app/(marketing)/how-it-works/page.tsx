@@ -5,7 +5,7 @@ import { HowItWorksSteps } from "@/components/marketing/steps";
 import { PageHero } from "@/components/marketing/page-hero";
 import { Card } from "@/components/ui/card";
 import { photos } from "@/config/photos";
-import { breadcrumbJsonLd } from "@/features/catalog/json-ld";
+import { breadcrumbJsonLd, jsonLdHtml } from "@/features/catalog/json-ld";
 import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = {
@@ -32,7 +32,7 @@ export default async function HowItWorksPage() {
         type="application/ld+json"
         // Structured data only; no user input is interpolated.
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdHtml(
             breadcrumbJsonLd(
               [
                 { name: "Home", path: "/" },

@@ -9,6 +9,7 @@ export type ReportsSummary = {
   avgCompletionHours: number | null;
   byStatus: { status: string; count: number }[];
   byWard: { ward: number; count: number }[];
+  openByWard: { ward: number; open: number }[];
   topPros: {
     workerId: string;
     name: string;
@@ -22,7 +23,7 @@ export async function getReportsSummary(days = 30): Promise<ReportsSummary> {
   const prisma = getPrisma();
   const since = new Date(Date.now() - days * 24 * 60 * 60_000);
 
-  const [byStatus, byWard, completedRows, repeatRows, proRows] = await Promise.all([
+  const [byStatus, byWard, openRows, completedRows, repeatRows, proRows] = await Promise.all([
     prisma.booking.groupBy({
       by: ["status"],
       where: { createdAt: { gte: since } },
@@ -31,6 +32,12 @@ export async function getReportsSummary(days = 30): Promise<ReportsSummary> {
     prisma.booking.groupBy({
       by: ["ward"],
       where: { createdAt: { gte: since } },
+      _count: { _all: true },
+      orderBy: { ward: "asc" },
+    }),
+    prisma.booking.groupBy({
+      by: ["ward"],
+      where: { status: "AWAITING_WORKER" },
       _count: { _all: true },
       orderBy: { ward: "asc" },
     }),
@@ -80,6 +87,7 @@ export async function getReportsSummary(days = 30): Promise<ReportsSummary> {
       .map((row) => ({ status: row.status, count: row._count._all }))
       .sort((a, b) => b.count - a.count),
     byWard: byWard.map((row) => ({ ward: row.ward, count: row._count._all })),
+    openByWard: openRows.map((row) => ({ ward: row.ward, open: row._count._all })),
     topPros: proRows.map((row) => ({
       workerId: row.id,
       name: row.displayName,

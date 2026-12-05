@@ -9,7 +9,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { pageActor } from "@/features/admin/guard";
 import { can } from "@/features/admin/permissions";
 import { listAdminWorkers } from "@/features/admin/workers";
-import { listServicesForPicker } from "@/features/catalog/catalog";
+import { listCategories } from "@/features/catalog/catalog";
+import { tierFor, type ProTier } from "@/features/worker/tiers";
 import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 
@@ -26,10 +27,17 @@ export default async function AdminWorkersPage() {
   const actor = await pageActor("workers.view");
   if (!actor) return <AdminForbidden title={t.admin.workersTitle} />;
 
-  const [workers, services] = await Promise.all([
+  const [workers, categories] = await Promise.all([
     listAdminWorkers(),
-    can(actor.roles, "workers.invite") ? listServicesForPicker() : Promise.resolve([]),
+    can(actor.roles, "workers.invite") ? listCategories() : Promise.resolve([]),
   ]);
+
+  const tierLabel: Record<ProTier, string> = {
+    new: t.admin.tierNew,
+    rising: t.admin.tierRising,
+    trusted: t.admin.tierTrusted,
+    top: t.admin.tierTop,
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -69,7 +77,12 @@ export default async function AdminWorkersPage() {
                       {worker.isActive ? "" : " · inactive"}
                     </Badge>
                   </Td>
-                  <Td mono>{worker.completedJobs}</Td>
+                  <Td mono>
+                    {worker.completedJobs}
+                    <span className="block text-caption font-normal text-muted">
+                      {tierLabel[tierFor(worker.completedJobs)]}
+                    </span>
+                  </Td>
                   <Td mono right>
                     {formatNpr(worker.openCommissionPaisa)}
                   </Td>
@@ -94,7 +107,9 @@ export default async function AdminWorkersPage() {
                   <span className="text-body-sm text-ink-2">{worker.phone}</span>
                   <span className="text-caption text-muted">{worker.services.join(", ") || "—"}</span>
                   <span className="flex items-center justify-between gap-2 text-caption text-muted">
-                    <span>{worker.completedJobs} jobs</span>
+                    <span>
+                      {worker.completedJobs} jobs · {tierLabel[tierFor(worker.completedJobs)]}
+                    </span>
                     <span>{formatNpr(worker.openCommissionPaisa)} due</span>
                   </span>
                 </Link>
@@ -104,7 +119,7 @@ export default async function AdminWorkersPage() {
         </>
       )}
 
-      {services.length > 0 ? <InviteForm services={services} /> : null}
+      {categories.length > 0 ? <InviteForm categories={categories} /> : null}
     </div>
   );
 }

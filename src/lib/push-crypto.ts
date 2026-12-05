@@ -1,5 +1,28 @@
 import { createCipheriv, createECDH, createHmac, randomBytes } from "node:crypto";
 
+const PUSH_HOSTS = [
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "web.push.apple.com",
+];
+
+/** Only real push services; otherwise a saved endpoint is an SSRF target. */
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  try {
+    const url = new URL(endpoint);
+    if (url.protocol !== "https:") return false;
+    const host = url.hostname.toLowerCase();
+    return (
+      PUSH_HOSTS.includes(host) ||
+      host.endsWith(".push.services.mozilla.com") ||
+      host.endsWith(".notify.windows.com")
+    );
+  } catch {
+    return false;
+  }
+}
+
 function hmac(key: Buffer, data: Buffer): Buffer {
   return createHmac("sha256", key).update(data).digest();
 }

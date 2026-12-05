@@ -1,9 +1,12 @@
 import "server-only";
 import type { Address } from "@prisma/client";
 import type { AddressInput } from "@/contracts/auth";
+import { getAdminSettings } from "@/features/admin/settings";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { normalizePhone } from "./phone";
 
+/** Historic Damak wards. New code reads the list from settings instead. */
 export const DAMAK_WARDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 export type AddressView = {
@@ -39,19 +42,27 @@ export async function listAddresses(userId: string): Promise<AddressView[]> {
 }
 
 /**
- * Ward validation is enforced here as well as in the API contract: Damak is
- * wards 1–10 only, and the server never trusts the client.
+ * Ward validation is enforced here as well as in the API contract, against
+ * the wards in settings — never a hardcoded city list. A second city is a
+ * settings + seed change, not a code change.
  */
-export function assertServiceableWard(ward: number): void {
-  if (!DAMAK_WARDS.includes(ward as (typeof DAMAK_WARDS)[number])) {
-    throw new AppError("VALIDATION", "Outside our service area. Damak wards are 1 to 10.", 422, {
-      ward: ["Damak wards are 1 to 10."],
+export async function assertServiceableWard(ward: number): Promise<void> {
+  const { city, wards } = await getAdminSettings();
+  if (!wards.includes(ward)) {
+    throw new AppError("VALIDATION", `Outside our service area. ${city.name} wards are ${wards.join(", ")}.`, 422, {
+      ward: [`${city.name} wards are ${wards.join(", ")}.`],
     });
   }
 }
 
 export async function createAddress(userId: string, input: AddressInput): Promise<AddressView> {
-  assertServiceableWard(input.ward);
+  await assertServiceableWard(input.ward);
+  const contactPhone = normalizePhone(input.contactPhone);
+  if (!contactPhone) {
+    throw new AppError("VALIDATION", "Enter a 10-digit Nepali mobile number.", 422, {
+      contactPhone: ["Enter a 10-digit Nepali mobile number."],
+    });
+  }
   const prisma = getPrisma();
 
   const count = await prisma.address.count({ where: { userId } });
@@ -66,7 +77,7 @@ export async function createAddress(userId: string, input: AddressInput): Promis
         userId,
         label: input.label,
         contactName: input.contactName,
-        contactPhone: input.contactPhone,
+        contactPhone,
         ward: input.ward,
         street: input.street,
         landmark: input.landmark ?? null,
@@ -85,7 +96,16 @@ export async function updateAddress(
   addressId: string,
   patch: Partial<AddressInput>,
 ): Promise<AddressView> {
-  if (patch.ward !== undefined) assertServiceableWard(patch.ward);
+  if (patch.ward !== undefined) await assertServiceableWard(patch.ward);
+  let contactPhone: string | undefined;
+  if (patch.contactPhone !== undefined) {
+    contactPhone = normalizePhone(patch.contactPhone) ?? undefined;
+    if (!contactPhone) {
+      throw new AppError("VALIDATION", "Enter a 10-digit Nepali mobile number.", 422, {
+        contactPhone: ["Enter a 10-digit Nepali mobile number."],
+      });
+    }
+  }
   const prisma = getPrisma();
 
   const existing = await prisma.address.findFirst({ where: { id: addressId, userId } });
@@ -100,7 +120,7 @@ export async function updateAddress(
       data: {
         ...(patch.label !== undefined ? { label: patch.label } : {}),
         ...(patch.contactName !== undefined ? { contactName: patch.contactName } : {}),
-        ...(patch.contactPhone !== undefined ? { contactPhone: patch.contactPhone } : {}),
+        ...(contactPhone !== undefined ? { contactPhone } : {}),
         ...(patch.ward !== undefined ? { ward: patch.ward } : {}),
         ...(patch.street !== undefined ? { street: patch.street } : {}),
         ...(patch.landmark !== undefined ? { landmark: patch.landmark } : {}),

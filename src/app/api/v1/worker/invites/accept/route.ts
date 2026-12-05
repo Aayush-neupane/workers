@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const actor = await requireActor(request);
     const parsed = acceptInviteSchema.safeParse(await readJson(request));
     if (!parsed.success) {
-      return fail(422, "VALIDATION", "That invite link is not valid.", parsed.error.flatten().fieldErrors);
+      return fail(422, "VALIDATION", "Check the invite code.", parsed.error.flatten().fieldErrors);
     }
 
     const user = await getPrisma().user.findUniqueOrThrow({
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     await acceptWorkerInvite({
       userId: actor.userId,
       phone: user.phone,
-      token: parsed.data.token,
+      code: parsed.data.code,
     });
 
     return ok({ accepted: true });

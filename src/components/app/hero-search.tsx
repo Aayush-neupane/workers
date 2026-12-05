@@ -12,7 +12,7 @@ export async function HeroSearch() {
       role="search"
       action="/services"
       method="get"
-      className="w-full max-w-[600px] rounded-sheet border border-line bg-surface p-3 shadow-[0_18px_48px_-24px_rgba(7,52,74,0.45)] md:p-4"
+      className="hero-search w-full max-w-[600px] p-3 md:p-4"
     >
       <label htmlFor="hero-search" className="sr-only">
         {t.home.searchLabel}
@@ -59,21 +59,23 @@ export async function HeroSearch() {
         </span>
         <button
           type="submit"
-          className="press inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-pill bg-brand-700 px-6 text-[15px] font-semibold text-brick-300 transition-colors duration-[var(--motion-fast)] hover:bg-brand-900"
+          className="press group inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-pill bg-brand-700 py-1.5 pr-1.5 pl-6 text-[15px] font-semibold text-brick-300 transition-colors duration-[var(--motion-fast)] hover:bg-brand-900"
         >
           {t.home.searchAction}
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className="size-4"
-          >
-            <path d="M4 12h15m0 0-5-5m5 5-5 5" />
-          </svg>
+          <span className="flex size-9 items-center justify-center rounded-full bg-white/10 transition-transform duration-[var(--motion-fast)] group-hover:translate-x-0.5">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="size-4"
+            >
+              <path d="M4 12h15m0 0-5-5m5 5-5 5" />
+            </svg>
+          </span>
         </button>
       </div>
     </form>

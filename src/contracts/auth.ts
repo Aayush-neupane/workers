@@ -31,8 +31,8 @@ export const profileUpdateSchema = z
 export const wardSchema = z
   .number()
   .int("Ward must be a whole number.")
-  .min(1, "Damak wards are 1 to 10.")
-  .max(10, "Damak wards are 1 to 10.");
+  .min(1, "Enter a ward number.")
+  .max(99, "Enter a ward number.");
 
 export const addressSchema = z.object({
   label: z.string().trim().min(2, "Give this address a name.").max(40),
@@ -59,6 +59,11 @@ export const consentSchema = z.object({
 
 export const mfaConfirmSchema = z.object({
   token: z.string().regex(/^\d{6}$/, "Enter the 6-digit code."),
+});
+
+export const mfaChallengeSchema = mfaConfirmSchema.extend({
+  ticket: z.string().max(2000).optional(),
+  channel: z.enum(["web", "mobile"]).default("web"),
 });
 
 export type AddressInput = z.infer<typeof addressSchema>;

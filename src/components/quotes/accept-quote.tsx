@@ -7,7 +7,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
-type Accepted = { bookingId: string; bookingNo: string; completionCode: string };
+type Accepted = { bookingId: string; bookingNo: string };
 
 export function AcceptQuote({ quoteId, proposalId }: { quoteId: string; proposalId: string }) {
   const t = useDict();
@@ -33,11 +33,7 @@ export function AcceptQuote({ quoteId, proposalId }: { quoteId: string; proposal
     return (
       <div className="flex flex-col gap-2 rounded-control border border-line bg-brick-100 p-3">
         <p className="text-body-sm font-medium text-ink">{t.quotes.accepted}</p>
-        <p className="mono-label">{t.booking.codeTitle}</p>
-        <p className="font-mono tabular text-[32px] leading-none tracking-[0.2em] text-ink">
-          {accepted.completionCode}
-        </p>
-        <p className="text-body-sm text-ink-2">{t.booking.codeBody}</p>
+        <p className="text-body-sm text-ink-2">{t.booking.codeInBooking}</p>
         <Link href={`/bookings/${accepted.bookingId}`} className={buttonClasses("primary", "sm")}>
           {t.quotes.viewBooking}
         </Link>

@@ -2,7 +2,7 @@ import { createPrivateKey, sign } from "node:crypto";
 import { getEnv } from "@/lib/env";
 import { getPrisma } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
-import { encryptPushPayload } from "@/lib/push-crypto";
+import { encryptPushPayload, isAllowedPushEndpoint } from "@/lib/push-crypto";
 
 const logger = createLogger();
 
@@ -12,6 +12,8 @@ export type PushPayload = {
   body: string;
   href: string;
 };
+
+
 
 function b64u(value: Buffer): string {
   return value.toString("base64url");
@@ -68,12 +70,17 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
   });
 
   for (const subscription of subscriptions) {
+    if (!isAllowedPushEndpoint(subscription.endpoint)) {
+      logger.warn("push.endpoint_rejected", { subscriptionId: subscription.id });
+      continue;
+    }
     try {
       const authorization = vapidAuthorization(subscription.endpoint);
       if (!authorization) return;
 
       const response = await fetch(subscription.endpoint, {
         method: "POST",
+        signal: AbortSignal.timeout(10_000),
         headers: {
           TTL: "3600",
           "Content-Encoding": "aes128gcm",

@@ -18,7 +18,12 @@ export async function POST(request: Request, { params }: Params) {
       return fail(422, "VALIDATION", "Write a reply.", parsed.error.flatten().fieldErrors);
     }
 
-    await replyToTicket({ ticketId: id, actorUserId: actor.userId, body: parsed.data.body });
+    await replyToTicket({
+      ticketId: id,
+      actorUserId: actor.userId,
+      body: parsed.data.body,
+      attachmentKey: parsed.data.attachmentKey,
+    });
     return ok({ replied: true });
   } catch (error) {
     return handleRouteError(error, request);

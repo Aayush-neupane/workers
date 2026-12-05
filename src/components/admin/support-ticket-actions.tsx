@@ -17,14 +17,44 @@ export function SupportTicketActions({
   const router = useRouter();
   const [reply, setReply] = useState("");
   const [note, setNote] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState<"reply" | "resolve" | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  async function upload(): Promise<string | null> {
+    if (!file) return null;
+    const ticket = await postJson<{ key: string; uploadUrl: string }>(
+      `/api/v1/support/tickets/${ticketId}/attachment`,
+      { contentType: file.type, sizeBytes: file.size },
+    );
+    if (!ticket.ok) {
+      setError(ticket.message);
+      return null;
+    }
+    const response = await fetch(ticket.data.uploadUrl, {
+      method: "PUT",
+      headers: { "content-type": file.type },
+      body: file,
+    });
+    if (!response.ok) {
+      setError(t.support.attachFailed);
+      return null;
+    }
+    return ticket.data.key;
+  }
 
   async function sendReply() {
     setBusy("reply");
     setError(null);
+    const attachmentKey = await upload();
+    if (file && !attachmentKey) {
+      setBusy(null);
+      return;
+    }
     const result = await postJson<{ replied: boolean }>(`/api/v1/admin/support/${ticketId}/reply`, {
       body: reply.trim(),
+      ...(attachmentKey ? { attachmentKey } : {}),
     });
     setBusy(null);
     if (!result.ok) {
@@ -32,6 +62,8 @@ export function SupportTicketActions({
       return;
     }
     setReply("");
+    setFile(null);
+    setFileKey((value) => value + 1);
     router.refresh();
   }
 
@@ -63,6 +95,17 @@ export function SupportTicketActions({
             onChange={(event) => setReply(event.target.value)}
             className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
           />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-caption text-muted">{t.support.attachLabel}</span>
+          <input
+            key={fileKey}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            className="min-h-11 text-body-sm text-ink"
+          />
+          <span className="text-caption text-muted">{t.support.attachHint}</span>
         </label>
         <div className="flex flex-wrap gap-2">
           {t.admin.cannedReplies.map((canned, index) => (

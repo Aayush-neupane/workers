@@ -12,6 +12,7 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sajilo_ci
       DATABASE_URL_DIRECT: postgresql://postgres:postgres@127.0.0.1:5432/sajilo_ci
       APP_ORIGIN: http://localhost:3001
+      AUTH_SECRET: ci-only-secret-at-least-32-characters-long
 
     services:
       postgres:

@@ -5,6 +5,7 @@ import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { signedReadUrl } from "@/lib/storage";
 import { notifyUser } from "@/features/notifications/notifications";
+import { isSupportAttachmentKeyFor } from "@/features/support/rules";
 
 export type SupportTicketListItem = {
   id: string;
@@ -132,6 +133,7 @@ export async function replyToTicket(input: {
   ticketId: string;
   actorUserId: string;
   body: string;
+  attachmentKey?: string;
 }): Promise<void> {
   const result = await getPrisma().$transaction(async (tx) => {
     const ticket = await tx.supportTicket.findUnique({
@@ -145,9 +147,20 @@ export async function replyToTicket(input: {
       },
     });
     if (!ticket) throw new AppError("NOT_FOUND", "That ticket does not exist.", 404);
+    if (
+      input.attachmentKey &&
+      !isSupportAttachmentKeyFor(input.attachmentKey, ticket.customerId, ticket.id)
+    ) {
+      throw new AppError("VALIDATION", "That attachment does not belong to this ticket.", 422);
+    }
 
     await tx.supportMessage.create({
-      data: { ticketId: ticket.id, authorUserId: input.actorUserId, body: input.body },
+      data: {
+        ticketId: ticket.id,
+        authorUserId: input.actorUserId,
+        body: input.body,
+        attachmentKey: input.attachmentKey ?? null,
+      },
     });
     await tx.supportTicket.update({
       where: { id: ticket.id },

@@ -2,6 +2,7 @@ import { requireActor } from "@/features/auth/session";
 import { acceptOffer } from "@/features/booking/dispatch";
 import { notifyAssigned } from "@/features/booking/booking";
 import { scheduleReminders } from "@/features/booking/reminders";
+import { cancelSlaAlarm } from "@/features/booking/sla";
 import { assertSameOrigin, handleRouteError, ok } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export async function POST(request: Request, { params }: Params) {
       slotStart: accepted.slotStart,
       slotEnd: accepted.slotEnd,
     });
+    await cancelSlaAlarm(accepted.bookingId);
 
     return ok({ bookingId: accepted.bookingId, status: "CONFIRMED" });
   } catch (error) {

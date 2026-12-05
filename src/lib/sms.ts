@@ -34,6 +34,7 @@ export class SparrowSmsDriver implements SmsDriver {
   async send(message: SmsMessage): Promise<void> {
     const response = await fetch("https://api.sparrowsms.com/v2/sms/", {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         token: this.token,

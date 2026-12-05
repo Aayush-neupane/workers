@@ -6,6 +6,7 @@ import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { notifyUser } from "@/features/notifications/notifications";
 import { canReviewBooking } from "./rules";
+import { toPhotoViews, type ReviewPhotoView } from "./photos";
 
 export { REVIEW_WINDOW_DAYS, canReviewBooking } from "./rules";
 
@@ -42,10 +43,14 @@ export async function createReview(input: {
         status: true,
         completedAt: true,
         workerId: true,
+        worker: { select: { userId: true } },
         review: { select: { id: true } },
       },
     });
     if (!booking) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
+    if (booking.worker?.userId === input.customerId) {
+      throw new AppError("FORBIDDEN", "You cannot review your own job.", 403);
+    }
     if (
       !canReviewBooking({
         status: booking.status,
@@ -90,6 +95,7 @@ export type WorkerReviewItem = {
   bookingNo: string;
   serviceName: string;
   customerName: string;
+  photos: ReviewPhotoView[];
 };
 
 /** Approved reviews for a pro's own tab. Rejected and pending stay hidden. */
@@ -113,6 +119,7 @@ export async function listWorkerReviews(userId: string): Promise<{
       rating: true,
       text: true,
       createdAt: true,
+      photos: { select: { id: true, storageKey: true } },
       booking: { select: { bookingNo: true, service: { select: { name: true } } } },
       customer: { select: { name: true } },
     },
@@ -131,6 +138,7 @@ export async function listWorkerReviews(userId: string): Promise<{
       bookingNo: row.booking.bookingNo,
       serviceName: row.booking.service.name,
       customerName: row.customer.name,
+      photos: toPhotoViews(row.photos),
     })),
   };
 }
@@ -144,6 +152,7 @@ export type ReviewQueueItem = {
   serviceName: string;
   workerName: string;
   customerName: string;
+  photos: ReviewPhotoView[];
 };
 
 /** Pending reviews for the office queue, newest first. */
@@ -157,6 +166,7 @@ export async function listReviewQueue(limit = 30): Promise<ReviewQueueItem[]> {
       rating: true,
       text: true,
       createdAt: true,
+      photos: { select: { id: true, storageKey: true } },
       booking: { select: { bookingNo: true, service: { select: { name: true } } } },
       worker: { select: { displayName: true, userId: true } },
       customer: { select: { name: true } },
@@ -171,6 +181,7 @@ export async function listReviewQueue(limit = 30): Promise<ReviewQueueItem[]> {
     serviceName: row.booking.service.name,
     workerName: row.worker.displayName,
     customerName: row.customer.name,
+    photos: toPhotoViews(row.photos),
   }));
 }
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminForbidden } from "@/components/admin/admin-forbidden";
+import { AdminDocumentManager } from "@/components/admin/admin-document-manager";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { VerificationCard } from "@/components/admin/verification-card";
 import { WorkerSuspensionActions } from "@/components/admin/worker-suspension-actions";
@@ -93,6 +94,7 @@ export default async function AdminWorkerDetailPage({
                 <dt className="text-caption text-muted">{t.admin.workerVerified}</dt>
                 <dd className="text-body-sm text-ink">
                   {worker.verifiedAt ? formatDateTime(new Date(worker.verifiedAt)) : "—"}
+                  {worker.verifiedByName ? ` · ${worker.verifiedByName}` : ""}
                 </dd>
               </div>
               <div className="grid gap-1 border-b border-line py-2 sm:grid-cols-[10rem_1fr]">
@@ -124,28 +126,11 @@ export default async function AdminWorkerDetailPage({
 
             <Card className="flex flex-col gap-2">
               <h2 className="font-display text-heading text-ink">{t.admin.workerDocuments}</h2>
-              {worker.documents.length === 0 ? (
-                <p className="text-body-sm text-muted">{t.worker.noDocuments}</p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {worker.documents.map((document) => (
-                    <li key={document.id}>
-                      {document.url ? (
-                        <a
-                          href={document.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex min-h-11 items-center text-body-sm text-ink underline underline-offset-4"
-                        >
-                          {stateLabel(document.kind)}
-                        </a>
-                      ) : (
-                        <span className="text-body-sm text-muted">{stateLabel(document.kind)}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <AdminDocumentManager
+                workerId={worker.workerId}
+                documents={worker.documents}
+                canReview={can(actor.roles, "workers.verify")}
+              />
             </Card>
           </div>
 

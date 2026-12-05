@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AddressView } from "@/features/auth/addresses";
 import { Badge } from "@/components/ui/badge";
+import { PreferredProPicker } from "@/components/booking/preferred-pro-picker";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useDict } from "@/i18n/client";
@@ -25,7 +26,6 @@ type SlotsResponse = { date: string; dates: string[]; slots: Slot[] };
 
 type CreatedResponse = {
   booking: { id: string; bookingNo: string; status: string };
-  completionCode: string;
 };
 
 type ServiceProps = {
@@ -63,6 +63,8 @@ export function BookingFlow({
     addresses.find((address) => address.isDefault)?.id ?? addresses[0]?.id ?? null,
   );
   const [note, setNote] = useState("");
+  const [preferredWorkerId, setPreferredWorkerId] = useState<string | null>(null);
+  const [coupon, setCoupon] = useState("");
   const [useRewards, setUseRewards] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,13 +72,17 @@ export function BookingFlow({
 
   // A stable key per attempt: a double tap replays instead of double booking.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const slotRequest = useRef(0);
 
   async function changeDate(day: string) {
+    const request = ++slotRequest.current;
     setLoadingSlots(true);
     setSlotStart(null);
     setDate(day);
 
     const result = await getJson<SlotsResponse>(`/api/v1/services/${service.slug}/slots?date=${day}`);
+    // Fast taps can resolve out of order; only the latest day may paint.
+    if (request !== slotRequest.current) return;
     setLoadingSlots(false);
     if (!result.ok) {
       setSlots([]);
@@ -97,34 +103,51 @@ export function BookingFlow({
 
   const canContinue = step === 1 || (step === 2 && Boolean(selectedSlot) && Boolean(selectedAddress));
 
+  // Abandoned-checkout beacon: slot picked but not booked. Silent by design.
+  useEffect(() => {
+    if (!selectedSlot) return;
+    void fetch("/api/v1/booking-drafts", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ serviceSlug: service.slug, slotStart: selectedSlot.start }),
+    }).catch(() => {});
+  }, [selectedSlot, service.slug]);
+
   async function submit() {
     if (!selectedSlot || !selectedAddress) return;
     setPending(true);
     setError(null);
 
-    const response = await fetch("/api/v1/bookings", {
-      method: "POST",
-      headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
-      body: JSON.stringify({
-        serviceSlug: service.slug,
-        addressId: selectedAddress.id,
-        slotStart: selectedSlot.start,
-        customerNote: note.trim() || undefined,
-        paymentMethod: "CASH",
-        useRewards,
-      }),
-    });
-    const payload: unknown = await response.json().catch(() => null);
-    setPending(false);
+    try {
+      const response = await fetch("/api/v1/bookings", {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+        body: JSON.stringify({
+          serviceSlug: service.slug,
+          addressId: selectedAddress.id,
+          slotStart: selectedSlot.start,
+          customerNote: note.trim() || undefined,
+          paymentMethod: "CASH",
+          useRewards,
+          couponCode: coupon.trim() || undefined,
+          requestedWorkerId: preferredWorkerId ?? undefined,
+        }),
+      });
+      const payload: unknown = await response.json().catch(() => null);
 
-    if (!response.ok) {
-      const message =
-        (payload as { error?: { message?: string } })?.error?.message ?? t.auth.errorGeneric;
-      setError(message);
-      return;
+      if (!response.ok) {
+        const message =
+          (payload as { error?: { message?: string } })?.error?.message ?? t.auth.errorGeneric;
+        setError(message);
+        return;
+      }
+
+      setCreated((payload as { data: CreatedResponse }).data);
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setPending(false);
     }
-
-    setCreated((payload as { data: CreatedResponse }).data);
   }
 
   if (created) {
@@ -140,10 +163,7 @@ export function BookingFlow({
 
         <Card className="flex flex-col gap-2 border-brick-300 bg-brick-100">
           <p className="mono-label">{t.booking.codeTitle}</p>
-          <p className="font-mono tabular text-[40px] leading-none tracking-[0.2em] text-ink">
-            {created.completionCode}
-          </p>
-          <p className="text-body-sm text-ink-2">{t.booking.codeBody}</p>
+          <p className="text-body-sm text-ink-2">{t.booking.codeInBooking}</p>
         </Card>
 
         <div className="flex flex-col gap-3">
@@ -383,6 +403,26 @@ export function BookingFlow({
               </div>
             </dl>
 
+            <PreferredProPicker
+              serviceSlug={service.slug}
+              value={preferredWorkerId}
+              onChange={setPreferredWorkerId}
+            />
+
+            <label className="flex flex-col gap-1">
+              <span className="text-body-sm font-medium text-ink">{t.booking.couponLabel}</span>
+              <input
+                value={coupon}
+                onChange={(event) =>
+                  setCoupon(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))
+                }
+                maxLength={12}
+                placeholder={t.booking.couponPlaceholder}
+                className="min-h-11 rounded-control border border-control-line bg-surface px-3 font-mono text-[16px] tracking-[0.1em] text-ink"
+              />
+              <span className="text-caption text-muted">{t.booking.couponHint}</span>
+            </label>
+
             <label className="flex flex-col gap-1">
               <span className="text-body-sm font-medium text-ink">{t.booking.noteLabel}</span>
               <textarea
@@ -406,7 +446,10 @@ export function BookingFlow({
         </>
       ) : null}
 
-      <div className="sticky bottom-[calc(var(--layout-bottom-nav-height)+env(safe-area-inset-bottom)+0.5rem)] z-30 flex items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-raised">
+      {/* Room to scroll the last field clear of the pinned checkout bar. */}
+      <div aria-hidden="true" className="h-16" />
+
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-30 flex items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-raised">
         <div className="flex flex-col">
           <span className="text-caption text-muted">{t.booking.totalLabel}</span>
           <span className="font-mono tabular text-body font-semibold text-ink">

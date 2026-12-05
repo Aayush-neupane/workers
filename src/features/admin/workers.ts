@@ -4,6 +4,7 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { getWorkerOnboarding, type WorkerOnboardingView } from "@/features/worker/onboarding";
+import { listOpenBalances } from "./finance";
 
 export type AdminWorkerListItem = {
   id: string;
@@ -31,12 +32,10 @@ export async function listAdminWorkers(): Promise<AdminWorkerListItem[]> {
     },
   });
 
-  const balances = await prisma.commissionLedger.groupBy({
-    by: ["workerId"],
-    where: { isSettled: false, workerId: { in: rows.map((row) => row.id) } },
-    _sum: { commissionPaisa: true },
-  });
-  const open = new Map(balances.map((row) => [row.workerId, row._sum.commissionPaisa ?? 0]));
+  // Refund and cancellation adjustments count, so this is not raw ledger gross.
+  const open = new Map(
+    (await listOpenBalances()).map((balance) => [balance.workerId, balance.openPaisa]),
+  );
 
   return rows.map((row) => ({
     id: row.id,
@@ -76,10 +75,7 @@ export async function getAdminWorker(workerId: string): Promise<AdminWorkerDetai
   if (!view) return null;
 
   const [balance, recent] = await Promise.all([
-    prisma.commissionLedger.aggregate({
-      where: { workerId: worker.id, isSettled: false },
-      _sum: { commissionPaisa: true },
-    }),
+    listOpenBalances().then((rows) => rows.find((row) => row.workerId === worker.id)),
     prisma.booking.findMany({
       where: { workerId: worker.id },
       orderBy: { slotStart: "desc" },
@@ -93,7 +89,7 @@ export async function getAdminWorker(workerId: string): Promise<AdminWorkerDetai
     workerId: worker.id,
     name: worker.user.name || view.displayName,
     phone: worker.user.phone,
-    openCommissionPaisa: balance._sum.commissionPaisa ?? 0,
+    openCommissionPaisa: balance?.openPaisa ?? 0,
     recentBookings: recent.map((row) => ({
       ...row,
       slotStart: row.slotStart.toISOString(),
@@ -114,7 +110,7 @@ export async function setWorkerSuspension(input: {
   await prisma.$transaction(async (tx) => {
     const worker = await tx.workerProfile.findUnique({
       where: { id: input.workerId },
-      select: { id: true, displayName: true, verificationState: true },
+      select: { id: true, userId: true, displayName: true, verificationState: true },
     });
     if (!worker) throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
 
@@ -129,6 +125,10 @@ export async function setWorkerSuspension(input: {
       await tx.bookingOffer.updateMany({
         where: { workerId: worker.id, status: "OFFERED" },
         data: { status: "EXPIRED", respondedAt: new Date(), reason: "Pro suspended" },
+      });
+      await tx.session.updateMany({
+        where: { userId: worker.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
       });
     } else {
       if (worker.verificationState !== "SUSPENDED") {

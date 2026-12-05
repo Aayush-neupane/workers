@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { CategoryChipRow } from "@/components/ui/category-chip";
 import { categoryPhoto } from "@/config/photos";
 import { getCategoryBySlug, listCategories, listServicesByCategory } from "@/features/catalog/catalog";
-import { breadcrumbJsonLd, categoryJsonLd } from "@/features/catalog/json-ld";
+import { breadcrumbJsonLd, categoryJsonLd, jsonLdHtml } from "@/features/catalog/json-ld";
 import { dict } from "@/i18n/server";
 
 export const revalidate = 300;
@@ -46,12 +46,12 @@ export default async function CategoryPage({ params }: { params: Params }) {
     <div className="flex flex-col">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(categoryJsonLd(category, origin)) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(categoryJsonLd(category, origin)) }}
       />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdHtml(
             breadcrumbJsonLd(
               [
                 { name: t.breadcrumb.home, path: "/" },

@@ -62,7 +62,10 @@ export async function updateAdminSettings(
   input: SettingsUpdateInput,
   actorUserId: string,
 ): Promise<void> {
-  await getPrisma().$transaction(async (tx) => {
+  const prisma = getPrisma();
+  const current = await getAdminSettings();
+
+  await prisma.$transaction(async (tx) => {
     if (input.commissionBps !== undefined) {
       await tx.setting.upsert({
         where: { key: "commission_bps" },
@@ -84,6 +87,24 @@ export async function updateAdminSettings(
         create: { key: "feature_flags", value: input.featureFlags },
       });
     }
+    if (input.coverage !== undefined) {
+      const wards = [...new Set(input.coverage.wards)].sort((a, b) => a - b);
+      const city = {
+        slug: current.city.slug,
+        name: input.coverage.name,
+        wards: wards.length,
+      };
+      await tx.setting.upsert({
+        where: { key: "city" },
+        update: { value: city },
+        create: { key: "city", value: city },
+      });
+      await tx.setting.upsert({
+        where: { key: "service_area" },
+        update: { value: { wards } },
+        create: { key: "service_area", value: { wards } },
+      });
+    }
 
     await writeAudit(tx, {
       actorUserId,
@@ -94,4 +115,16 @@ export async function updateAdminSettings(
       metadata: { fields: Object.keys(input).filter((key) => key !== "reason") },
     });
   });
+}
+
+/** Compact "Damak · Wards 1–10" label from the city record. Non-contiguous
+ * wards list out instead of faking a range. */
+export function serviceAreaLabel(settings: Pick<AdminSettings, "city" | "wards">): string {
+  const wards = [...settings.wards].sort((a, b) => a - b);
+  const contiguous =
+    wards.length > 0 && wards.every((ward, index) => index === 0 || ward === (wards[index - 1] ?? -1) + 1);
+  const first = wards[0] ?? 0;
+  const last = wards[wards.length - 1] ?? 0;
+  const wardPart = wards.length === 0 ? "—" : contiguous ? `${first}–${last}` : wards.join(", ");
+  return `${settings.city.name} · Wards ${wardPart}`;
 }

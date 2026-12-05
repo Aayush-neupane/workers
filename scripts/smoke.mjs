@@ -8,8 +8,8 @@
 const base = (process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:3001").replace(/\/$/, "");
 
 const checks = [
-  { path: "/", expect: "For everything your home could be." },
-  { path: "/services", expect: "Services in Damak" },
+  { path: "/", expect: "home team." },
+  { path: "/services", expect: "Services and prices" },
   { path: "/services/ceiling-fan-installation", expect: "Ceiling fan installation" },
   { path: "/categories/electrical", expect: "Electrical in Damak" },
   { path: "/how-it-works", expect: "How booking works" },
@@ -26,7 +26,7 @@ const checks = [
   { path: "/sitemap.xml", expect: "<urlset" },
   { path: "/robots.txt", expect: "Sitemap" },
   { path: "/manifest.webmanifest", expect: '"name"' },
-  { path: "/sw.js", expect: "sajilo-v2" },
+  { path: "/sw.js", expect: "const VERSION =" },
 ];
 
 let failed = 0;

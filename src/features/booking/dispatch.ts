@@ -5,9 +5,9 @@ import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { nepalDateKey, nepalInstant } from "@/lib/time";
 import { coversSlot } from "../worker/availability";
-import { rankCandidates, type WorkerCandidate } from "./ranking";
+import { preferredFirst, rankCandidates, type WorkerCandidate } from "./ranking";
 
-export { rankCandidates, type WorkerCandidate } from "./ranking";
+export { preferredFirst, rankCandidates, type WorkerCandidate } from "./ranking";
 
 export const OFFER_MINUTES = 15;
 /** Three failed offers (decline or timeout) hand the job to the office. */
@@ -19,7 +19,14 @@ type Tx = Prisma.TransactionClient;
 
 async function eligibleWorkers(
   tx: Tx,
-  booking: { id: string; serviceId: string; slotStart: Date; slotEnd: Date; ward: number },
+  booking: {
+    id: string;
+    customerId: string;
+    serviceId: string;
+    slotStart: Date;
+    slotEnd: Date;
+    ward: number;
+  },
 ): Promise<WorkerCandidate[]> {
   const dayStart = nepalInstant(nepalDateKey(booking.slotStart), 0);
   const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60_000);
@@ -34,6 +41,7 @@ async function eligibleWorkers(
     },
     select: {
       id: true,
+      userId: true,
       displayName: true,
       ratingAvg: true,
       ratingCount: true,
@@ -62,6 +70,7 @@ async function eligibleWorkers(
 
   return workers
     .filter((worker) => {
+      if (worker.userId === booking.customerId) return false;
       if (!coversSlot(worker.availability, booking.slotStart, booking.slotEnd)) return false;
 
       const overlapping = worker.bookings.some(
@@ -115,10 +124,12 @@ export async function offerNext(bookingId: string): Promise<DispatchResult> {
       where: { id: bookingId },
       select: {
         id: true,
+        customerId: true,
         serviceId: true,
         slotStart: true,
         slotEnd: true,
         ward: true,
+        requestedWorkerId: true,
         customer: { select: { phone: true } },
         events: { where: { type: "ESCALATED" }, select: { id: true } },
         offers: { orderBy: { createdAt: "desc" } },
@@ -175,7 +186,10 @@ export async function offerNext(bookingId: string): Promise<DispatchResult> {
       return await escalate("No eligible worker available");
     }
 
-    const [best] = rankCandidates(candidates, now, bookingId);
+    const [best] = preferredFirst(
+      rankCandidates(candidates, now, bookingId),
+      booking.requestedWorkerId,
+    );
     if (!best) return await escalate("No eligible worker available");
 
     const expiresAt = new Date(now.getTime() + OFFER_MINUTES * 60_000);
@@ -220,7 +234,7 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
         expiresAt: true,
         workerId: true,
         bookingId: true,
-        worker: { select: { userId: true, displayName: true } },
+        worker: { select: { userId: true, displayName: true, isActive: true } },
       },
     });
 
@@ -228,9 +242,14 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
     if (offer.worker.userId !== workerUserId) {
       throw new AppError("FORBIDDEN", "That offer belongs to another pro.", 403);
     }
+    if (!offer.worker.isActive) {
+      throw new AppError("FORBIDDEN", "Your pro account is suspended. Contact the office.", 403);
+    }
 
-    const locked = await tx.$queryRaw<{ id: string; status: BookingStatus }[]>`
-      SELECT id, status FROM bookings WHERE id = ${offer.bookingId} FOR UPDATE
+    const locked = await tx.$queryRaw<
+      { id: string; customerId: string; status: BookingStatus }[]
+    >`
+      SELECT id, "customerId", status FROM bookings WHERE id = ${offer.bookingId} FOR UPDATE
     `;
     const booking = locked[0];
     if (!booking) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
@@ -243,6 +262,9 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
     }
     if (booking.status !== "AWAITING_WORKER") {
       throw new AppError("CONFLICT", "This job is no longer open.", 409);
+    }
+    if (booking.customerId === offer.worker.userId) {
+      throw new AppError("FORBIDDEN", "You cannot take your own booking.", 403);
     }
 
     const full = await tx.booking.findUniqueOrThrow({
@@ -317,11 +339,20 @@ export async function declineOffer(offerId: string, workerUserId: string, reason
   return prisma.$transaction(async (tx) => {
     const offer = await tx.bookingOffer.findUnique({
       where: { id: offerId },
-      select: { id: true, status: true, bookingId: true, workerId: true, worker: { select: { userId: true } } },
+      select: {
+        id: true,
+        status: true,
+        bookingId: true,
+        workerId: true,
+        worker: { select: { userId: true, isActive: true } },
+      },
     });
     if (!offer) throw new AppError("NOT_FOUND", "That offer does not exist.", 404);
     if (offer.worker.userId !== workerUserId) {
       throw new AppError("FORBIDDEN", "That offer belongs to another pro.", 403);
+    }
+    if (!offer.worker.isActive) {
+      throw new AppError("FORBIDDEN", "Your pro account is suspended. Contact the office.", 403);
     }
     if (offer.status !== "OFFERED") {
       throw new AppError("CONFLICT", "That offer is already closed.", 409);
@@ -388,9 +419,9 @@ export async function assignWorker(input: {
         verificationState: "VERIFIED",
         services: { some: { serviceId: full.serviceId } },
       },
-      select: { id: true, displayName: true, dailyCap: true },
+      select: { id: true, userId: true, displayName: true, dailyCap: true },
     });
-    if (!worker) {
+    if (!worker || worker.userId === full.customer.id) {
       throw new AppError("VALIDATION", "That pro cannot take this service.", 422, {
         workerId: ["That pro does not offer this service or is not verified."],
       });
@@ -461,7 +492,27 @@ export async function assignWorker(input: {
 
 /** The office queue: waiting bookings nobody is currently being asked about. */
 export async function listUnassigned() {
-  return getPrisma().booking.findMany({
+  const prisma = getPrisma();
+
+  // An offer nobody answered must not strand the booking: advance it first so
+  // the queue shows the real state and the next pro gets a chance.
+  const stale = await prisma.booking.findMany({
+    where: {
+      status: "AWAITING_WORKER",
+      offers: { some: { status: "OFFERED", expiresAt: { lte: new Date() } } },
+    },
+    select: { id: true },
+    take: 20,
+  });
+  for (const row of stale) {
+    try {
+      await offerNext(row.id);
+    } catch {
+      // A single bad row must not hide the queue.
+    }
+  }
+
+  return prisma.booking.findMany({
     where: {
       status: "AWAITING_WORKER",
       offers: { none: { status: "OFFERED" } },

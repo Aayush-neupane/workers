@@ -9,7 +9,7 @@ const schema = z.object({
   APP_ORIGIN: z.string().url().default("http://localhost:3001"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   DATABASE_URL_DIRECT: z.string().min(1).optional(),
-  AUTH_SECRET: z.string().min(32).optional(),
+  AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
   SMS_DRIVER: z.enum(["console", "sparrow"]).default("console"),
   EMAIL_DRIVER: z.enum(["console", "resend"]).default("console"),
   STORAGE_DRIVER: z.enum(["local", "r2"]).default("local"),
@@ -22,6 +22,8 @@ const schema = z.object({
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
   CRON_SECRET: z.string().min(16).optional(),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   SENTRY_DSN: z.string().url().optional().or(z.literal("")),
   APP_VERSION: z.string().default("0.1.0"),
   // Local-only account switcher for the seeded customer, pro and admin. Off by
@@ -43,6 +45,10 @@ export function getEnv(): Env {
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
       .join("; ");
     throw new Error(`Invalid environment: ${fields}`);
+  }
+
+  if (parsed.data.STORAGE_DRIVER === "r2") {
+    throw new Error("Invalid environment: STORAGE_DRIVER=r2 is not implemented yet; use local.");
   }
 
   cached = parsed.data;

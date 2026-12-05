@@ -2,73 +2,150 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 import type { StaffRow } from "@/features/admin/staff";
+import { formatDateTime } from "@/lib/time";
 
 const ROLES = ["SUPPORT", "VERIFICATION", "ADMIN", "SUPERADMIN"] as const;
 
 export function StaffRoleForm({ staff }: { staff: StaffRow }) {
   const t = useDict();
   const router = useRouter();
-  const [roles, setRoles] = useState<string[]>(staff.roles);
+  const [role, setRole] = useState<(typeof ROLES)[number]>(
+    (staff.roles.find((entry) => ROLES.includes(entry as (typeof ROLES)[number])) as
+      | (typeof ROLES)[number]
+      | undefined) ?? "SUPPORT",
+  );
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
 
-  function toggle(role: string) {
-    setRoles((current) =>
-      current.includes(role) ? current.filter((entry) => entry !== role) : [...current, role],
-    );
-  }
-
-  async function submit() {
+  async function saveRoles() {
     setBusy(true);
     setError(null);
-    setDone(false);
+    setDone(null);
     const result = await postJson<{ updated: boolean }>("/api/v1/admin/staff", {
       userId: staff.id,
-      roles,
+      roles: [role],
     });
     setBusy(false);
     if (!result.ok) {
       setError(result.message);
       return;
     }
-    setDone(true);
+    setDone(t.admin.staffSaved);
+    router.refresh();
+  }
+
+  async function status(action: "suspend" | "restore" | "remove") {
+    setBusy(true);
+    setError(null);
+    setDone(null);
+    const result = await postJson<{ updated: boolean }>(
+      `/api/v1/admin/staff/${staff.id}/status`,
+      { action, reason: reason.trim() },
+    );
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setReason("");
+    setDone(t.admin.staffStatusSaved);
     router.refresh();
   }
 
   return (
     <Card className="flex flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-display text-[18px] font-semibold text-ink">
-          {staff.name || staff.phone}
-        </p>
-        <span className="font-mono text-body-sm text-ink-2">{staff.phone}</span>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <p className="font-display text-[18px] font-semibold text-ink">
+            {staff.name || staff.phone}
+          </p>
+          <span className="font-mono text-body-sm text-ink-2">{staff.phone}</span>
+        </div>
+        <Badge tone={staff.isActive ? "success" : "accent"}>
+          {staff.isActive ? t.admin.staffActive : t.admin.staffSuspended}
+        </Badge>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {ROLES.map((role) => (
-          <label
-            key={role}
-            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border px-4 text-body-sm font-medium transition-colors ${
-              roles.includes(role)
-                ? "border-brand-700 bg-brand-700 text-white"
-                : "border-line bg-surface text-ink-2"
-            }`}
+
+      <p className="text-caption text-muted">
+        {t.admin.staffLastSeen}:{" "}
+        {staff.lastSeenAt ? formatDateTime(new Date(staff.lastSeenAt)) : t.admin.staffNever}
+      </p>
+
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex min-w-[12rem] flex-1 flex-col gap-1">
+          <span className="text-caption text-muted">{t.admin.staffRole}</span>
+          <select
+            value={role}
+            disabled={!staff.isActive}
+            onChange={(event) => setRole(event.target.value as (typeof ROLES)[number])}
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body-sm text-ink disabled:opacity-60"
           >
-            <input
-              type="checkbox"
-              checked={roles.includes(role)}
-              onChange={() => toggle(role)}
-              className="size-4 accent-brand-700"
-            />
-            {role.charAt(0) + role.slice(1).toLowerCase()}
-          </label>
-        ))}
+            {ROLES.map((entry) => (
+              <option key={entry} value={entry}>
+                {t.admin.roles[entry]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button size="sm" disabled={busy || !staff.isActive} onClick={() => void saveRoles()}>
+          {t.admin.staffSave}
+        </Button>
       </div>
+
+      <details className="border-t border-line pt-3">
+        <summary className="min-h-11 cursor-pointer text-body-sm font-medium text-ink">
+          {t.admin.staffDangerTitle}
+        </summary>
+        <div className="mt-2 flex flex-col gap-2">
+          <label className="flex flex-col gap-1">
+            <span className="text-caption text-muted">{t.admin.staffReason}</span>
+            <input
+              value={reason}
+              maxLength={300}
+              onChange={(event) => setReason(event.target.value)}
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body-sm text-ink"
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {staff.isActive ? (
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={busy || reason.trim().length < 5}
+                onClick={() => void status("suspend")}
+              >
+                {t.admin.staffSuspend}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                disabled={busy || reason.trim().length < 5}
+                onClick={() => void status("restore")}
+              >
+                {t.admin.staffRestore}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy || reason.trim().length < 5}
+              onClick={() => void status("remove")}
+            >
+              {t.admin.staffRemove}
+            </Button>
+          </div>
+          <p className="text-caption text-muted">{t.admin.staffDangerHint}</p>
+        </div>
+      </details>
+
       {error ? (
         <p role="alert" className="text-body-sm text-danger">
           {error}
@@ -76,14 +153,9 @@ export function StaffRoleForm({ staff }: { staff: StaffRow }) {
       ) : null}
       {done ? (
         <p role="status" className="text-body-sm text-success">
-          {t.admin.staffSaved}
+          {done}
         </p>
       ) : null}
-      <div>
-        <Button size="sm" disabled={busy} onClick={() => void submit()}>
-          {t.admin.staffSave}
-        </Button>
-      </div>
     </Card>
   );
 }

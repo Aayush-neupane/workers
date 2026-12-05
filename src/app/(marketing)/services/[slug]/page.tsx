@@ -6,7 +6,7 @@ import { Price } from "@/components/ui/price";
 import { Badge } from "@/components/ui/badge";
 import { Rating } from "@/components/ui/rating";
 import { buttonClasses } from "@/components/ui/button";
-import { breadcrumbJsonLd, serviceJsonLd } from "@/features/catalog/json-ld";
+import { breadcrumbJsonLd, jsonLdHtml, serviceJsonLd } from "@/features/catalog/json-ld";
 import { getServiceBySlug, searchServices } from "@/features/catalog/catalog";
 import { getAdminSettings } from "@/features/admin/settings";
 import { getServiceReviewSummary } from "@/features/reviews/reviews";
@@ -52,7 +52,11 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
     (service.pricingModel === "INSPECTION_QUOTE" || service.pricingModel === "CUSTOM_QUOTE");
   const ctaHref = isQuote ? `/quotes/new?service=${service.slug}` : `/book/${service.slug}`;
   const ctaLabel = isQuote ? t.service.requestQuote : t.service.book;
-  const ctaNote = isQuote ? t.service.quoteNote : t.service.priceNote;
+  const ctaNote = isQuote
+    ? t.service.quoteNote
+    : service.pricingModel === "STARTING"
+      ? t.service.startingNote
+      : t.service.priceNote;
   const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
   const crumbs = [
     { name: t.breadcrumb.home, path: "/" },
@@ -64,11 +68,11 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
     <div className="container-page flex flex-col gap-6 py-6 pb-[calc(64px+env(safe-area-inset-bottom)+7rem)] md:py-10 md:pb-24 lg:pb-16">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd(service, origin, reviews)) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(serviceJsonLd(service, origin, reviews)) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd(crumbs, origin)) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(breadcrumbJsonLd(crumbs, origin)) }}
       />
 
       <nav aria-label="Breadcrumb" className="text-body-sm text-muted">
@@ -112,6 +116,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
               </Badge>
               <Rating value={reviews.average} count={reviews.count} />
             </div>
+            <p className="max-w-[56ch] text-body-sm text-ink-2">{ctaNote}</p>
           </header>
 
           <section className="flex flex-col gap-2">
@@ -119,40 +124,42 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
             <p className="max-w-[60ch] text-body text-ink-2">{service.description}</p>
           </section>
 
-          <section className="flex flex-col gap-2">
-            <h2 className="font-display text-heading text-ink">{t.service.included}</h2>
-            <ul className="flex flex-col gap-2">
-              {service.inclusions.map((item) => (
-                <li key={item} className="flex gap-2 text-body text-ink-2">
-                  <span aria-hidden="true" className="text-success">
-                    ✓
-                  </span>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </section>
+          <div className="grid gap-4 md:grid-cols-2">
+            <section className="rounded-sheet border border-line bg-surface p-5">
+              <h2 className="font-display text-heading text-ink">{t.service.included}</h2>
+              <ul className="mt-3 flex flex-col gap-2">
+                {service.inclusions.map((item) => (
+                  <li key={item} className="flex gap-2 text-[15px] leading-[24px] text-ink-2">
+                    <span aria-hidden="true" className="text-success">
+                      ✓
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
 
-          <section className="flex flex-col gap-2">
-            <h2 className="font-display text-heading text-ink">{t.service.notIncluded}</h2>
-            <ul className="flex flex-col gap-2">
-              {service.exclusions.map((item) => (
-                <li key={item} className="flex gap-2 text-body text-ink-2">
-                  <span aria-hidden="true" className="text-muted">
-                    –
-                  </span>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </section>
+            <section className="rounded-sheet border border-line bg-surface-2/60 p-5">
+              <h2 className="font-display text-heading text-ink">{t.service.notIncluded}</h2>
+              <ul className="mt-3 flex flex-col gap-2">
+                {service.exclusions.map((item) => (
+                  <li key={item} className="flex gap-2 text-[15px] leading-[24px] text-ink-2">
+                    <span aria-hidden="true" className="text-muted">
+                      –
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
 
-          <section className="flex flex-col gap-2">
+          <section className="rounded-sheet border border-line bg-brick-100/45 p-5">
             <h2 className="font-display text-heading text-ink">{t.service.bring}</h2>
-            <ul className="flex flex-col gap-2">
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {service.requiredItems.map((item) => (
-                <li key={item} className="flex gap-2 text-body text-ink-2">
-                  <span aria-hidden="true" className="text-brick-500">
+                <li key={item} className="flex gap-2 text-[15px] leading-[24px] text-ink-2">
+                  <span aria-hidden="true" className="text-brick-600">
                     •
                   </span>
                   {item}

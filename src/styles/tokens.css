@@ -3,28 +3,28 @@
 
 :root {
   /* Colour */
-  --paper: #FFFFFF;
-  --surface: #FFFFFF;
-  --surface-2: #F5F6F6;
-  --ink: #1F2022;
-  --ink-2: #4F5257;
-  --muted: #6E7378;
-  --line: #EFEFEF;
-  --line-strong: #DDE0E2;
-  --control-line: #A9AFB3;
-  --brand-900: #04222F;
-  --brand-700: #07344A;
-  --brick-500: #009FD9;
-  --brick-600: #007AA0;
-  --brick-300: #7CDCFD;
-  --brick-100: #EAF6FA;
-  --success: #0E7C5A;
-  --success-100: #E3F5EE;
-  --danger: #B42318;
-  --danger-100: #FEE4E2;
-  --info: #07344A;
-  --info-100: #EAF6FA;
-  --gold: #FFB400;
+  --paper: #F7F4ED;
+  --surface: #FFFDF9;
+  --surface-2: #F0ECE1;
+  --ink: #141C17;
+  --ink-2: #5C655E;
+  --muted: #6B6459;
+  --line: #E2DACB;
+  --line-strong: #CFC5B2;
+  --control-line: #B4A996;
+  --brand-900: #0B1F16;
+  --brand-700: #15613F;
+  --brick-500: #D99A2B;
+  --brick-600: #A8761A;
+  --brick-300: #F2C76A;
+  --brick-100: #FBEECB;
+  --success: #15613F;
+  --success-100: #E3F0E5;
+  --danger: #A3271F;
+  --danger-100: #FBE7E3;
+  --info: #3F4A42;
+  --info-100: #EAE4D5;
+  --gold: #D99A2B;
   --white: #FFFFFF;
 
   /* Space */

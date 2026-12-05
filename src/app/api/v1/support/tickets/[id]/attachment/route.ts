@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { requireActor } from "@/features/auth/session";
+import { can } from "@/features/admin/permissions";
 import { requestSupportAttachment } from "@/features/support/attachments";
 import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
 
@@ -26,6 +27,7 @@ export async function POST(request: Request, { params }: Params) {
       ticketId: id,
       contentType: parsed.data.contentType,
       sizeBytes: parsed.data.sizeBytes,
+      office: can(actor.roles, "support.reply"),
     });
     return ok(ticket, { status: 201 });
   } catch (error) {

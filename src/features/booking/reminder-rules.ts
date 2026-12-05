@@ -12,6 +12,7 @@ export function reminderSendAt(slotStart: Date, hoursBefore: number, now = Date.
   return at > now + REMINDER_MIN_LEAD_MS ? new Date(at) : null;
 }
 
-export function reminderDedupeKey(bookingId: string, kind: string): string {
-  return `reminder:${bookingId}:${kind}:sms`;
+/** The slot is part of the key, so a rescheduled booking can send new reminders. */
+export function reminderDedupeKey(bookingId: string, kind: string, slotStart: Date): string {
+  return `reminder:${bookingId}:${kind}:${slotStart.toISOString()}:sms`;
 }

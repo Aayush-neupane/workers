@@ -30,9 +30,9 @@
   --color-brass-soft: #FBEECB;
   --color-paper-warm: #F7F4ED;
 
-  --font-display: var(--font-figtree);
+  --font-display: var(--font-bricolage);
   --font-sans: var(--font-figtree);
-  --font-mono: var(--font-figtree);
+  --font-mono: var(--font-jetbrains);
   --font-devanagari: var(--font-mukta);
 
   --text-display-xl: 32px;
@@ -65,29 +65,6 @@
  * every component.
  */
 .portal {
-  --paper: #f7f4ed;
-  --surface: #fffdf9;
-  --surface-2: #f0ece1;
-  --ink: #141c17;
-  --ink-2: #5c655e;
-  --muted: #7a817b;
-  --line: #e2dacb;
-  --line-strong: #cfc5b2;
-  --control-line: #b4a996;
-  --brand-900: #0b1f16;
-  --brand-700: #15613f;
-  --brick-500: #d99a2b;
-  --brick-600: #a8761a;
-  --brick-300: #f2c76a;
-  --brick-100: #fbeecb;
-  --success: #15613f;
-  --success-100: #e3f0e5;
-  --danger: #a3271f;
-  --danger-100: #fbe7e3;
-  --info: #3f4a42;
-  --info-100: #eae4d5;
-  --gold: #d99a2b;
-  --white: #fffdf9;
   background-color: var(--paper);
   color: var(--ink);
 }
@@ -113,6 +90,7 @@
 
 @layer base {
   html {
+    color-scheme: light;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
@@ -120,9 +98,16 @@
 
   /* Native-feeling controls: no tap delay, no long-press selection. */
   button,
+  a,
   [role="button"],
   .press {
     touch-action: manipulation;
+  }
+
+  /* Only control labels suppress selection; links inside body copy stay selectable. */
+  button,
+  [role="button"],
+  .press {
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
@@ -144,12 +129,25 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Fixed paper grain. Purely decorative, never intercepts a pointer. */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    mix-blend-mode: multiply;
+  }
+
   h1,
   h2,
   h3 {
-    font-family: var(--font-figtree), system-ui, sans-serif;
-    font-weight: 560;
-    letter-spacing: -0.025em;
+    font-family: var(--font-bricolage), var(--font-figtree), system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
 
@@ -190,6 +188,10 @@
       opacity: 1 !important;
       transform: none !important;
     }
+
+    .reveal-image-armed > * {
+      clip-path: none !important;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -214,6 +216,12 @@
     .reveal-armed.reveal-in {
       opacity: 1;
       transform: none;
+      transition: none;
+    }
+
+    .reveal-image-armed > *,
+    .reveal-image-armed.reveal-image-in > * {
+      clip-path: none;
       transition: none;
     }
   }
@@ -241,10 +249,10 @@
   }
 
   .mono-label {
-    font-family: var(--font-figtree), system-ui, sans-serif;
+    font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: var(--type-mono-label-size);
     line-height: var(--type-mono-label-line);
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
@@ -442,6 +450,18 @@
     transform: none;
   }
 
+  /* Photo reveals: a clean bottom-up wipe, once, on first view.
+   * The observer wrapper stays unclipped so IntersectionObserver can see it. */
+  .reveal-image-armed > * {
+    clip-path: inset(0 0 100% 0);
+    transition: clip-path 900ms var(--ease-out);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+
+  .reveal-image-armed.reveal-image-in > * {
+    clip-path: inset(0 0 0 0);
+  }
+
   /* Staggered entrances: direct children rise in order on first paint. */
   .stagger > * {
     animation: sd-rise var(--motion-base) var(--ease-out) both;
@@ -611,6 +631,13 @@
     box-shadow: 0 26px 44px -34px color-mix(in oklab, var(--brand-900) 65%, transparent);
   }
 
+  /* Full-bleed hero: fills a laptop viewport without forcing a scroll. */
+  @media (min-width: 768px) {
+    .hero-stage {
+      min-height: min(740px, calc(100svh - 4rem));
+    }
+  }
+
   /* The hero photo sits in a plain frame, the way a project card would. */
   .photo-frame {
     overflow: hidden;
@@ -632,17 +659,27 @@
     animation: sd-draw 700ms var(--ease-out) both;
   }
 
-  /* Page-top wash: pale sky blue fading into paper, used by static pages. */
+  /* Quiet dot grid for the dark completion-code band. */
+  .dot-grid {
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      color-mix(in oklab, var(--white) 24%, transparent) 1px,
+      transparent 0
+    );
+    background-size: 22px 22px;
+  }
+
+  /* Page-top wash: brass fading into paper, used by static pages. */
   .hero-wash {
     background-image:
       radial-gradient(70% 90% at 15% 0%, var(--brick-100), transparent 72%),
-      radial-gradient(60% 80% at 100% 0%, #f2fbfe, transparent 76%);
+      radial-gradient(60% 80% at 100% 0%, color-mix(in oklab, var(--brick-100) 55%, var(--surface)), transparent 76%);
   }
 
-  /* Thumbtack's content column is narrower than the app shell. */
+  /* The marketing column is wider than a reading column, narrower than the app. */
   .container-marketing {
     width: 100%;
-    max-width: 1000px;
+    max-width: 1120px;
     margin-inline: auto;
     padding-inline: var(--layout-gutter-mobile);
   }
@@ -660,12 +697,12 @@
   }
 
   .section-pad {
-    padding-block: 56px;
+    padding-block: 64px;
   }
 
   @media (min-width: 768px) {
     .section-pad {
-      padding-block: 88px;
+      padding-block: 96px;
     }
   }
 

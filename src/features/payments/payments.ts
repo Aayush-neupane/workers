@@ -7,7 +7,7 @@ import { formatNpr } from "@/lib/money";
 import { getAdminSettings } from "@/features/admin/settings";
 import { notifyUser } from "@/features/notifications/notifications";
 import { getPaymentDriver } from "./provider";
-import { refundCommissionPaisa } from "./refund";
+import { refundCommissionPaisa, remainingCommissionPaisa } from "./refund";
 import type { PaymentWebhookInput } from "@/contracts/payments";
 
 export type PaymentView = {
@@ -70,6 +70,20 @@ export async function initiatePayment(input: {
   });
 
   const payment = await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ status: string; paymentStatus: string }[]>`
+      SELECT status, "paymentStatus" FROM bookings WHERE id = ${booking.id} FOR UPDATE
+    `;
+    const current = locked[0];
+    if (
+      !current ||
+      ["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW"].includes(current.status)
+    ) {
+      throw new AppError("CONFLICT", "This booking can no longer be paid online.", 409);
+    }
+    if (current.paymentStatus === "PAID") {
+      throw new AppError("CONFLICT", "This booking is already paid.", 409);
+    }
+
     const row = await tx.payment.create({
       data: {
         bookingId: booking.id,
@@ -113,7 +127,13 @@ export async function initiatePayment(input: {
 
 export async function confirmPayment(
   event: PaymentWebhookInput,
-): Promise<{ alreadyPaid: boolean; bookingId: string; bookingNo: string; customerId: string }> {
+): Promise<{
+  alreadyPaid: boolean;
+  bookingId: string;
+  bookingNo: string;
+  customerId: string;
+  bookingClosed: boolean;
+}> {
   const prisma = getPrisma();
 
   const result = await prisma.$transaction(async (tx) => {
@@ -134,10 +154,13 @@ export async function confirmPayment(
     const payment = locked[0];
     if (!payment) throw new AppError("NOT_FOUND", "That payment does not exist.", 404);
 
+    // Serialize against cancel/refund, so the status we read stays true.
+    await tx.$queryRaw`SELECT id FROM bookings WHERE id = ${payment.bookingId} FOR UPDATE`;
     const booking = await tx.booking.findUniqueOrThrow({
       where: { id: payment.bookingId },
-      select: { id: true, bookingNo: true, customer: { select: { id: true } } },
+      select: { id: true, bookingNo: true, status: true, customer: { select: { id: true } } },
     });
+    const bookingClosed = ["CANCELLED", "EXPIRED", "NO_SHOW"].includes(booking.status);
 
     if (event.amountPaisa !== payment.amountPaisa) {
       throw new AppError("VALIDATION", "The payment amount does not match the booking.", 422);
@@ -149,6 +172,7 @@ export async function confirmPayment(
         bookingId: booking.id,
         bookingNo: booking.bookingNo,
         customerId: booking.customer.id,
+        bookingClosed,
       };
     }
     if (payment.status === "REFUNDED") {
@@ -160,32 +184,41 @@ export async function confirmPayment(
         where: { id: payment.id },
         data: { status: "FAILED", failedAt: new Date() },
       });
-      await tx.booking.update({
-        where: { id: booking.id },
-        data: { paymentStatus: "FAILED" },
-      });
+      if (!bookingClosed) {
+        await tx.booking.update({
+          where: { id: booking.id },
+          data: { paymentStatus: "FAILED" },
+        });
+      }
       return {
         alreadyPaid: false,
         bookingId: booking.id,
         bookingNo: booking.bookingNo,
         customerId: booking.customer.id,
+        bookingClosed,
       };
     }
 
+    // The payment row records the truth (money arrived) even if the booking was
+    // cancelled first. Only an open booking may flip to PAID.
     await tx.payment.update({
       where: { id: payment.id },
       data: { status: "PAID", paidAt: new Date() },
     });
-    await tx.booking.update({
-      where: { id: booking.id },
-      data: { paymentStatus: "PAID" },
-    });
+    if (!bookingClosed) {
+      await tx.booking.update({
+        where: { id: booking.id },
+        data: { paymentStatus: "PAID" },
+      });
+    }
     await writeAudit(tx, {
       actorUserId: null,
       action: "PAYMENT_CONFIRM",
       entityType: "payment",
       entityId: payment.id,
-      reason: "Verified provider webhook",
+      reason: bookingClosed
+        ? "Payment received after the booking closed; office refund required"
+        : "Verified provider webhook",
       metadata: { amountPaisa: payment.amountPaisa, method: payment.method },
     });
 
@@ -194,6 +227,7 @@ export async function confirmPayment(
       bookingId: booking.id,
       bookingNo: booking.bookingNo,
       customerId: booking.customer.id,
+      bookingClosed,
     };
   });
 
@@ -202,7 +236,9 @@ export async function confirmPayment(
       userId: result.customerId,
       type: "payment_received",
       title: "Payment received",
-      body: `We received the online payment for ${result.bookingNo}.`,
+      body: result.bookingClosed
+        ? `We received the online payment for ${result.bookingNo} after it was closed. The office will refund it.`
+        : `We received the online payment for ${result.bookingNo}.`,
       href: `/bookings/${result.bookingId}`,
       bookingId: result.bookingId,
     });
@@ -277,6 +313,7 @@ export async function refundPayment(input: {
       throw new AppError("CONFLICT", "Only a paid payment can be refunded.", 409);
     }
 
+    await tx.$queryRaw`SELECT id FROM bookings WHERE id = ${payment.bookingId} FOR UPDATE`;
     const booking = await tx.booking.findUniqueOrThrow({
       where: { id: payment.bookingId },
       select: {
@@ -285,9 +322,17 @@ export async function refundPayment(input: {
         commissionBps: true,
         customer: { select: { id: true, phone: true } },
         ledger: { select: { id: true, workerId: true, commissionPaisa: true, isSettled: true } },
+        adjustments: { select: { amountPaisa: true } },
       },
     });
-    if (booking.ledger?.isSettled) {
+    const adjustedPaisa = booking.adjustments.reduce(
+      (sum, adjustment) => sum + adjustment.amountPaisa,
+      0,
+    );
+    const remainingCommission = booking.ledger
+      ? remainingCommissionPaisa(booking.ledger.commissionPaisa, adjustedPaisa)
+      : 0;
+    if (booking.ledger?.isSettled && remainingCommission > 0) {
       throw new AppError(
         "CONFLICT",
         "Commission is already settled. Handle this refund as a manual adjustment.",
@@ -312,15 +357,10 @@ export async function refundPayment(input: {
 
     let adjustmentPaisa = 0;
     if (booking.ledger) {
-      const adjusted = await tx.commissionAdjustment.aggregate({
-        where: { bookingId: booking.id },
-        _sum: { amountPaisa: true },
-      });
       adjustmentPaisa = refundCommissionPaisa({
         refundPaisa: input.amountPaisa,
         commissionBps: booking.commissionBps,
-        remainingCommissionPaisa:
-          booking.ledger.commissionPaisa + (adjusted._sum.amountPaisa ?? 0),
+        remainingCommissionPaisa: remainingCommission,
       });
     }
 

@@ -43,6 +43,43 @@ export async function GET(request: Request, { params }: Params) {
       return serve(photo.contentType, key);
     }
 
+    const reviewPhoto = await prisma.reviewPhoto.findFirst({
+      where: { storageKey: key },
+      select: {
+        contentType: true,
+        review: {
+          select: {
+            status: true,
+            customerId: true,
+            worker: { select: { userId: true } },
+          },
+        },
+      },
+    });
+    if (reviewPhoto) {
+      // Photos follow the review: pending/rejected stay office-only, approved
+      // are visible to the customer, the pro and the office.
+      const allowed =
+        canReview ||
+        reviewPhoto.review.status === "APPROVED" ||
+        reviewPhoto.review.customerId === actor.userId ||
+        reviewPhoto.review.worker.userId === actor.userId;
+      if (!allowed) return fail(404, "NOT_FOUND", "That file does not exist.");
+      return serve(reviewPhoto.contentType, key);
+    }
+
+    const supportMessage = await prisma.supportMessage.findFirst({
+      where: { attachmentKey: key },
+      select: { ticket: { select: { customerId: true } } },
+    });
+    if (supportMessage) {
+      if (!canReview && supportMessage.ticket.customerId !== actor.userId) {
+        return fail(404, "NOT_FOUND", "That file does not exist.");
+      }
+      // Support uploads do not store a content type; download instead of render.
+      return serve("application/octet-stream", key, "attachment");
+    }
+
     const workerId = key.split("/")[1] ?? "";
     if (!canReview) {
       const profile = await prisma.workerProfile.findUnique({
@@ -66,13 +103,17 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 
-async function serve(contentType: string, key: string): Promise<Response> {
+async function serve(
+  contentType: string,
+  key: string,
+  disposition: "inline" | "attachment" = "inline",
+): Promise<Response> {
   const body = await readObject(key);
   return new Response(new Uint8Array(body), {
     headers: {
       "content-type": contentType,
       "cache-control": "private, no-store",
-      "content-disposition": "inline",
+      "content-disposition": disposition,
       "x-content-type-options": "nosniff",
     },
   });

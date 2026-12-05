@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { brand } from "@/config/brand";
 import { HeaderAccountLink } from "@/components/app/header-account-link";
+import { getActor } from "@/features/auth/session";
+import { getAdminSettings, serviceAreaLabel } from "@/features/admin/settings";
 import { LanguageToggle } from "@/components/app/language-toggle";
 import { MobileNav } from "@/components/app/mobile-nav";
 import { ServicesMenu } from "@/components/app/services-menu";
@@ -14,11 +16,15 @@ export async function SiteHeader({
   sticky?: boolean;
   withServicesMenu?: boolean;
 }) {
-  const [t, current, categories] = await Promise.all([
+  const [t, current, categories, actor, settings] = await Promise.all([
     dict(),
     locale(),
     withServicesMenu ? getHeaderCategories() : Promise.resolve([]),
+    getActor(),
+    getAdminSettings(),
   ]);
+  const signedIn = actor !== null;
+  const roles = actor?.roles ?? [];
 
   const links = [
     { href: "/services", label: t.nav.services },
@@ -70,7 +76,7 @@ export async function SiteHeader({
 
         <div className="hidden shrink-0 items-center gap-3 md:flex">
           <LanguageToggle initial={current} />
-          <HeaderAccountLink variant="desktop" />
+          <HeaderAccountLink variant="desktop" signedIn={signedIn} roles={roles} />
           <Link
             href="/services"
             prefetch={false}
@@ -80,7 +86,7 @@ export async function SiteHeader({
           </Link>
         </div>
 
-        <MobileNav links={links} locale={current} />
+        <MobileNav links={links} locale={current} signedIn={signedIn} roles={roles} areaLabel={serviceAreaLabel(settings)} />
       </div>
     </header>
   );

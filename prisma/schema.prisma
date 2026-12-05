@@ -61,6 +61,8 @@ model User {
   id                  String              @id @default(uuid())
   phone               String              @unique
   email               String?             @unique
+  emailVerifiedAt     DateTime?
+  googleSub           String?             @unique
   name                String              @default("")
   isActive            Boolean             @default(true)
   phoneVerifiedAt     DateTime?
@@ -81,12 +83,16 @@ model User {
   pushSubscriptions   PushSubscription[]
   reviewsWritten      Review[]            @relation("CustomerReviews")
   favorites           Favorite[]          @relation("CustomerFavorites")
+  bookingDrafts       BookingDraft[]
+  messages            BookingMessage[]
   reschedulesAsked    RescheduleRequest[] @relation("RescheduleRequester")
   reschedulesReviewed RescheduleRequest[] @relation("RescheduleReviewer")
   rewards             RewardLedger[]
   referralCode        ReferralCode?
   referralUse         ReferralUse?
   quoteRequests       QuoteRequest[]
+  bookingSeries       BookingSeries[]
+  couponRedemptions   CouponRedemption[]
 
   @@map("users")
 }
@@ -155,6 +161,7 @@ model Address {
   updatedAt    DateTime  @updatedAt
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   bookings     Booking[]
+  bookingSeries BookingSeries[]
 
   @@index([userId, isDefault])
   @@map("addresses")
@@ -186,6 +193,7 @@ model Category {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   services      Service[]
+  invites       WorkerInvite[]
 
   @@index([isActive, sortOrder])
   @@map("categories")
@@ -212,6 +220,8 @@ model Service {
   category        Category        @relation(fields: [categoryId], references: [id])
   workerServices  WorkerService[]
   bookings        Booking[]
+  bookingDrafts   BookingDraft[]
+  bookingSeries   BookingSeries[]
   quoteRequests   QuoteRequest[]
 
   @@index([categoryId, isActive])
@@ -266,6 +276,7 @@ enum BookingEventType {
   NO_SHOW
   ESCALATED
   CODE_REJECTED
+  CODE_REQUESTED
   RESCHEDULED
   NOTE
 }
@@ -287,12 +298,14 @@ model WorkerProfile {
   payoutAccountNo   String?
   submittedAt       DateTime?
   verifiedAt        DateTime?
+  verifiedByUserId  String?
   reviewNote        String?
   createdAt         DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
   user              User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   services          WorkerService[]
   bookings          Booking[]
+  requestedBookings Booking[]              @relation("RequestedWorker")
   offers            BookingOffer[]
   documents         WorkerDocument[]
   availability      WorkerAvailability[]
@@ -316,15 +329,26 @@ enum DocumentKind {
   PROFILE_PHOTO
 }
 
+enum DocumentStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
 model WorkerDocument {
-  id          String        @id @default(uuid())
-  workerId    String
-  kind        DocumentKind
-  storageKey  String
-  contentType String
-  sizeBytes   Int
-  uploadedAt  DateTime      @default(now())
-  worker      WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  id               String         @id @default(uuid())
+  workerId         String
+  kind             DocumentKind
+  storageKey       String
+  contentType      String
+  sizeBytes        Int
+  status           DocumentStatus @default(PENDING)
+  note             String?
+  uploadedByUserId String?
+  verifiedByUserId String?
+  verifiedAt       DateTime?
+  uploadedAt       DateTime       @default(now())
+  worker           WorkerProfile  @relation(fields: [workerId], references: [id], onDelete: Cascade)
 
   @@index([workerId, kind])
   @@map("worker_documents")
@@ -343,17 +367,18 @@ model WorkerAvailability {
   @@map("worker_availability")
 }
 
-/// One invite per phone. The token is stored hashed and expires in 7 days.
+/// One invite per phone. The short code is stored hashed and expires in 7 days.
 model WorkerInvite {
   id              String         @id @default(uuid())
   phone           String
   name            String
-  serviceId       String
-  tokenHash       String         @unique
+  categoryId      String
+  codeHash        String         @unique
   expiresAt       DateTime
   acceptedAt      DateTime?
   createdByUserId String?
   createdAt       DateTime       @default(now())
+  category        Category       @relation(fields: [categoryId], references: [id])
   worker          WorkerProfile? @relation(fields: [workerId], references: [id])
   workerId        String?
 
@@ -498,6 +523,9 @@ model Booking {
   paymentMethod      String                 @default("CASH")
   paymentStatus      String                 @default("UNPAID")
   completionCodeHash String?
+  completionCodeEnc  String?
+  codeRequestedAt    DateTime?
+  codeRevealedAt     DateTime?
   customerNote       String                 @default("")
   cancelReason       String?
   assignedAt         DateTime?
@@ -507,6 +535,8 @@ model Booking {
   customer           User                   @relation("CustomerBookings", fields: [customerId], references: [id])
   service            Service                @relation(fields: [serviceId], references: [id])
   worker             WorkerProfile?         @relation(fields: [workerId], references: [id])
+  requestedWorker    WorkerProfile?         @relation("RequestedWorker", fields: [requestedWorkerId], references: [id])
+  requestedWorkerId  String?
   address            Address?               @relation(fields: [addressId], references: [id])
   events             BookingEvent[]
   offers             BookingOffer[]
@@ -520,6 +550,10 @@ model Booking {
   rescheduleRequests RescheduleRequest[]
   photos             BookingPhoto[]
   quoteRequest       QuoteRequest?
+  messages           BookingMessage[]
+  series             BookingSeries?       @relation(fields: [seriesId], references: [id])
+  seriesId           String?
+  couponRedemption   CouponRedemption?
 
   @@index([customerId, slotStart])
   @@index([workerId, slotStart])
@@ -695,6 +729,80 @@ model Favorite {
   @@map("favorites")
 }
 
+/// A weekly repeat: one booking per week until cancelled. The next instance
+/// is created when the current one completes.
+model BookingSeries {
+  id          String       @id @default(uuid())
+  customerId  String
+  serviceId   String
+  addressId   String?
+  weekday     Int
+  startMinute Int
+  status      SeriesStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  customer    User         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  service     Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  address     Address?     @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  bookings    Booking[]
+
+  @@index([customerId, status])
+  @@map("booking_series")
+}
+
+enum SeriesStatus {
+  ACTIVE
+  CANCELLED
+}
+
+/// Fixed-paisa promo codes. One redemption per booking; amounts never exceed
+/// the job price. Fully audited at creation.
+model Coupon {
+  id              String             @id @default(uuid())
+  code            String             @unique
+  amountPaisa     Int
+  maxUses         Int                @default(100)
+  active          Boolean            @default(true)
+  expiresAt       DateTime?
+  createdByUserId String?
+  createdAt       DateTime           @default(now())
+  redemptions     CouponRedemption[]
+
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id          String   @id @default(uuid())
+  couponId    String
+  bookingId   String   @unique
+  userId      String
+  amountPaisa Int
+  createdAt   DateTime @default(now())
+  coupon      Coupon   @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([couponId])
+  @@index([userId, couponId])
+  @@map("coupon_redemptions")
+}
+
+/// Abandoned checkout: a signed-in customer picked a slot but never booked.
+/// Rows are written by a fire-and-forget beacon; a cron job nudges once.
+model BookingDraft {
+  id        String    @id @default(uuid())
+  userId    String
+  serviceId String
+  slotStart DateTime
+  createdAt DateTime  @default(now())
+  nudgedAt  DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  service   Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, serviceId, slotStart])
+  @@index([nudgedAt, createdAt])
+  @@map("booking_drafts")
+}
+
 /// One verified review per completed booking.
 model Review {
   id         String        @id @default(uuid())
@@ -709,10 +817,41 @@ model Review {
   booking    Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   worker     WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
   customer   User          @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Cascade)
+  photos     ReviewPhoto[]
 
   @@index([workerId, createdAt])
   @@index([status, createdAt])
   @@map("reviews")
+}
+
+/// Photos attached to a customer review. Visible only once the review is
+/// approved; rejected reviews hide their photos too.
+model ReviewPhoto {
+  id          String   @id @default(uuid())
+  reviewId    String
+  storageKey  String
+  contentType String
+  sizeBytes   Int
+  uploadedAt  DateTime @default(now())
+  review      Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId])
+  @@map("review_photos")
+}
+
+/// Booking-scoped pro ↔ customer thread. The office can read everything from
+/// the admin booking page. Rate-limited, text only.
+model BookingMessage {
+  id        String   @id @default(uuid())
+  bookingId String
+  senderId  String
+  body      String
+  createdAt DateTime @default(now())
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  sender    User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, createdAt])
+  @@map("booking_messages")
 }
 
 enum ReviewStatus {

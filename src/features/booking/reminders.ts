@@ -34,7 +34,7 @@ export async function scheduleReminders(input: {
         recipient: input.phone,
         body,
         type: `reminder_${kind}`,
-        dedupeKey: reminderDedupeKey(input.bookingId, kind),
+        dedupeKey: reminderDedupeKey(input.bookingId, kind, input.slotStart),
         sendAfter,
       });
     }

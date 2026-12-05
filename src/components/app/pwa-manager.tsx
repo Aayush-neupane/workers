@@ -43,6 +43,9 @@ export function PwaManager() {
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+    // The dev worker cache is a trap: next dev reuses chunk URLs. A cleanup
+    // component in the root layout unregisters it; never register a new one.
+    if (process.env.NODE_ENV !== "production") return;
 
     // Offline support is an enhancement: registering during load competes with
     // the first paint on a slow connection, so wait for idle.

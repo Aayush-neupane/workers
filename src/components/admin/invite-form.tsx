@@ -6,21 +6,23 @@ import { Card } from "@/components/ui/card";
 import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
-export function InviteForm({ services }: { services: { slug: string; name: string }[] }) {
+export function InviteForm({ categories }: { categories: { slug: string; name: string }[] }) {
   const t = useDict();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [serviceSlug, setServiceSlug] = useState(services[0]?.slug ?? "");
+  const [categorySlug, setCategorySlug] = useState(categories[0]?.slug ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [invite, setInvite] = useState<{ path: string; expiresAt: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [invite, setInvite] = useState<{ code: string; expiresAt: string } | null>(null);
 
   async function submit() {
     setBusy(true);
     setError(null);
-    const result = await postJson<{ path: string; expiresAt: string }>(
+    setCopied(false);
+    const result = await postJson<{ code: string; expiresAt: string }>(
       "/api/v1/admin/workers/invites",
-      { name: name.trim(), phone: phone.trim(), serviceSlug },
+      { name: name.trim(), phone: phone.trim(), categorySlug },
     );
     setBusy(false);
     if (!result.ok) {
@@ -30,6 +32,12 @@ export function InviteForm({ services }: { services: { slug: string; name: strin
     setInvite(result.data);
     setName("");
     setPhone("");
+  }
+
+  async function copy() {
+    if (!invite) return;
+    await navigator.clipboard.writeText(invite.code).catch(() => {});
+    setCopied(true);
   }
 
   return (
@@ -59,18 +67,19 @@ export function InviteForm({ services }: { services: { slug: string; name: strin
       </label>
 
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">{t.admin.proService}</span>
+        <span className="text-caption text-muted">{t.admin.proCategory}</span>
         <select
-          value={serviceSlug}
-          onChange={(event) => setServiceSlug(event.target.value)}
+          value={categorySlug}
+          onChange={(event) => setCategorySlug(event.target.value)}
           className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
         >
-          {services.map((service) => (
-            <option key={service.slug} value={service.slug}>
-              {service.name}
+          {categories.map((category) => (
+            <option key={category.slug} value={category.slug}>
+              {category.name}
             </option>
           ))}
         </select>
+        <span className="text-caption text-muted">{t.admin.proCategoryHint}</span>
       </label>
 
       {error ? (
@@ -80,11 +89,13 @@ export function InviteForm({ services }: { services: { slug: string; name: strin
       ) : null}
 
       {invite ? (
-        <div className="flex flex-col gap-1 rounded-control bg-surface-2 p-3">
+        <div className="flex flex-col gap-2 rounded-control bg-surface-2 p-3">
           <p className="text-body-sm text-ink">{t.admin.inviteSent}</p>
-          <a href={invite.path} className="break-all text-body-sm text-ink-2 underline underline-offset-4">
-            {t.admin.inviteLink}: {invite.path}
-          </a>
+          <p className="font-mono text-[28px] leading-none tracking-[0.18em] text-ink">{invite.code}</p>
+          <p className="text-caption text-muted">{t.admin.inviteCodeHint}</p>
+          <Button size="sm" variant="secondary" onClick={() => void copy()}>
+            {copied ? t.admin.inviteCopied : t.admin.inviteCopy}
+          </Button>
         </div>
       ) : null}
 

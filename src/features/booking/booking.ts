@@ -9,8 +9,9 @@ import { getAdminSettings } from "@/features/admin/settings";
 import { canReviewBooking } from "@/features/reviews/reviews";
 import { createLogger } from "@/lib/logger";
 import { nepalDateKey } from "@/lib/time";
-import { generateCompletionCode, hashCompletionCode, requestFingerprint, verifyCompletionCode } from "./code";
+import { generateCompletionCode, hashCompletionCode, openCompletionCode, requestFingerprint, sealCompletionCode, verifyCompletionCode } from "./code";
 import { offerNext } from "./dispatch";
+import { notifyUser } from "@/features/notifications/notifications";
 import {
   smsBookingRequested,
   smsCompleted,
@@ -19,7 +20,15 @@ import {
 } from "./notify";
 import { assertTransition, canTransition, customerMayCancel, type WorkerStatusAction, WORKER_STATUS_ACTIONS } from "./state";
 import { cancelWindowStart, customerCancelBlocked } from "./cancel-policy.ts";
-import { cancelReminders } from "./reminders";
+import { cancelReminders, scheduleReminders } from "./reminders";
+import { cancelSlaAlarm, scheduleSlaAlarm } from "./sla";
+import { limiter } from "@/lib/rate-limit";
+import { redeemableCoupon } from "@/features/admin/coupons";
+import { remainingCommissionPaisa } from "@/features/payments/refund";
+import { maybeCreateNextInstance } from "./series";
+import { milestoneHit } from "@/features/worker/tiers";
+import { MAX_REVIEW_PHOTOS, reviewPhotosVisible } from "@/features/reviews/photo-rules";
+import { toPhotoViews, type ReviewPhotoView } from "@/features/reviews/photos";
 import { resolveBookableSlot } from "./slots";
 import { canReschedule as bookingCanReschedule } from "./reschedule-rules";
 import {
@@ -44,7 +53,7 @@ const bookingInclude = {
   },
   events: { orderBy: { createdAt: "asc" as const } },
   address: { select: { label: true, street: true, landmark: true, ward: true } },
-  review: { select: { rating: true, text: true, createdAt: true, status: true } },
+  review: { select: { id: true, rating: true, text: true, createdAt: true, status: true, photos: { select: { id: true, storageKey: true } } } },
   rescheduleRequests: {
     where: { status: "PENDING" as const },
     orderBy: { createdAt: "desc" as const },
@@ -74,7 +83,9 @@ export type BookingView = {
   finalPaisa: number | null;
   paymentMethod: string;
   paymentStatus: string;
+  canRevealCode: boolean;
   canCancel: boolean;
+  seriesId: string | null;
   worker: {
     id: string;
     name: string;
@@ -84,7 +95,15 @@ export type BookingView = {
   } | null;
   service: { slug: string; name: string; durationMinutes: number };
   events: { type: BookingEventType; note: string | null; createdAt: string }[];
-  review: { rating: number; text: string; createdAt: string; status: "PENDING" | "APPROVED" | "REJECTED" } | null;
+  review: {
+    id: string;
+    rating: number;
+    text: string;
+    createdAt: string;
+    status: "PENDING" | "APPROVED" | "REJECTED";
+    photos: ReviewPhotoView[];
+    canAddPhoto: boolean;
+  } | null;
   canReview: boolean;
   reschedule: {
     requestId: string;
@@ -114,7 +133,12 @@ function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin"
     finalPaisa: row.finalPaisa,
     paymentMethod: row.paymentMethod,
     paymentStatus: row.paymentStatus,
+    canRevealCode:
+      viewer.role === "customer" &&
+      row.status === "AWAITING_CONFIRMATION" &&
+      Boolean(row.completionCodeEnc),
     canCancel: viewer.role === "customer" && customerMayCancel(row.status),
+    seriesId: row.seriesId,
     worker: row.worker
       ? {
           id: row.worker.id,
@@ -132,10 +156,17 @@ function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin"
     })),
     review: row.review
       ? {
+          id: row.review.id,
           rating: row.review.rating,
           text: row.review.text,
           createdAt: row.review.createdAt.toISOString(),
           status: row.review.status,
+          photos:
+            viewer.role === "customer" || reviewPhotosVisible(row.review.status)
+              ? toPhotoViews(row.review.photos)
+              : [],
+          canAddPhoto:
+            viewer.role === "customer" && row.review.photos.length < MAX_REVIEW_PHOTOS,
         }
       : null,
     canReview:
@@ -213,8 +244,6 @@ export type CreatedBooking = {
   bookingId: string;
   bookingNo: string;
   status: BookingStatus;
-  /** Shown once, then only ever stored as a hash. */
-  completionCode: string;
   discountPaisa: number;
 };
 
@@ -243,6 +272,8 @@ export async function createBooking(input: {
     customerNote: input.payload.customerNote ?? "",
     paymentMethod: input.payload.paymentMethod,
     useRewards: input.payload.useRewards ? "1" : "0",
+    requestedWorkerId: input.payload.requestedWorkerId ?? "",
+    couponCode: input.payload.couponCode ?? "",
   });
 
   const existingKey = await prisma.idempotencyKey.findUnique({
@@ -264,7 +295,13 @@ export async function createBooking(input: {
     }),
     prisma.service.findFirst({
       where: { slug: input.payload.serviceSlug, isActive: true },
-      select: { id: true, name: true, basePricePaisa: true, category: { select: { commissionBps: true } } },
+      select: {
+        id: true,
+        name: true,
+        basePricePaisa: true,
+        pricingModel: true,
+        category: { select: { commissionBps: true } },
+      },
     }),
   ]);
 
@@ -274,6 +311,30 @@ export async function createBooking(input: {
     });
   }
   if (!service) throw new AppError("NOT_FOUND", "That service does not exist.", 404);
+  if (service.pricingModel === "INSPECTION_QUOTE" || service.pricingModel === "CUSTOM_QUOTE") {
+    throw new AppError("VALIDATION", "This service is quoted. Request a quote instead.", 422, {
+      serviceSlug: ["This service needs a quote."],
+    });
+  }
+
+  let requestedWorkerId: string | null = null;
+  if (input.payload.requestedWorkerId) {
+    const requested = await prisma.workerProfile.findFirst({
+      where: {
+        id: input.payload.requestedWorkerId,
+        isActive: true,
+        verificationState: "VERIFIED",
+        services: { some: { serviceId: service.id } },
+      },
+      select: { id: true, userId: true },
+    });
+    if (!requested || requested.userId === input.actor.userId) {
+      throw new AppError("VALIDATION", "That pro cannot take this job. Choose another or no preference.", 422, {
+        requestedWorkerId: ["That pro is not available for this service."],
+      });
+    }
+    requestedWorkerId = requested.id;
+  }
 
   const slotStart = new Date(input.payload.slotStart);
   const slot = resolveBookableSlot(slotStart, new Date());
@@ -282,7 +343,7 @@ export async function createBooking(input: {
   }
   const slotEnd = slot.end;
   const completionCode = generateCompletionCode();
-  const commissionBps = service.category.commissionBps ?? 1500;
+  const commissionBps = service.category.commissionBps ?? settings.commissionBps;
 
   let created: { id: string; bookingNo: string; status: BookingStatus; discountPaisa: number };
 
@@ -304,6 +365,8 @@ export async function createBooking(input: {
           commissionBps,
           paymentMethod: input.payload.paymentMethod,
           completionCodeHash: hashCompletionCode(completionCode),
+          completionCodeEnc: sealCompletionCode(completionCode),
+          requestedWorkerId,
           customerNote: input.payload.customerNote ?? "",
           events: {
             create: [
@@ -319,16 +382,38 @@ export async function createBooking(input: {
         bookingId: booking.id,
         bookingNo: booking.bookingNo,
         status: booking.status,
-        completionCode,
         discountPaisa: 0,
       };
 
-      if (input.payload.useRewards) {
-        response.discountPaisa = await redeemRewardsAtCheckout(tx, {
+      // Coupon first, then rewards on what is left, so the two never add past
+      // the price. Both checks and writes stay in this transaction.
+      if (input.payload.couponCode) {
+        const coupon = await redeemableCoupon({
+          tx,
+          code: input.payload.couponCode,
           userId: input.actor.userId,
-          bookingId: booking.id,
           pricePaisa: service.basePricePaisa,
         });
+        response.discountPaisa = coupon.amountPaisa;
+        await tx.couponRedemption.create({
+          data: {
+            couponId: coupon.couponId,
+            bookingId: booking.id,
+            userId: input.actor.userId,
+            amountPaisa: coupon.amountPaisa,
+          },
+        });
+      }
+
+      if (input.payload.useRewards) {
+        response.discountPaisa += await redeemRewardsAtCheckout(tx, {
+          userId: input.actor.userId,
+          bookingId: booking.id,
+          pricePaisa: service.basePricePaisa - response.discountPaisa,
+        });
+      }
+
+      if (response.discountPaisa > 0) {
         await tx.booking.update({
           where: { id: booking.id },
           data: { discountPaisa: response.discountPaisa },
@@ -369,6 +454,8 @@ export async function createBooking(input: {
     logger.error("dispatch.failed", { bookingId: created.id, error });
   }
 
+  await scheduleSlaAlarm({ bookingId: created.id, bookingNo: created.bookingNo, ward: address.ward });
+
   await smsBookingRequested({
     userId: input.actor.userId,
     phone: address.contactPhone,
@@ -377,14 +464,12 @@ export async function createBooking(input: {
     serviceName: service.name,
     slotStart,
     slotEnd,
-    code: completionCode,
   });
 
   return {
     bookingId: created.id,
     bookingNo: created.bookingNo,
     status: created.status,
-    completionCode,
     discountPaisa: created.discountPaisa,
   };
 }
@@ -447,9 +532,25 @@ export async function cancelBooking(input: {
   const prisma = getPrisma();
 
   await prisma.$transaction(async (tx) => {
+    // Lock first, so a webhook cannot change payment state under this read.
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM bookings WHERE id = ${input.bookingId} FOR UPDATE
+    `;
+    if (!locked[0]) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
     const booking = await tx.booking.findUnique({
       where: { id: input.bookingId },
-      select: { id: true, customerId: true, status: true, bookingNo: true },
+      select: {
+        id: true,
+        customerId: true,
+        status: true,
+        bookingNo: true,
+        paymentMethod: true,
+        paymentStatus: true,
+        ledger: {
+          select: { id: true, workerId: true, commissionPaisa: true, isSettled: true },
+        },
+        adjustments: { select: { amountPaisa: true } },
+      },
     });
     if (!booking) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
 
@@ -487,18 +588,50 @@ export async function cancelBooking(input: {
       where: { bookingId: booking.id, status: "OFFERED" },
       data: { status: "EXPIRED", respondedAt: now },
     });
+    const onlinePaid =
+      booking.paymentMethod !== "CASH" &&
+      ["PAID", "PARTIALLY_REFUNDED"].includes(booking.paymentStatus);
     await tx.bookingEvent.create({
       data: {
         bookingId: booking.id,
         type: "CANCELLED",
         actorUserId: input.userId,
-        note: input.reason,
+        note: onlinePaid
+          ? `${input.reason} — the online payment stays refundable in the office`
+          : input.reason,
       },
     });
     await returnRedeemedPoints(tx, {
       userId: booking.customerId,
       bookingId: booking.id,
     });
+
+    // Cancel does not move money. It does close any open commission so the
+    // office cannot settle revenue for a job that was cancelled.
+    if (booking.ledger && !booking.ledger.isSettled) {
+      const adjustmentPaisa = booking.adjustments.reduce(
+        (sum, adjustment) => sum + adjustment.amountPaisa,
+        0,
+      );
+      const reversal = remainingCommissionPaisa(
+        booking.ledger.commissionPaisa,
+        adjustmentPaisa,
+      );
+      if (reversal > 0) {
+        await tx.commissionAdjustment.create({
+          data: {
+            workerId: booking.ledger.workerId,
+            bookingId: booking.id,
+            amountPaisa: -reversal,
+            reason: `Booking cancelled: ${input.reason}`,
+          },
+        });
+        await tx.commissionLedger.update({
+          where: { id: booking.ledger.id },
+          data: { isSettled: true, settledAt: new Date() },
+        });
+      }
+    }
     if (isAdmin) {
       await writeAudit(tx, {
         actorUserId: input.userId,
@@ -511,6 +644,7 @@ export async function cancelBooking(input: {
   });
 
   await cancelReminders(input.bookingId);
+  await cancelSlaAlarm(input.bookingId);
 }
 
 /** Worker moves the job along: en route → started → finished. */
@@ -531,9 +665,12 @@ export async function advanceWorkerStatus(input: {
   return prisma.$transaction(async (tx) => {
     const worker = await tx.workerProfile.findUnique({
       where: { userId: input.workerUserId },
-      select: { id: true, displayName: true },
+      select: { id: true, displayName: true, isActive: true },
     });
     if (!worker) throw new AppError("FORBIDDEN", "Only pros can update a job.", 403);
+    if (!worker.isActive) {
+      throw new AppError("FORBIDDEN", "Your pro account is suspended. Contact the office.", 403);
+    }
 
     const booking = await tx.booking.findFirst({
       where: { id: input.bookingId, workerId: worker.id },
@@ -576,6 +713,117 @@ export async function advanceWorkerStatus(input: {
   });
 }
 
+/** The pro asks for a fresh code; only the customer can reveal it in the app. */
+export async function requestCompletionCode(input: {
+  bookingId: string;
+  workerUserId: string;
+}): Promise<void> {
+  const prisma = getPrisma();
+
+  const result = await prisma.$transaction(async (tx) => {
+    const worker = await tx.workerProfile.findUnique({
+      where: { userId: input.workerUserId },
+      select: { id: true, isActive: true },
+    });
+    if (!worker) throw new AppError("FORBIDDEN", "Only pros can request a code.", 403);
+    if (!worker.isActive) {
+      throw new AppError("FORBIDDEN", "Your pro account is suspended. Contact the office.", 403);
+    }
+
+    const limited = limiter.check(
+      `completion-request:${worker.id}:${input.bookingId}`,
+      5,
+      60 * 60_000,
+    );
+    if (!limited.allowed) {
+      throw new AppError("RATE_LIMITED", "Too many code requests. Try again later.", 429);
+    }
+
+    const booking = await tx.booking.findFirst({
+      where: { id: input.bookingId, workerId: worker.id },
+      select: {
+        id: true,
+        bookingNo: true,
+        status: true,
+        completionCodeEnc: true,
+        customer: { select: { id: true } },
+      },
+    });
+    if (!booking) throw new AppError("NOT_FOUND", "That job does not exist.", 404);
+    if (booking.status !== "AWAITING_CONFIRMATION") {
+      throw new AppError("CONFLICT", "Finish the job before asking for a completion code.", 409);
+    }
+
+    // Only mint a new code when the customer has already revealed the old one.
+    // Otherwise a request would silently invalidate the code on their screen.
+    const code = booking.completionCodeEnc ? null : generateCompletionCode();
+    await tx.booking.update({
+      where: { id: booking.id },
+      data: code
+        ? {
+            completionCodeHash: hashCompletionCode(code),
+            completionCodeEnc: sealCompletionCode(code),
+            codeRequestedAt: new Date(),
+            codeRevealedAt: null,
+          }
+        : { codeRequestedAt: new Date() },
+    });
+    await tx.bookingEvent.create({
+      data: {
+        bookingId: booking.id,
+        type: "CODE_REQUESTED",
+        actorUserId: input.workerUserId,
+      },
+    });
+
+    return { bookingId: booking.id, bookingNo: booking.bookingNo, customerId: booking.customer.id };
+  });
+
+  await notifyUser({
+    userId: result.customerId,
+    type: "completion_code",
+    title: "Your completion code is ready",
+    body: `Open ${result.bookingNo} to show the code and finish the job.`,
+    href: `/bookings/${result.bookingId}`,
+    bookingId: result.bookingId,
+  });
+}
+
+/** Reveals the current code once. After this the stored copy is destroyed. */
+export async function revealCompletionCode(input: {
+  bookingId: string;
+  customerId: string;
+}): Promise<{ code: string }> {
+  return getPrisma().$transaction(async (tx) => {
+    const booking = await tx.booking.findFirst({
+      where: { id: input.bookingId, customerId: input.customerId },
+      select: {
+        id: true,
+        status: true,
+        completionCodeEnc: true,
+      },
+    });
+    if (!booking) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
+    if (booking.status !== "AWAITING_CONFIRMATION") {
+      throw new AppError("CONFLICT", "There is no code to show for this job yet.", 409);
+    }
+    if (!booking.completionCodeEnc) {
+      throw new AppError(
+        "CONFLICT",
+        "This code was already shown. Ask the pro to send a new one.",
+        409,
+      );
+    }
+
+    const code = openCompletionCode(booking.completionCodeEnc);
+    await tx.booking.update({
+      where: { id: booking.id },
+      data: { codeRevealedAt: new Date(), completionCodeEnc: null },
+    });
+    return { code };
+  });
+}
+
 /** Correct code completes the job; a wrong one stays open and is recorded. */
 export async function completeBooking(input: {
   bookingId: string;
@@ -583,13 +831,24 @@ export async function completeBooking(input: {
   code: string;
 }): Promise<void> {
   const prisma = getPrisma();
+  const attempts = limiter.check(
+    `completion:${input.workerUserId}:${input.bookingId}`,
+    10,
+    10 * 60_000,
+  );
+  if (!attempts.allowed) {
+    throw new AppError("RATE_LIMITED", "Too many code attempts. Wait a few minutes.", 429);
+  }
 
   const result = await prisma.$transaction(async (tx) => {
     const worker = await tx.workerProfile.findUnique({
       where: { userId: input.workerUserId },
-      select: { id: true },
+      select: { id: true, userId: true, isActive: true },
     });
     if (!worker) throw new AppError("FORBIDDEN", "Only pros can complete a job.", 403);
+    if (!worker.isActive) {
+      throw new AppError("FORBIDDEN", "Your pro account is suspended. Contact the office.", 403);
+    }
 
     const booking = await tx.booking.findFirst({
       where: { id: input.bookingId, workerId: worker.id },
@@ -615,6 +874,8 @@ export async function completeBooking(input: {
     }
 
     if (!verifyCompletionCode(input.code, booking.completionCodeHash)) {
+      // Return an error marker instead of throwing: a throw would roll back the
+      // event and leave no record of the failed attempt.
       await tx.bookingEvent.create({
         data: {
           bookingId: booking.id,
@@ -623,27 +884,33 @@ export async function completeBooking(input: {
           note: "Wrong completion code",
         },
       });
-      throw new AppError("VALIDATION", "That code is not correct. Ask the customer to read it again.", 422, {
-        code: ["That code is not correct."],
-      });
+      return { rejected: true } as const;
     }
 
     assertTransition(booking.status, "COMPLETED");
+    // Loyalty discounts are platform-funded, so the final charge and
+    // commission both follow the net price.
+    const netPaisa = Math.max(0, booking.estimatePaisa - booking.discountPaisa);
     await tx.booking.update({
       where: { id: booking.id },
-      data: { status: "COMPLETED", completedAt: new Date() },
+      data: {
+        status: "COMPLETED",
+        completedAt: new Date(),
+        finalPaisa: netPaisa,
+        completionCodeHash: null,
+        completionCodeEnc: null,
+      },
     });
     await tx.bookingEvent.create({
       data: { bookingId: booking.id, type: "COMPLETED", actorUserId: input.workerUserId },
     });
-    await tx.workerProfile.update({
+    const finished = await tx.workerProfile.update({
       where: { id: worker.id },
       data: { completedJobs: { increment: 1 } },
+      select: { completedJobs: true },
     });
 
     // The commission row is written in the same transaction as COMPLETED.
-    // Loyalty discounts are platform-funded, so commission is on the net price.
-    const netPaisa = Math.max(0, booking.estimatePaisa - booking.discountPaisa);
     await tx.commissionLedger.create({
       data: {
         bookingId: booking.id,
@@ -663,14 +930,28 @@ export async function completeBooking(input: {
       bookingId: booking.id,
     });
 
+    const seriesOutcome = await maybeCreateNextInstance(tx, { bookingId: booking.id });
+
     return {
       bookingNo: booking.bookingNo,
       bookingId: booking.id,
       customerId: booking.customer.id,
       customerPhone: booking.customer.phone,
       paymentMethod: booking.paymentMethod,
+      paymentStatus: booking.paymentStatus,
+      workerUserId: worker.userId,
+      completedJobs: finished.completedJobs,
+      seriesOutcome,
     };
   });
+
+  if ("rejected" in result) {
+    throw new AppError("VALIDATION", "That code is not correct. Ask the customer to read it again.", 422, {
+      code: ["That code is not correct."],
+    });
+  }
+
+  const seriesOutcome = result.seriesOutcome;
 
   await smsCompleted({
     userId: result.customerId,
@@ -678,9 +959,64 @@ export async function completeBooking(input: {
     bookingId: result.bookingId,
     bookingNo: result.bookingNo,
     paymentMethod: result.paymentMethod,
+    paymentStatus: result.paymentStatus,
   });
 
   await cancelReminders(result.bookingId);
+  await cancelSlaAlarm(result.bookingId);
+
+  if (seriesOutcome && "nextBookingId" in seriesOutcome) {
+    try {
+      await offerNext(seriesOutcome.nextBookingId);
+    } catch (error) {
+      logger.error("dispatch.failed", { bookingId: seriesOutcome.nextBookingId, error });
+    }
+    const nextRow = await prisma.booking.findUnique({
+      where: { id: seriesOutcome.nextBookingId },
+      select: {
+        bookingNo: true,
+        ward: true,
+        slotStart: true,
+        slotEnd: true,
+        customer: { select: { phone: true } },
+        service: { select: { name: true } },
+      },
+    });
+    if (nextRow) {
+      await scheduleSlaAlarm({
+        bookingId: seriesOutcome.nextBookingId,
+        bookingNo: nextRow.bookingNo,
+        ward: nextRow.ward,
+      });
+      await scheduleReminders({
+        bookingId: seriesOutcome.nextBookingId,
+        bookingNo: nextRow.bookingNo,
+        serviceName: nextRow.service.name,
+        phone: nextRow.customer.phone,
+        slotStart: nextRow.slotStart,
+        slotEnd: nextRow.slotEnd,
+      });
+    }
+  } else if (seriesOutcome && "ended" in seriesOutcome) {
+    await notifyUser({
+      userId: seriesOutcome.customerId,
+      type: "series_ended",
+      title: "Weekly repeat ended",
+      body: `The next ${seriesOutcome.serviceName} slot no longer fits the schedule. Start a new repeat from any booking.`,
+      href: "/account",
+      bookingId: result.bookingId,
+    });
+  }
+
+  if (milestoneHit(result.completedJobs)) {
+    await notifyUser({
+      userId: result.workerUserId,
+      type: "milestone",
+      title: `${result.completedJobs} jobs done — thank you`,
+      body: `You finished ${result.completedJobs} verified jobs in Damak. Customers see your record on every booking.`,
+      href: "/worker/earnings",
+    });
+  }
 }
 
 export async function notifyAssigned(input: {

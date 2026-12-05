@@ -2,6 +2,7 @@ import "server-only";
 import type { BookingStatus } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { nepalDateKey } from "@/lib/time";
+import { canReviewBooking } from "@/features/reviews/rules";
 import { offerNext } from "@/features/booking/dispatch";
 
 export type WorkerJobView = {
@@ -22,6 +23,7 @@ export type WorkerJobView = {
   offerExpiresAt: string | null;
   offerId: string | null;
   nextAction: "accept" | "en_route" | "start" | "finish" | "complete" | null;
+  canRequestReview: boolean;
 };
 
 function commissionOf(estimatePaisa: number, commissionBps: number): number {
@@ -60,7 +62,10 @@ const eventSelect = {
   addressText: true,
   customerNote: true,
   estimatePaisa: true,
+  discountPaisa: true,
   commissionBps: true,
+  completedAt: true,
+  review: { select: { id: true } },
   service: { select: { name: true, slug: true } },
   customer: { select: { phone: true } },
 } as const;
@@ -159,11 +164,18 @@ function toJobView(job: {
   addressText: string;
   customerNote: string;
   estimatePaisa: number;
+  discountPaisa: number;
   commissionBps: number;
+  completedAt: Date | null;
+  review: { id: string } | null;
   service: { name: string; slug: string };
   customer: { phone: string };
 }): WorkerJobView {
-  const commissionPaisa = commissionOf(job.estimatePaisa, job.commissionBps);
+  // Loyalty discounts are platform-funded; commission follows the net price.
+  const commissionPaisa = commissionOf(
+    Math.max(0, job.estimatePaisa - job.discountPaisa),
+    job.commissionBps,
+  );
   const accepted = job.status !== "AWAITING_WORKER";
 
   return {
@@ -188,6 +200,11 @@ function toJobView(job: {
     offerExpiresAt: null,
     offerId: null,
     nextAction: nextActionFor(job.status),
+    canRequestReview: canReviewBooking({
+      status: job.status,
+      completedAt: job.completedAt,
+      hasReview: Boolean(job.review),
+    }),
   };
 }
 

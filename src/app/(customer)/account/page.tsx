@@ -5,6 +5,7 @@ import { DeleteAddressButton } from "@/components/app/delete-address-button";
 import { DevAccess } from "@/components/app/dev-access";
 import { ProfileForm } from "@/components/app/profile-form";
 import { SignOutButton } from "@/components/app/sign-out-button";
+import { SeriesManager } from "@/components/booking/series-manager";
 import { PortalPageHero } from "@/components/portal/portal-page-hero";
 import { RewardsPanel } from "@/components/rewards/rewards-panel";
 import { Badge } from "@/components/ui/badge";
@@ -14,13 +15,15 @@ import { getAdminSettings } from "@/features/admin/settings";
 import { listAddresses } from "@/features/auth/addresses";
 import { getProfile } from "@/features/auth/profile";
 import { getActor } from "@/features/auth/session";
+import { listSeries } from "@/features/booking/series";
+import { listFavorites } from "@/features/favorites/favorites";
 import {
   getReferralSummary,
   getRewardBalance,
   listRewardTransactions,
 } from "@/features/rewards/rewards";
-import { listFavorites } from "@/features/favorites/favorites";
 import { dict } from "@/i18n/server";
+import { brand } from "@/config/brand";
 import { maskPhone } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -61,33 +64,49 @@ export default async function AccountPage() {
 
   const settings = await getAdminSettings();
   const rewardsOn = settings.featureFlags.rewards;
-  const balance = rewardsOn ? await getRewardBalance(actor.userId) : 0;
-  const transactions = rewardsOn ? await listRewardTransactions(actor.userId) : [];
-  const referral = rewardsOn ? await getReferralSummary(actor.userId) : null;
-  const favorites = await listFavorites(actor.userId);
+  const [balance, transactions, referral, favorites, series] = await Promise.all([
+    rewardsOn ? getRewardBalance(actor.userId) : Promise.resolve(0),
+    rewardsOn ? listRewardTransactions(actor.userId) : Promise.resolve([]),
+    rewardsOn ? getReferralSummary(actor.userId) : Promise.resolve(null),
+    listFavorites(actor.userId),
+    listSeries(actor.userId),
+  ]);
+
+  const initial = (profile.name.trim().charAt(0) || t.portal.roleCustomer.charAt(0)).toUpperCase();
 
   return (
     <div className="flex flex-col">
       <PortalPageHero
         eyebrow={t.portal.customerEyebrow}
         title={t.account.heading}
-        body={`${t.account.phoneLabel}: ${maskPhone(profile.phone)}`}
+        body={t.account.body}
+        meta={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="info">{t.portal.roleCustomer}</Badge>
+            <span className="font-mono text-[12px] text-muted">{maskPhone(profile.phone)}</span>
+          </div>
+        }
         actions={<SignOutButton />}
       />
 
       <div className="container-page py-8">
-        <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
-          <div className="flex min-w-0 flex-col gap-6">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-8">
             <Card className="flex flex-col gap-4 p-4 md:p-5">
-              <h2 className="font-display text-[20px] font-semibold text-ink">
-                {t.account.detailsTitle}
-              </h2>
+              <div>
+                <h2 className="font-display text-[20px] font-semibold text-ink">
+                  {t.account.detailsTitle}
+                </h2>
+                <p className="mt-0.5 text-caption text-muted">
+                  Your name appears on every booking and receipt.
+                </p>
+              </div>
               <ProfileForm name={profile.name} email={profile.email} />
             </Card>
 
             <section className="flex flex-col gap-3" id="addresses">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <h2 className="font-display text-[22px] font-semibold text-ink">
+                <h2 className="font-display text-[24px] font-semibold text-ink">
                   {t.account.addressesTitle}
                 </h2>
                 <span className="mono-label text-muted">{addresses.length} saved</span>
@@ -96,27 +115,46 @@ export default async function AccountPage() {
               {addresses.length === 0 ? (
                 <p className="text-body-sm text-ink-2">{t.account.addressesEmpty}</p>
               ) : (
-                <ul className="flex flex-col gap-3">
+                <ul className="grid gap-3 sm:grid-cols-2">
                   {addresses.map((address) => (
-                    <li key={address.id}>
-                      <Card className="flex flex-col gap-2 p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-display text-[18px] font-semibold text-ink">
-                            {address.label}
-                          </p>
+                    <li key={address.id} className="flex">
+                      <Card className="flex h-full w-full flex-col gap-3 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brick-100 text-brick-600">
+                              <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth={1.7}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                                className="size-4"
+                              >
+                                <path d="M12 21s6-5.2 6-10a6 6 0 1 0-12 0c0 4.8 6 10 6 10Z" />
+                                <circle cx="12" cy="11" r="2" />
+                              </svg>
+                            </span>
+                            <p className="truncate font-display text-[18px] font-semibold text-ink">
+                              {address.label}
+                            </p>
+                          </div>
                           {address.isDefault ? (
                             <Badge tone="success">{t.account.defaultBadge}</Badge>
                           ) : null}
                         </div>
-                        <p className="text-body-sm text-ink-2">
-                          Ward {address.ward}, {address.street}
-                          {address.landmark ? ` — ${address.landmark}` : ""}
-                        </p>
-                        <p className="text-caption text-muted">
-                          {address.contactName} ·{" "}
-                          <span className="font-mono">{maskPhone(address.contactPhone)}</span>
-                        </p>
-                        <div className="pt-1">
+                        <div className="flex flex-col gap-0.5 text-body-sm text-ink-2">
+                          <p>
+                            Ward {address.ward}, {address.street}
+                          </p>
+                          {address.landmark ? <p>{address.landmark}</p> : null}
+                        </div>
+                        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-caption text-muted">
+                          <span>
+                            {address.contactName} ·{" "}
+                            <span className="font-mono">{maskPhone(address.contactPhone)}</span>
+                          </span>
                           <DeleteAddressButton id={address.id} />
                         </div>
                       </Card>
@@ -125,26 +163,42 @@ export default async function AccountPage() {
                 </ul>
               )}
 
-              <Card className="flex flex-col gap-4 p-4 md:p-5">
-                <h3 className="font-display text-[18px] font-semibold text-ink">
-                  {t.address.addTitle}
-                </h3>
-                <AddressForm />
+              <Card flush className="overflow-hidden">
+                <details className="group" open={addresses.length === 0}>
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 md:px-5 [&::-webkit-details-marker]:hidden">
+                    <span className="font-display text-[18px] font-semibold text-ink">
+                      {t.address.addTitle}
+                    </span>
+                    <span className="flex size-8 items-center justify-center rounded-full border border-line bg-surface-2 text-[18px] leading-none text-ink-2 transition-transform duration-[var(--motion-fast)] group-open:rotate-45">
+                      +
+                    </span>
+                  </summary>
+                  <div className="border-t border-line p-4 md:p-5">
+                    <AddressForm wards={settings.wards} />
+                  </div>
+                </details>
               </Card>
             </section>
 
+            <SeriesManager series={series} />
+
             <section className="flex flex-col gap-3">
-              <h2 className="font-display text-[22px] font-semibold text-ink">
-                {t.favorites.title}
-              </h2>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <h2 className="font-display text-[24px] font-semibold text-ink">
+                  {t.favorites.title}
+                </h2>
+                {favorites.length > 0 ? (
+                  <span className="mono-label text-muted">{favorites.length} saved</span>
+                ) : null}
+              </div>
               {favorites.length === 0 ? (
-                <p className="text-body-sm text-ink-2">{t.favorites.empty}</p>
+                <p className="max-w-[50ch] text-body-sm text-ink-2">{t.favorites.empty}</p>
               ) : (
-                <ul className="flex flex-col gap-3">
+                <ul className="grid gap-3 sm:grid-cols-2">
                   {favorites.map((pro) => (
-                    <li key={pro.workerId}>
-                      <Card className="flex flex-col gap-2 p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                    <li key={pro.workerId} className="flex">
+                      <Card className="flex h-full w-full flex-col gap-3 p-4">
+                        <div className="flex items-start justify-between gap-2">
                           <p className="font-display text-[18px] font-semibold text-ink">
                             {pro.name}
                           </p>
@@ -155,7 +209,7 @@ export default async function AccountPage() {
                           ) : null}
                         </div>
                         {pro.services.length > 0 ? (
-                          <div className="flex gap-2">
+                          <div className="mt-auto">
                             <Link
                               href={`/services/${pro.services[0]?.slug}`}
                               prefetch={false}
@@ -176,6 +230,26 @@ export default async function AccountPage() {
           </div>
 
           <aside className="flex flex-col gap-4 lg:sticky lg:top-24" id="rewards">
+            <Card className="flex flex-col gap-4 p-5">
+              <div className="flex items-center gap-3">
+                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-900 font-display text-[20px] font-semibold text-brick-300">
+                  {initial}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-display text-[20px] font-semibold text-ink">
+                    {profile.name || t.account.nameEmpty}
+                  </p>
+                  <p className="font-mono text-[12px] text-muted">{maskPhone(profile.phone)}</p>
+                </div>
+              </div>
+              <div className="flex flex-col border-t border-line pt-1">
+                <AccountLink href="/bookings" label={t.bookings.heading} />
+                <AccountLink href="/receipts" label={t.receipts.title} />
+                {rewardsOn ? <AccountLink href="/rewards" label={t.rewards.title} /> : null}
+                <AccountLink href="/support" label={t.support.title} />
+              </div>
+            </Card>
+
             {rewardsOn ? (
               <>
                 <RewardsPanel balance={balance} referral={referral} transactions={transactions} />
@@ -188,21 +262,43 @@ export default async function AccountPage() {
               </>
             ) : null}
 
-            <Card className="flex flex-col gap-2 p-4">
-              <h3 className="font-display text-[18px] font-semibold text-ink">{t.portal.support}</h3>
-              <p className="text-body-sm text-ink-2">
-                Office help with a booking, address or payment.
-              </p>
-              <Link
-                href="/support"
-                className="inline-flex min-h-11 items-center text-body-sm font-medium text-brand-700 underline underline-offset-4"
+            <Card className="flex flex-col gap-2 p-5">
+              <p className="mono-label text-muted">{t.footer.phoneLabel}</p>
+              <a
+                href={`tel:+977${brand.supportPhone}`}
+                className="inline-flex min-h-11 items-center font-display text-[22px] font-semibold text-ink"
               >
-                Open support
-              </Link>
+                {brand.supportPhone}
+              </a>
+              <p className="text-caption text-muted">{t.footer.hours}</p>
+              <p className="text-caption text-muted">{t.footer.area}</p>
             </Card>
           </aside>
         </div>
       </div>
     </div>
+  );
+}
+
+function AccountLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link
+      href={href as never}
+      className="group flex min-h-11 items-center justify-between gap-3 border-b border-line/70 py-1 text-[13.5px] font-medium text-ink last:border-b-0"
+    >
+      {label}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className="size-4 text-muted transition-transform duration-[var(--motion-fast)] group-hover:translate-x-0.5"
+      >
+        <path d="M4 12h15m0 0-5-5m5 5-5 5" />
+      </svg>
+    </Link>
   );
 }

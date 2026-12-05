@@ -18,11 +18,11 @@ export async function POST(request: Request) {
       adminUserId: actor.userId,
       name: parsed.data.name,
       phone: parsed.data.phone,
-      serviceSlug: parsed.data.serviceSlug,
+      categorySlug: parsed.data.categorySlug,
     });
 
     return ok(
-      { path: invite.path, expiresAt: invite.expiresAt.toISOString() },
+      { code: invite.code, expiresAt: invite.expiresAt.toISOString() },
       { status: 201 },
     );
   } catch (error) {

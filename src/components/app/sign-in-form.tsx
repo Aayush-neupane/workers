@@ -3,13 +3,14 @@
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { normalizePhone } from "@/features/auth/phone";
+import { isOfficeRoles } from "@/features/auth/cookies";
 import { postJson } from "@/lib/client-api";
 import { useDict } from "@/i18n/client";
 
 const CONSENT_VERSION = "2026-12-01";
 const RESEND_SECONDS = 60;
 
-type Step = "phone" | "code";
+type Step = "phone" | "code" | "mfa";
 
 export function SignInForm({ next = "/account" }: { next?: string }) {
   const t = useDict();
@@ -20,6 +21,8 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaTicket, setMfaTicket] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +68,11 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
     setFieldErrors({});
     setBusy(true);
 
-    const result = await postJson<{ user: { id: string } }>("/api/v1/auth/otp/verify", {
+    const result = await postJson<{
+      user?: { id: string; roles: string[] };
+      mfaRequired?: boolean;
+      mfaTicket?: string;
+    }>("/api/v1/auth/otp/verify", {
       phone,
       code,
       channel: "web",
@@ -78,13 +85,41 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
       return;
     }
 
+    if (result.data.mfaRequired) {
+      setMfaTicket(result.data.mfaTicket ?? "");
+      setCode("");
+      setStep("mfa");
+      setBusy(false);
+      setNotice(null);
+      return;
+    }
+
+    await finishSignIn(result.data.user?.roles ?? []);
+  }
+
+  async function finishSignIn(roles: string[]) {
     // Consent is recorded separately; a failure here must not block sign-in.
     await postJson("/api/v1/consent", { kind: "TERMS", version: CONSENT_VERSION, granted: true });
     await postJson("/api/v1/consent", { kind: "PRIVACY", version: CONSENT_VERSION, granted: true });
 
     setBusy(false);
-    router.replace(next as never);
+    router.replace((isOfficeRoles(roles) ? "/admin" : next) as never);
     router.refresh();
+  }
+
+  async function verifyMfa() {
+    setError(null);
+    setBusy(true);
+    const result = await postJson<{ user: { id: string; roles: string[] } }>(
+      "/api/v1/auth/mfa/verify",
+      { ticket: mfaTicket, token: mfaCode, channel: "web" },
+    );
+    if (!result.ok) {
+      setBusy(false);
+      setError(result.message);
+      return;
+    }
+    await finishSignIn(result.data.user.roles ?? []);
   }
 
   return (
@@ -129,7 +164,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
             {busy ? "Sending…" : t.auth.sendCode}
           </button>
         </form>
-      ) : (
+      ) : step === "code" ? (
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -184,6 +219,40 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
             className="min-h-11 self-start text-body-sm text-muted underline underline-offset-4"
           >
             {t.auth.changeNumber}
+          </button>
+        </form>
+      ) : (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void verifyMfa();
+          }}
+        >
+          <div className="flex flex-col gap-2">
+            <label htmlFor={`${codeId}-mfa`} className="text-body-sm font-medium text-ink">
+              {t.auth.mfaTitle}
+            </label>
+            <p className="text-body-sm text-ink-2">{t.auth.mfaIntro}</p>
+            <input
+              id={`${codeId}-mfa`}
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={mfaCode}
+              onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ""))}
+              aria-invalid={Boolean(error)}
+              className="min-h-13 w-full rounded-control border border-control-line bg-surface px-4 font-mono text-[20px] tracking-[0.3em] text-ink"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={busy || mfaCode.length !== 6}
+            className="min-h-12 rounded-control bg-brand-700 px-6 text-body font-medium text-white disabled:opacity-60"
+          >
+            {busy ? "Checking…" : t.auth.verifyCode}
           </button>
         </form>
       )}

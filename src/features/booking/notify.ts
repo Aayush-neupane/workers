@@ -14,7 +14,6 @@ export async function smsBookingRequested(input: {
   serviceName: string;
   slotStart: Date;
   slotEnd: Date;
-  code: string;
 }): Promise<void> {
   await notifyUser({
     userId: input.userId,
@@ -25,7 +24,7 @@ export async function smsBookingRequested(input: {
     bookingId: input.bookingId,
     sms: {
       phone: input.phone,
-      body: `Sajilo Damak: ${input.bookingNo} for ${input.serviceName} on ${formatSlotRange(input.slotStart, input.slotEnd)}. Finding your pro. Your completion code is ${input.code}. Share it only after the work is done.`,
+      body: `Sajilo Damak: ${input.bookingNo} for ${input.serviceName} on ${formatSlotRange(input.slotStart, input.slotEnd)}. Finding your pro. Your completion code is in the app.`,
     },
   });
 }
@@ -78,8 +77,9 @@ export async function smsCompleted(input: {
   bookingId: string;
   bookingNo: string;
   paymentMethod?: string;
+  paymentStatus?: string;
 }): Promise<void> {
-  const paidOnline = input.paymentMethod && input.paymentMethod !== "CASH";
+  const paidOnline = input.paymentMethod !== "CASH" && input.paymentStatus === "PAID";
   await notifyUser({
     userId: input.userId,
     type: "completed",

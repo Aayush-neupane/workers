@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AdminForbidden } from "@/components/admin/admin-forbidden";
 import { AssignWorkerForm } from "@/components/admin/assign-worker-form";
 import { BookingOfficeActions } from "@/components/admin/booking-office-actions";
+import { MessageThread } from "@/components/booking/message-thread";
 import { RefundPaymentForm } from "@/components/admin/refund-payment-form";
 import { RescheduleDecision } from "@/components/admin/reschedule-decision";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -16,6 +17,7 @@ import {
   listAssignableWorkers,
 } from "@/features/admin/bookings";
 import { pageActor } from "@/features/admin/guard";
+import { getAdminSettings } from "@/features/admin/settings";
 import { can } from "@/features/admin/permissions";
 import { canTransition } from "@/features/booking/state";
 import { dict } from "@/i18n/server";
@@ -45,7 +47,7 @@ export default async function AdminBookingDetailPage({
   if (!actor) return <AdminForbidden title={t.admin.bookingsTitle} />;
 
   const { id } = await params;
-  const booking = await getAdminBooking(id);
+  const [booking, settings] = await Promise.all([getAdminBooking(id), getAdminSettings()]);
   if (!booking) notFound();
 
   const canAssign = can(actor.roles, "bookings.assign") && booking.status === "AWAITING_WORKER";
@@ -95,7 +97,7 @@ export default async function AdminBookingDetailPage({
               <Row label={t.admin.detailAddress}>
                 {booking.addressText}{" "}
                 <a
-                  href={directionsUrl(booking.addressText)}
+                  href={directionsUrl(booking.addressText, settings.city.name)}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex min-h-11 items-center text-body-sm font-medium text-brand-700 underline underline-offset-4"
@@ -150,6 +152,20 @@ export default async function AdminBookingDetailPage({
                 ))}
               </ol>
             )}
+          </Card>
+
+          <Card className="flex flex-col gap-3">
+            <h2 className="font-display text-heading text-ink">{t.booking.messagesTitle}</h2>
+            <MessageThread
+              bookingId={booking.id}
+              summary={{
+                title: t.booking.chatAmount,
+                lines: [
+                  `${formatNpr(booking.estimatePaisa)} · ${booking.paymentMethod} · ${booking.paymentStatus.toLowerCase()}`,
+                ],
+                href: { path: `/admin/bookings/${booking.id}`, label: booking.bookingNo },
+              }}
+            />
           </Card>
 
           <div className="grid gap-4 md:grid-cols-2">

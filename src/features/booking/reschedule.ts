@@ -7,6 +7,7 @@ import { writeAudit } from "@/lib/audit";
 import { formatSlotRange } from "@/lib/time";
 import { notifyUser } from "@/features/notifications/notifications";
 import { cancelReminders, scheduleReminders } from "./reminders";
+import { cancelSlaAlarm, scheduleSlaAlarm } from "./sla";
 import { canReschedule } from "./reschedule-rules";
 import { resolveBookableSlot } from "./slots";
 
@@ -208,6 +209,7 @@ export async function decideReschedule(input: {
         select: {
           id: true,
           bookingNo: true,
+          ward: true,
           customerId: true,
           workerId: true,
           worker: { select: { userId: true } },
@@ -265,6 +267,12 @@ export async function decideReschedule(input: {
     ]);
 
     await cancelReminders(request.booking.id);
+    await cancelSlaAlarm(request.booking.id);
+    await scheduleSlaAlarm({
+      bookingId: request.booking.id,
+      bookingNo: request.booking.bookingNo,
+      ward: request.booking.ward,
+    });
     await scheduleReminders({
       bookingId: request.booking.id,
       bookingNo: request.booking.bookingNo,

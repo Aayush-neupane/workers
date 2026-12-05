@@ -3,15 +3,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { HeroSearch } from "@/components/app/hero-search";
 import { CategoryShowcase } from "@/components/marketing/category-showcase";
-import { CtaBand } from "@/components/marketing/cta-band";
-import { ExploreProjects } from "@/components/marketing/explore-projects";
-import { AppPromo } from "@/components/marketing/app-promo";
 import { HeroCarousel } from "@/components/marketing/hero-carousel";
+import { FestivalBand } from "@/components/marketing/festival-band";
+import { CtaBand } from "@/components/marketing/cta-band";
+import { AppPromo } from "@/components/marketing/app-promo";
+import { HowItWorksBand } from "@/components/marketing/how-it-works-band";
+import { PriceMenu } from "@/components/marketing/price-menu";
 import { Reveal } from "@/components/marketing/reveal";
+import { TrustRail } from "@/components/marketing/trust-rail";
+import { Rating } from "@/components/ui/rating";
+import { getAdminSettings } from "@/features/admin/settings";
 import { brand } from "@/config/brand";
-import { categoryPhoto, categoryPhotos, photos, servicePhoto } from "@/config/photos";
+import { photos, servicePhoto } from "@/config/photos";
 import { searchServices, type CatalogService } from "@/features/catalog/catalog";
-import { localBusinessJsonLd } from "@/features/catalog/json-ld";
+import { jsonLdHtml, localBusinessJsonLd } from "@/features/catalog/json-ld";
 import { getPublicReviewSummary } from "@/features/reviews/reviews";
 import { fill } from "@/i18n/en";
 import { dict } from "@/i18n/server";
@@ -25,20 +30,18 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-const WARDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-
-const resourceImages = [photos.resourcePrices, photos.resourceBooking, photos.resourceAnswers];
-
 export default async function HomePage() {
   const t = await dict();
-  const [services, reviews] = await Promise.all([
+  const [services, reviews, settings] = await Promise.all([
     searchServices({ limit: 50 }),
     getPublicReviewSummary(3),
+    getAdminSettings(),
   ]);
+  const wards = settings.wards;
 
   const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
-  const serviceCount = services.length;
-  const heroService = services.find((service) => service.pricingModel === "FIXED") ?? services[0];
+  const heroService =
+    services.find((service) => service.pricingModel === "FIXED") ?? services[0] ?? null;
   const rating = reviews.average;
   const reviewCount = reviews.count;
 
@@ -62,38 +65,23 @@ export default async function HomePage() {
     })),
   }));
 
-  const exploreGroups = t.home.exploreGroups.map((group, index) => {
-    const groupServices = group.categories.flatMap((slug) => byCategory.get(slug) ?? []);
-    const featureImage = [categoryPhotos.cleaning, photos.projectRefresh, categoryPhotos.carpentry][index];
-
-    return {
-      title: group.title,
-      feature: {
-        image: featureImage ?? categoryPhoto(group.categories[0]),
-        eyebrow: group.title,
-        title: t.home.exploreFeatureTitle,
-        action: fill(t.home.exploreFeatureAction, { category: group.title.toLowerCase() }),
-        href: `/services?category=${group.categories[0]}`,
-      },
-      cards: groupServices.slice(0, 3).map((service) => ({
-        name: service.name,
-        price: priceLabel(service.pricingModel, service.basePricePaisa),
-        image: servicePhoto(service.slug, service.category.slug),
-        href: `/services/${service.slug}`,
-      })),
-    };
-  });
+  const priceServices = services
+    .filter(
+      (service) =>
+        service.pricingModel !== "INSPECTION_QUOTE" && service.pricingModel !== "CUSTOM_QUOTE",
+    )
+    .slice(0, 8);
 
   const paintingService = services.find((service) => service.category.slug === "painting");
   const cleaningService =
-    services.find((service) => service.slug === "2bhk-deep-clean") ??
+    services.find((service) => service.slug === "two-bhk-deep-clean") ??
     services.find((service) => service.category.slug === "cleaning");
 
   const heroSlides = [
     {
       service: heroService,
       image: photos.hero,
-      alt: "A warm living room with a sofa, wooden floor and a floor lamp",
+      alt: t.home.heroImageAlt,
     },
     {
       service: paintingService,
@@ -124,41 +112,23 @@ export default async function HomePage() {
     <div className="flex flex-col">
       <script
         type="application/ld+json"
-        // Structured data only; no user input is interpolated.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd(origin)) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(localBusinessJsonLd(origin)) }}
       />
 
       <section className="relative border-b border-line">
         <HeroCarousel slides={heroSlides} />
 
-        <div className="relative md:flex md:min-h-[740px] md:items-center">
+        <div className="hero-stage relative md:flex md:items-center">
           <div className="container-marketing py-7 md:py-20">
             <div className="stagger flex max-w-[590px] flex-col gap-5">
-              <h1 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.04em] text-ink md:text-[48px] md:leading-[1.05] md:text-white">
+              <h1 className="text-[36px] leading-[1.06] font-semibold tracking-[-0.045em] text-ink md:text-[52px] md:leading-[1.02] md:text-white">
                 {t.home.headline}
               </h1>
-              <p className="max-w-[46ch] text-[16px] leading-[24px] text-ink-2 md:text-[17px] md:leading-[26px] md:text-white/85">
+              <p className="max-w-[46ch] text-[16px] leading-[25px] text-ink-2 md:text-[17px] md:leading-[27px] md:text-white/85">
                 {t.home.subhead}
               </p>
 
               <HeroSearch />
-
-              <p className="flex items-center gap-2 text-[12px] text-muted md:text-white/70">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.7}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                  className="size-4"
-                >
-                  <rect x="5" y="10" width="14" height="10" rx="2" />
-                  <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-                </svg>
-                {t.home.heroTrust}
-              </p>
 
               <dl className="flex flex-wrap gap-x-8 gap-y-3 md:gap-x-10">
                 {rating !== null && reviewCount > 0 ? (
@@ -174,10 +144,10 @@ export default async function HomePage() {
                     </dd>
                   </div>
                 ) : (
-                  <Stat value={String(serviceCount)} label={t.home.stats.services} />
+                  <Stat value={String(services.length)} label={t.home.stats.services} light />
                 )}
-                <Stat value={String(WARDS.length)} label={t.home.stats.wards} />
-                <Stat value={String(showcaseCategories.length)} label={t.home.stats.categories} />
+                <Stat value={String(wards.length)} label={t.home.stats.wards} light />
+                <Stat value={String(showcaseCategories.length)} label={t.home.stats.categories} light />
               </dl>
             </div>
           </div>
@@ -203,52 +173,54 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <TrustRail />
+
       <div id="categories" className="scroll-mt-24">
+        <FestivalBand t={t} />
         <CategoryShowcase categories={showcaseCategories} />
       </div>
 
-      <ExploreProjects groups={exploreGroups} />
+      <PriceMenu services={priceServices} />
+
+      <HowItWorksBand />
 
       <section className="section-lazy border-b border-line bg-paper">
-        <div className="container-marketing section-pad grid gap-8 md:grid-cols-[1.02fr_0.98fr] md:items-center md:gap-12">
-          <Reveal>
-            <div className="relative aspect-[4/3] overflow-hidden rounded-card bg-surface-2 md:aspect-[4/5]">
-              <Image
-                src={photos.forPros}
-                alt="Local pros repairing and finishing a home"
-                fill
-                sizes="(max-width: 767px) 100vw, 460px"
-                className="object-cover"
-              />
-              <span className="absolute top-4 left-4 inline-flex min-h-9 items-center gap-1.5 rounded-pill bg-surface/95 px-3 text-[12px] font-semibold text-ink shadow-sm">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                  className="size-4 text-success"
-                >
-                  <path d="m5 12 4 4 10-10" />
-                </svg>
-                Document-checked
-              </span>
+        <div className="container-marketing section-pad grid gap-8 md:grid-cols-[0.95fr_1.05fr] md:items-center md:gap-14">
+          <Reveal variant="image">
+            <div className="rounded-[1.6rem] border border-line bg-surface-2/65 p-1.5">
+              <div className="photo-frame relative aspect-[4/5] overflow-hidden bg-surface-2">
+                <Image
+                  src={photos.forPros}
+                  alt="Local pros repairing and finishing a home"
+                  fill
+                  sizes="(max-width: 767px) 100vw, 460px"
+                  className="object-cover"
+                />
+                <span className="absolute top-4 left-4 inline-flex min-h-9 items-center gap-1.5 rounded-pill bg-surface/95 px-3 text-[12px] font-semibold text-ink shadow-sm">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="size-4 text-success"
+                  >
+                    <path d="m5 12 4 4 10-10" />
+                  </svg>
+                  Document-checked
+                </span>
+              </div>
             </div>
           </Reveal>
 
           <div className="flex flex-col gap-5">
             <Reveal>
-              <p className="text-[11px] font-semibold tracking-[0.08em] text-brick-600 uppercase">
-                {t.home.proofsEyebrow}
-              </p>
-              <h2 className="mt-2 max-w-[20ch] text-[30px] leading-[1.12] font-semibold tracking-[-0.03em] text-ink md:text-[40px]">
+              <h2 className="max-w-[18ch] text-[34px] leading-[1.06] font-semibold tracking-[-0.04em] text-ink md:text-[48px]">
                 {t.home.proofsTitle}
               </h2>
-              <p className="mt-2 max-w-[50ch] text-body text-ink-2">
-                {t.home.proofsIntro}
-              </p>
+              <p className="mt-2 max-w-[50ch] text-body text-ink-2">{t.home.proofsIntro}</p>
             </Reveal>
 
             <Reveal delay={120}>
@@ -259,8 +231,8 @@ export default async function HomePage() {
                       <ProofIcon index={index} />
                     </span>
                     <span className="flex flex-col gap-0.5">
-                      <span className="text-[16px] font-semibold text-ink">{proof.title}</span>
-                      <span className="text-[14px] leading-[21px] text-ink-2">{proof.body}</span>
+                      <span className="text-[15px] font-semibold text-ink">{proof.title}</span>
+                      <span className="text-[13px] leading-[20px] text-ink-2">{proof.body}</span>
                     </span>
                   </li>
                 ))}
@@ -271,7 +243,7 @@ export default async function HomePage() {
               <Link
                 href="/how-it-works"
                 prefetch={false}
-                className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[15px] font-medium text-brick-600 underline underline-offset-4"
+                className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[14px] font-semibold text-brick-600 underline underline-offset-4"
               >
                 {t.home.bookInstead.how}
                 <svg
@@ -292,97 +264,140 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="section-lazy border-b border-line bg-surface-2/70">
-        <div className="container-marketing section-pad flex flex-col gap-6 md:gap-8">
-          <Reveal>
-            <div className="flex flex-col items-center gap-2 text-center">
-              <h2 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
-                {t.home.resourcesTitle}
-              </h2>
-              <p className="max-w-[52ch] text-body text-ink-2">{t.home.resourcesIntro}</p>
+      {reviews.reviews.length > 0 ? (
+        <section className="section-lazy border-b border-line bg-surface-2/65">
+          <div className="container-marketing section-pad flex flex-col gap-6">
+            <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+              <div>
+                <h2 className="text-[34px] leading-[1.06] font-semibold tracking-[-0.04em] text-ink md:text-[48px]">
+                  {t.home.reviewsTitle}
+                </h2>
+                <p className="mt-2 text-body text-ink-2">{t.home.reviewsBody}</p>
+              </div>
+              <Rating value={rating} count={reviewCount} />
+            </div>
+
+            <ul className="grid gap-4 md:grid-cols-3">
+              {reviews.reviews.map((review) => (
+                <li
+                  key={`${review.serviceSlug}-${review.createdAt}`}
+                  className="flex flex-col gap-3 rounded-sheet border border-line bg-surface p-5"
+                >
+                  <span aria-hidden="true" className="text-[34px] leading-none text-brick-300">
+                    “
+                  </span>
+                  <p className="text-[15px] leading-[24px] text-ink-2">{review.text}</p>
+                  <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3">
+                    <Link
+                      href={`/services/${review.serviceSlug}` as never}
+                      className="text-[12px] font-semibold text-ink underline underline-offset-4"
+                    >
+                      {review.serviceName}
+                    </Link>
+                    <span className="text-[12px] text-gold" aria-label={`${review.rating} out of 5`}>
+                      {"★".repeat(review.rating)}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+
+      <section className="section-lazy border-b border-line bg-paper">
+        <div className="container-marketing section-pad grid gap-8 md:grid-cols-[1.05fr_0.95fr] md:items-center md:gap-14">
+          <div className="flex flex-col gap-4">
+            <h2 className="max-w-[16ch] text-[34px] leading-[1.06] font-semibold tracking-[-0.04em] text-ink md:text-[48px]">
+              {t.home.officeTitle}
+            </h2>
+            <p className="max-w-[50ch] text-body text-ink-2">{t.home.officeBody}</p>
+
+            <div className="flex flex-wrap gap-x-6 gap-y-3 text-[14px] text-ink-2">
+              <a
+                href={`tel:+977${brand.supportPhone}`}
+                className="inline-flex min-h-11 items-center gap-2 font-semibold text-ink underline underline-offset-4"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.7}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className="size-4 text-brick-600"
+                >
+                  <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />
+                </svg>
+                {t.home.officeCall} · {brand.supportPhone}
+              </a>
+              <span className="inline-flex min-h-11 items-center gap-2">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.7}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className="size-4 text-brick-600"
+                >
+                  <circle cx="12" cy="12" r="8" />
+                  <path d="M12 8v4l2.5 2" />
+                </svg>
+                {t.home.officeHours}
+              </span>
+            </div>
+
+            <ul className="flex max-w-[520px] flex-wrap gap-1.5 pt-1">
+              {wards.map((ward) => (
+                <li
+                  key={ward}
+                  className="flex h-9 min-w-11 items-center justify-center rounded-card border border-line bg-surface px-2 font-mono text-[12px] text-ink-2"
+                >
+                  {String(ward).padStart(2, "0")}
+                  <span className="sr-only"> Ward {ward}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[12px] text-muted">{t.home.areaNote}</p>
+
+            <Link
+              href="/contact"
+              prefetch={false}
+              className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[14px] font-semibold text-brick-600 underline underline-offset-4"
+            >
+              {t.home.officeLink}
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="size-4"
+              >
+                <path d="M4 12h15m0 0-5-5m5 5-5 5" />
+              </svg>
+            </Link>
+          </div>
+
+          <Reveal variant="image">
+            <div className="rounded-[1.6rem] border border-line bg-surface-2/65 p-1.5">
+              <div className="photo-frame relative aspect-[4/3] overflow-hidden bg-surface-2 md:aspect-[4/5]">
+                <Image
+                  src={photos.about}
+                  alt="A street in Damak"
+                  fill
+                  sizes="(max-width: 767px) 100vw, 460px"
+                  className="object-cover"
+                />
+              </div>
             </div>
           </Reveal>
-
-          <ul className="grid gap-3 md:grid-cols-3">
-            {t.home.resources.map((item, index) => (
-              <li key={item.href} className="flex">
-                <Reveal className="flex w-full" delay={index * 70}>
-                  <Link
-                    href={item.href as never}
-                    prefetch={false}
-                    className="group relative flex w-full overflow-hidden rounded-card"
-                  >
-                    <div className="relative aspect-[4/3] w-full">
-                      <Image
-                        src={resourceImages[index] ?? photos.resourceAnswers}
-                        alt=""
-                        fill
-                        sizes="(max-width: 767px) 100vw, 310px"
-                        className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/35 to-brand-900/5"
-                      />
-                      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-5 text-white">
-                        <p className="text-[19px] font-semibold">{item.title}</p>
-                        <p className="text-[14px] leading-[20px] text-white/80">{item.body}</p>
-                        <span className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-medium">
-                          {item.action}
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth={1.8}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                            className="size-4"
-                          >
-                            <path d="M4 12h15m0 0-5-5m5 5-5 5" />
-                          </svg>
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                </Reveal>
-              </li>
-            ))}
-          </ul>
         </div>
-      </section>
-
-      <section className="section-lazy relative overflow-hidden border-b border-line bg-paper">
-        <div
-          aria-hidden="true"
-          className="absolute top-0 right-0 h-full w-[88%] bg-brick-100 md:w-[58%]"
-          style={{ clipPath: "polygon(16% 0, 100% 0, 100% 100%, 0 100%)" }}
-        />
-        <Reveal className="container-marketing section-pad relative flex flex-col items-center gap-4 text-center">
-          <h2 className="max-w-[22ch] text-[30px] leading-[1.12] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
-            {t.home.areaTitle}
-          </h2>
-          <p className="max-w-[54ch] text-body text-ink-2">{t.home.areaBody}</p>
-          <ul className="mt-2 flex max-w-[540px] flex-wrap justify-center gap-2">
-            {WARDS.map((ward) => (
-              <li
-                key={ward}
-                className="flex h-11 min-w-14 items-center justify-center rounded-card border border-line bg-surface px-3 text-[15px] font-medium tabular text-ink-2"
-              >
-                {String(ward).padStart(2, "0")}
-                <span className="sr-only"> Ward {ward}</span>
-              </li>
-            ))}
-          </ul>
-          <Link
-            href="/services"
-            prefetch={false}
-            className="mt-2 inline-flex min-h-11 items-center text-[15px] font-medium text-brick-600 underline underline-offset-4"
-          >
-            {t.home.ctaAction}
-          </Link>
-          <p className="text-[13px] text-muted">{t.home.wardNote}</p>
-        </Reveal>
       </section>
 
       <AppPromo />
@@ -397,11 +412,25 @@ export default async function HomePage() {
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+function Stat({
+  value,
+  label,
+  light = false,
+}: {
+  value: string;
+  label: string;
+  light?: boolean;
+}) {
   return (
     <div className="flex flex-col-reverse gap-0.5">
-      <dt className="text-[12px] text-muted md:text-white/65">{label}</dt>
-      <dd className="text-[22px] leading-[26px] font-semibold text-ink md:text-white">{value}</dd>
+      <dt className={`text-[12px] text-muted ${light ? "md:text-white/65" : ""}`}>{label}</dt>
+      <dd
+        className={`font-mono text-[22px] leading-[26px] font-medium text-ink ${
+          light ? "md:text-white" : ""
+        }`}
+      >
+        {value}
+      </dd>
     </div>
   );
 }
@@ -410,7 +439,7 @@ function ProofIcon({ index }: { index: number }) {
   const paths = [
     "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0M17 11l2 2 4-4",
     "M12 3.5 5 6.2V11c0 4.3 2.9 7.9 7 9.3 4.1-1.4 7-5 7-9.3V6.2L12 3.5Zm-1 11.5 3.5-3.5",
-    "M4 4h7l9 9-7 7-9-9V4Zm4 4h.01",
+    "M4 7h16v10H4V7Zm3 5h3m5 0h2M8 3v4m8-4v4",
   ];
 
   return (

@@ -5,7 +5,16 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { brand } from "@/config/brand";
 import { useDict } from "@/i18n/client";
-import type { AdminNavItem } from "@/features/admin/navigation";
+import type { AdminNavGroup, AdminNavItem } from "@/features/admin/navigation";
+
+const GROUP_ORDER: AdminNavGroup[] = [
+  "overview",
+  "operations",
+  "people",
+  "money",
+  "catalog",
+  "system",
+];
 
 function isActive(pathname: string, href: string): boolean {
   return href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
@@ -44,32 +53,45 @@ export function AdminShell({
           <p className="mono-label mt-1">{t.admin.shellLabel}</p>
         </div>
         <nav aria-label={t.admin.shellLabel} className="flex-1 overflow-y-auto p-3">
-          <ul className="flex flex-col gap-1">
-            {items.map((item) => {
-              const active = isActive(pathname, item.href);
+          <div className="flex flex-col gap-4">
+            {GROUP_ORDER.map((group) => {
+              const groupItems = items.filter((item) => item.group === group);
+              if (groupItems.length === 0) return null;
               return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href as never}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex min-h-11 items-center rounded-control px-3 text-body-sm ${
-                      active ? "bg-surface-2 font-semibold text-ink" : "text-ink-2"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                </li>
+                <div key={group}>
+                  <p className="mono-label px-3 pb-1 text-muted">{t.admin.navGroups[group]}</p>
+                  <ul className="flex flex-col gap-1">
+                    {groupItems.map((item) => {
+                      const active = isActive(pathname, item.href);
+                      return (
+                        <li key={item.href}>
+                          <Link
+                            href={item.href as never}
+                            aria-current={active ? "page" : undefined}
+                            className={`flex min-h-11 items-center rounded-control px-3 text-body-sm ${
+                              active
+                                ? "bg-brand-900 font-semibold text-brick-300"
+                                : "text-ink-2 hover:bg-surface-2/70 hover:text-ink"
+                            }`}
+                          >
+                            {item.label}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
               );
             })}
-          </ul>
+          </div>
         </nav>
         <div className="border-t border-line p-3">
-          <Link
-            href="/"
+          <a
+            href="/api/v1/preview?enter=1&next=/"
             className="flex min-h-11 items-center rounded-control px-3 text-body-sm text-ink-2 underline underline-offset-4"
           >
             {t.admin.viewSite}
-          </Link>
+          </a>
           {dev ? (
             <a
               href="/dev"
@@ -114,7 +136,9 @@ export function AdminShell({
                         aria-current={active ? "page" : undefined}
                         onClick={() => setOpen(false)}
                         className={`flex min-h-11 items-center rounded-control px-3 text-body-sm ${
-                          active ? "bg-surface-2 font-semibold text-ink" : "text-ink-2"
+                          active
+                            ? "bg-brand-900 font-semibold text-brick-300"
+                            : "text-ink-2 hover:bg-surface-2/70 hover:text-ink"
                         }`}
                       >
                         {item.label}

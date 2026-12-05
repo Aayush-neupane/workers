@@ -31,6 +31,7 @@ export class ResendEmailDriver implements EmailDriver {
   async send(message: EmailMessage): Promise<void> {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       headers: {
         authorization: `Bearer ${this.key}`,
         "content-type": "application/json",

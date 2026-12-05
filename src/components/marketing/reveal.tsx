@@ -11,10 +11,12 @@ export function Reveal({
   children,
   className = "",
   delay = 0,
+  variant = "rise",
 }: {
   children: React.ReactNode;
   className?: string;
   delay?: number;
+  variant?: "rise" | "image";
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -27,13 +29,16 @@ export function Reveal({
     const rect = element.getBoundingClientRect();
     if (rect.top < window.innerHeight * 0.92) return;
 
+    const armed = variant === "image" ? "reveal-image-armed" : "reveal-armed";
+    const shown = variant === "image" ? "reveal-image-in" : "reveal-in";
+
     element.style.setProperty("--reveal-delay", `${delay}ms`);
-    element.classList.add("reveal-armed");
+    element.classList.add(armed);
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          element.classList.add("reveal-in");
+          element.classList.add(shown);
           observer.disconnect();
         }
       },
@@ -42,7 +47,7 @@ export function Reveal({
 
     observer.observe(element);
     return () => observer.disconnect();
-  }, [delay]);
+  }, [delay, variant]);
 
   return (
     <div ref={ref} className={className}>

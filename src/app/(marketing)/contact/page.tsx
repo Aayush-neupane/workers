@@ -5,7 +5,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { brand } from "@/config/brand";
 import { photos } from "@/config/photos";
-import { breadcrumbJsonLd } from "@/features/catalog/json-ld";
+import { breadcrumbJsonLd, jsonLdHtml } from "@/features/catalog/json-ld";
 import { fill } from "@/i18n/en";
 import { dict } from "@/i18n/server";
 
@@ -26,7 +26,7 @@ export default async function ContactPage() {
         type="application/ld+json"
         // Structured data only; no user input is interpolated.
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdHtml(
             breadcrumbJsonLd(
               [
                 { name: "Home", path: "/" },
