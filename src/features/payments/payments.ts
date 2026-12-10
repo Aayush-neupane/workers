@@ -438,7 +438,7 @@ export async function refundPayment(input: {
     bookingId: result.bookingId,
     sms: {
       phone: result.customerPhone,
-      body: `Sajilo Damak: a refund of ${formatNpr(input.amountPaisa)} for ${result.bookingNo} is being processed.`,
+      body: `Sajilo DMK: a refund of ${formatNpr(input.amountPaisa)} for ${result.bookingNo} is being processed.`,
     },
   });
 

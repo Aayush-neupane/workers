@@ -81,7 +81,7 @@ export async function beginMfaSetup(userId: string): Promise<{ secret: string; u
 
   return {
     secret: plainSecret,
-    uri: otpauthUri({ secret: plainSecret, account: `admin:${userId}`, issuer: "Sajilo Damak" }),
+    uri: otpauthUri({ secret: plainSecret, account: `admin:${userId}`, issuer: "Sajilo DMK" }),
   };
 }
 

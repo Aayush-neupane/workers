@@ -1,4 +1,4 @@
-// Sajilo Damak — data model.
+// Sajilo DMK — data model.
 // Money is integer paisa. Financial rows are append-only.
 // M0: settings + live connection. M1: catalog. Workers, auth, bookings and
 // money land in their own milestones.

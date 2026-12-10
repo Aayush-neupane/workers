@@ -1,6 +1,6 @@
 /** Brand name, tagline and public links. A rename edits this one file. */
 export const brand = {
-  name: "Sajilo Damak",
+  name: "Sajilo DMK",
   tagline: "Ramro Sewa, Sajilo Jeevan",
   promise: "Verified pros. Fixed prices. A code you control.",
   shortDescription: "Verified pros in Damak. Fixed prices. Cash on completion.",

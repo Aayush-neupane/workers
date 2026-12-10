@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Help and support",
-  description: "Answers about Sajilo Damak services, bookings, payments, rewards and support.",
+  description: "Answers about Sajilo DMK services, bookings, payments, rewards and support.",
 };
 
 export default async function HelpPage() {

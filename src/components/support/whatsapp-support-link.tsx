@@ -7,7 +7,7 @@ export function WhatsAppSupportLink({ label }: { label: string }) {
   if (!phone) return null;
   return (
     <a
-      href={whatsAppLink(phone, "Namaste, I need help with a Sajilo Damak booking.")}
+      href={whatsAppLink(phone, "Namaste, I need help with a Sajilo DMK booking.")}
       target="_blank"
       rel="noreferrer"
       className={buttonClasses("secondary", "sm") + " w-fit"}

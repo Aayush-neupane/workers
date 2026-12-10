@@ -38,9 +38,9 @@ export async function enqueueOutbox(input: {
 }
 
 function subjectFor(type: string): string {
-  if (type === "completed") return "Your Sajilo Damak receipt";
-  if (type === "support_reply") return "Sajilo Damak support replied";
-  return "Sajilo Damak update";
+  if (type === "completed") return "Your Sajilo DMK receipt";
+  if (type === "support_reply") return "Sajilo DMK support replied";
+  return "Sajilo DMK update";
 }
 
 /** Sends one row now. Retries are left to the cron endpoint. */

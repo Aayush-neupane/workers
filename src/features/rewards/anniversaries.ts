@@ -43,7 +43,7 @@ export async function processAnniversaries(now = new Date()): Promise<{ sent: nu
       await notifyUser({
         userId: row.customerId,
         type: "anniversary",
-        title: "One year with Sajilo Damak",
+        title: "One year with Sajilo DMK",
         body: `A year since your first finished job — ${row._count._all} jobs done. Thank you for trusting Damak pros.`,
         href: "/receipts",
       });

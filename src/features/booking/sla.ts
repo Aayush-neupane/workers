@@ -25,7 +25,7 @@ export async function scheduleSlaAlarm(input: {
     await enqueueOutbox({
       channel: "SMS",
       recipient: brand.supportPhone,
-      body: `Sajilo Damak office: ${input.bookingNo} (Ward ${input.ward}) has no pro after ${SLA_MINUTES / 60}h. Open dispatch.`,
+      body: `Sajilo DMK office: ${input.bookingNo} (Ward ${input.ward}) has no pro after ${SLA_MINUTES / 60}h. Open dispatch.`,
       type: "sla_breach",
       dedupeKey: dedupeKey(input.bookingId),
       sendAfter: new Date(Date.now() + SLA_MINUTES * 60_000),

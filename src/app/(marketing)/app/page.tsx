@@ -11,7 +11,7 @@ import { dict } from "@/i18n/server";
 export const metadata: Metadata = {
   title: "Get the app",
   description:
-    "Install the Sajilo Damak app today on Android or iPhone. Native App Store and Google Play listings are coming.",
+    "Install the Sajilo DMK app today on Android or iPhone. Native App Store and Google Play listings are coming.",
 };
 
 function Steps({ steps }: { steps: readonly string[] }) {

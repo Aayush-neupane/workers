@@ -1,4 +1,4 @@
-/* Sajilo Damak service worker: cached public catalog, offline fallback, push. */
+/* Sajilo DMK service worker: cached public catalog, offline fallback, push. */
 const VERSION = "sajilo-v4";
 const PAGES = `${VERSION}-pages`;
 const ASSETS = `${VERSION}-assets`;
@@ -92,7 +92,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let payload = { title: "Sajilo Damak", body: "You have an update.", href: "/alerts" };
+  let payload = { title: "Sajilo DMK", body: "You have an update.", href: "/alerts" };
   try {
     payload = { ...payload, ...event.data.json() };
   } catch {

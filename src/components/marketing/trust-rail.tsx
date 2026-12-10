@@ -7,7 +7,7 @@ const ICONS = [
   "M8 11V8a4 4 0 0 1 8 0v3m-9 0h10v9H7v-9Zm5 4v2",
 ];
 
-/** The four promises that separate Sajilo Damak from a directory. */
+/** The four promises that separate Sajilo DMK from a directory. */
 export async function TrustRail() {
   const t = await dict();
 

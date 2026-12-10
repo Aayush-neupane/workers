@@ -183,12 +183,12 @@ export async function replyToTicket(input: {
     userId: result.customerId,
     type: "support_reply",
     title: "Support replied",
-    body: "The Sajilo Damak team replied to your ticket. Open Alerts to read it.",
+    body: "The Sajilo DMK team replied to your ticket. Open Alerts to read it.",
     href: "/alerts",
     bookingId: result.bookingId,
     sms: {
       phone: result.customer.phone,
-      body: "Sajilo Damak: our team replied to your support ticket. Open your alerts to read it.",
+      body: "Sajilo DMK: our team replied to your support ticket. Open your alerts to read it.",
     },
     email: true,
   });

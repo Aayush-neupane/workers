@@ -24,7 +24,7 @@ export async function smsBookingRequested(input: {
     bookingId: input.bookingId,
     sms: {
       phone: input.phone,
-      body: `Sajilo Damak: ${input.bookingNo} for ${input.serviceName} on ${formatSlotRange(input.slotStart, input.slotEnd)}. Finding your pro. Your completion code is in the app.`,
+      body: `Sajilo DMK: ${input.bookingNo} for ${input.serviceName} on ${formatSlotRange(input.slotStart, input.slotEnd)}. Finding your pro. Your completion code is in the app.`,
     },
   });
 }
@@ -45,7 +45,7 @@ export async function smsWorkerAssigned(input: {
     bookingId: input.bookingId,
     sms: {
       phone: input.phone,
-      body: `Sajilo Damak: ${input.bookingNo} is confirmed. ${input.workerName} is your pro. You will get an SMS when they are on the way.`,
+      body: `Sajilo DMK: ${input.bookingNo} is confirmed. ${input.workerName} is your pro. You will get an SMS when they are on the way.`,
     },
   });
 }
@@ -66,7 +66,7 @@ export async function smsEnRoute(input: {
     bookingId: input.bookingId,
     sms: {
       phone: input.phone,
-      body: `Sajilo Damak: ${input.workerName} is on the way for ${input.bookingNo}.`,
+      body: `Sajilo DMK: ${input.workerName} is on the way for ${input.bookingNo}.`,
     },
   });
 }
@@ -90,8 +90,8 @@ export async function smsCompleted(input: {
     sms: {
       phone: input.phone,
       body: paidOnline
-        ? `Sajilo Damak: ${input.bookingNo} is complete. The online payment is confirmed. Keep the receipt in your bookings.`
-        : `Sajilo Damak: ${input.bookingNo} is complete. Thank you. Pay the pro in cash and keep the receipt in your bookings.`,
+        ? `Sajilo DMK: ${input.bookingNo} is complete. The online payment is confirmed. Keep the receipt in your bookings.`
+        : `Sajilo DMK: ${input.bookingNo} is complete. Thank you. Pay the pro in cash and keep the receipt in your bookings.`,
     },
     email: true,
   });
@@ -112,7 +112,7 @@ export async function smsEscalated(input: {
     bookingId: input.bookingId,
     sms: {
       phone: input.phone,
-      body: `Sajilo Damak: we are still finding a pro for ${input.bookingNo}. Our team is on it and will call you if it takes longer.`,
+      body: `Sajilo DMK: we are still finding a pro for ${input.bookingNo}. Our team is on it and will call you if it takes longer.`,
     },
   });
 }

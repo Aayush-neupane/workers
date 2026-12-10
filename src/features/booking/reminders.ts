@@ -28,8 +28,8 @@ export async function scheduleReminders(input: {
       if (!sendAfter) continue;
       const body =
         kind === "24h"
-          ? `Sajilo Damak: reminder — ${input.serviceName} (${input.bookingNo}) is booked for ${when}. Call ${brand.supportPhone} to change it.`
-          : `Sajilo Damak: your pro is coming soon for ${input.bookingNo} (${when}). Please be available.`;
+          ? `Sajilo DMK: reminder — ${input.serviceName} (${input.bookingNo}) is booked for ${when}. Call ${brand.supportPhone} to change it.`
+          : `Sajilo DMK: your pro is coming soon for ${input.bookingNo} (${when}). Please be available.`;
       await enqueueOutbox({
         channel: preferredMessageChannel(),
         recipient: input.phone,

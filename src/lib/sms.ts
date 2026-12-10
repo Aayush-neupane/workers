@@ -64,4 +64,4 @@ export function getSmsDriver(): SmsDriver {
 }
 
 export const otpMessage = (code: string) =>
-  `Sajilo Damak: your code is ${code}. It expires in 5 minutes. Do not share it.`;
+  `Sajilo DMK: your code is ${code}. It expires in 5 minutes. Do not share it.`;

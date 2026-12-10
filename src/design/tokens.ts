@@ -1,5 +1,5 @@
 /**
- * Sajilo Damak design tokens — the single source of truth.
+ * Sajilo DMK design tokens — the single source of truth.
  *
  * Platform-neutral: the CSS variables in `src/styles/tokens.css` are
  * generated from this object, and a future React Native app imports the

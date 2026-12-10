@@ -139,7 +139,7 @@ export const en = {
       "Pick a service, choose a time and an address. The office confirms within two hours.",
     ctaAction: "Browse services",
     app: {
-      eyebrow: "The Sajilo Damak app",
+      eyebrow: "The Sajilo DMK app",
       title: "Keep the booking in your pocket.",
       body: "Install the web app to follow the pro, keep your completion code and rebook the same service in one tap.",
       comingSoon: "Coming soon",
@@ -178,7 +178,7 @@ export const en = {
       seeAll: "All services and prices",
       how: "How booking works",
     },
-    whyTitle: "Why customers love Sajilo Damak",
+    whyTitle: "Why customers love Sajilo DMK",
     why: [
       {
         title: "Get to a hire faster",
@@ -302,7 +302,7 @@ export const en = {
   },
 
   forPros: {
-    title: "Earn with Sajilo Damak",
+    title: "Earn with Sajilo DMK",
     intro:
       "Pros are invited by the office, verified before the first job and settled weekly.",
     inviteTitle: "Invite only",
@@ -1352,7 +1352,7 @@ export const en = {
   },
   auth: {
     location: "Damak · Jhapa",
-    signInTitle: "Sign in to Sajilo Damak",
+    signInTitle: "Sign in to Sajilo DMK",
     signInIntro: "One tap with Google. No password to remember.",
     googleButton: "Continue with Google",
     googleNote: "We only use your name and verified email to find your account.",
@@ -1472,7 +1472,7 @@ export const en = {
     offlineBody: "Check your internet and try again. The service catalog is available offline once you have opened it.",
     offlineBack: "Back to home",
     install: "Install the app",
-    installBody: "Add Sajilo Damak to your home screen for faster booking.",
+    installBody: "Add Sajilo DMK to your home screen for faster booking.",
     installed: "The app is installed.",
   },
   support: {
@@ -1637,7 +1637,7 @@ export const en = {
   },
   appPage: {
     title: "Get the app",
-    intro: "Install Sajilo Damak today. Native App Store and Google Play listings follow; the installed app already books, tracks and completes jobs.",
+    intro: "Install Sajilo DMK today. Native App Store and Google Play listings follow; the installed app already books, tracks and completes jobs.",
     installTitle: "Install today",
     installBody: "The install button appears when your browser offers it. Otherwise follow the steps for your phone below — it takes under a minute.",
     installNow: "Install the app",
@@ -1646,13 +1646,13 @@ export const en = {
     androidSteps: [
       "Open this site in Chrome.",
       "Tap the three-dot menu, then “Install app” or “Add to Home screen”.",
-      "Open Sajilo Damak from the home screen and sign in.",
+      "Open Sajilo DMK from the home screen and sign in.",
     ],
     iosTitle: "iPhone (Safari)",
     iosSteps: [
       "Open this site in Safari.",
       "Tap Share, then “Add to Home Screen”.",
-      "Open Sajilo Damak from the home screen and sign in.",
+      "Open Sajilo DMK from the home screen and sign in.",
     ],
     pwaTitle: "What the installed app gives you",
     pwaPoints: [
@@ -1665,7 +1665,7 @@ export const en = {
     updatesCta: "Get launch updates",
   },
   about: {
-    title: "About Sajilo Damak",
+    title: "About Sajilo DMK",
     intro: "Verified local pros, clear prices and a completion code that keeps the customer in control.",
     missionTitle: "Why we exist",
     missionBody: "Finding a reliable plumber, electrician or cleaner in Damak should not depend on a phone tree or guesswork. Sajilo brings vetted pros, fixed prices and a recorded job history into one place.",
@@ -1674,7 +1674,7 @@ export const en = {
     areaTitle: "Where we work",
     areaBody: "Damak, Jhapa — wards 1 to 10. We are adding more wards as verified pros join.",
     contactTitle: "Contact",
-    contactBody: "Sajilo Damak is a DMK Group product. Call 9800000000 or use the support form in the app.",
+    contactBody: "Sajilo DMK is a DMK Group product. Call 9800000000 or use the support form in the app.",
   },
   legal: {
     draftNotice: "Draft for review. This page is not final legal advice and will be replaced before launch.",
@@ -1707,7 +1707,7 @@ export const en = {
       },
     ],
     termsTitle: "Terms of service",
-    termsIntro: "The rules for using Sajilo Damak as a customer or a pro.",
+    termsIntro: "The rules for using Sajilo DMK as a customer or a pro.",
     termsSections: [
       {
         heading: "Using the service",
@@ -1740,7 +1740,7 @@ export const en = {
     ],
   },
   footer: {
-    rights: "Sajilo Damak. A DMK Group product.",
+    rights: "Sajilo DMK. A DMK Group product.",
     tagline: "Verified pros. Fixed prices. A code you control.",
     phoneLabel: "Call the office",
     hours: "Office hours 9:00–18:00",

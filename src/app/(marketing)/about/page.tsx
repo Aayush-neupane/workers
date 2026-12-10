@@ -6,7 +6,7 @@ import { getAdminSettings } from "@/features/admin/settings";
 import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = {
-  title: "About Sajilo Damak",
+  title: "About Sajilo DMK",
   description: "Verified local pros, clear prices and customer-controlled completion in Damak.",
   alternates: { canonical: "/about" },
 };
