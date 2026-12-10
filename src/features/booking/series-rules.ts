@@ -14,8 +14,13 @@ export function nepalWeekdayMinute(date: Date): { weekday: number; startMinute: 
   };
 }
 
-/** Next weekly occurrence strictly after `from`, as a UTC instant. */
-export function nextWeeklySlot(from: Date, weekday: number, startMinute: number): Date {
+/** Next occurrence strictly after `from`, repeating every `intervalWeeks`. */
+export function nextWeeklySlot(
+  from: Date,
+  weekday: number,
+  startMinute: number,
+  intervalWeeks = 1,
+): Date {
   const fromShifted = from.getTime() + NEPAL_OFFSET_MINUTES * 60_000;
   const fromDay = new Date(fromShifted);
   fromDay.setUTCHours(0, 0, 0, 0);
@@ -23,5 +28,7 @@ export function nextWeeklySlot(from: Date, weekday: number, startMinute: number)
   const ahead = (weekday - fromDay.getUTCDay() + 7) % 7;
   let candidate = fromDay.getTime() + ahead * 86_400_000 + startMinute * 60_000;
   if (candidate <= fromShifted) candidate += 7 * 86_400_000;
+  // 2-week and 4-week plans skip whole weeks after the first match.
+  candidate += (intervalWeeks - 1) * 7 * 86_400_000;
   return new Date(candidate - NEPAL_OFFSET_MINUTES * 60_000);
 }

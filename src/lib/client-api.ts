@@ -15,8 +15,8 @@ export async function patchJson<T>(path: string, body: unknown): Promise<ApiResu
   return request<T>(path, "PATCH", body);
 }
 
-export async function deleteJson<T>(path: string): Promise<ApiResult<T>> {
-  return request<T>(path, "DELETE", undefined);
+export async function deleteJson<T>(path: string, body?: unknown): Promise<ApiResult<T>> {
+  return request<T>(path, "DELETE", body);
 }
 
 export async function getJson<T>(path: string): Promise<ApiResult<T>> {

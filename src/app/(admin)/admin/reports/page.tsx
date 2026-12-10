@@ -4,6 +4,8 @@ import { AdminPageHeader } from "@/components/admin/page-header";
 import { Card } from "@/components/ui/card";
 import { pageActor } from "@/features/admin/guard";
 import { getReportsSummary } from "@/features/admin/reports";
+import { getFunnel } from "@/features/analytics/analytics";
+import { rate } from "@/features/analytics/funnel-rules";
 import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = { title: "Reports", robots: { index: false, follow: false } };
@@ -22,7 +24,7 @@ export default async function AdminReportsPage() {
   const actor = await pageActor("reports.view");
   const t = await dict();
   if (!actor) return <AdminForbidden title={t.admin.reportsTitle} />;
-  const report = await getReportsSummary(30);
+  const [report, funnel] = await Promise.all([getReportsSummary(30), getFunnel(30)]);
   const maxStatus = Math.max(1, ...report.byStatus.map((row) => row.count));
   const maxWard = Math.max(1, ...report.byWard.map((row) => row.count));
 
@@ -43,6 +45,51 @@ export default async function AdminReportsPage() {
         <Stat label={t.admin.reportsDisputes} value={String(report.totals.disputed)} />
         <Stat label={t.admin.reportsAvgCompletion} value={hours(report.avgCompletionHours)} />
       </div>
+
+      <Card className="flex flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-heading text-ink">{t.admin.funnelTitle}</h2>
+          <span className="text-caption text-muted">{t.admin.funnelHint}</span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label={t.admin.funnelViews} value={String(funnel.totals.views)} />
+          <Stat label={t.admin.funnelStarts} value={String(funnel.totals.starts)} />
+          <Stat label={t.admin.funnelBookings} value={String(funnel.totals.bookings)} />
+          <Stat label={t.admin.funnelCompleted} value={String(funnel.totals.completed)} />
+        </div>
+        {funnel.rows.length === 0 ? (
+          <p className="text-body-sm text-ink-2">{t.admin.funnelEmpty}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[34rem] text-body-sm">
+              <thead>
+                <tr className="text-left mono-label text-muted">
+                  <th className="py-2 pr-3">{t.admin.funnelService}</th>
+                  <th className="py-2 pr-3">{t.admin.funnelViews}</th>
+                  <th className="py-2 pr-3">{t.admin.funnelStarts}</th>
+                  <th className="py-2 pr-3">{t.admin.funnelBookings}</th>
+                  <th className="py-2 pr-3">{t.admin.funnelCompleted}</th>
+                  <th className="py-2">{t.admin.funnelConverted}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {funnel.rows.map((row) => (
+                  <tr key={row.serviceId}>
+                    <td className="py-2 pr-3 font-medium text-ink">{row.name}</td>
+                    <td className="py-2 pr-3 font-mono tabular text-ink-2">{row.views}</td>
+                    <td className="py-2 pr-3 font-mono tabular text-ink-2">{row.starts}</td>
+                    <td className="py-2 pr-3 font-mono tabular text-ink-2">{row.bookings}</td>
+                    <td className="py-2 pr-3 font-mono tabular text-ink-2">{row.completed}</td>
+                    <td className="py-2 font-mono tabular text-ink-2">
+                      {percent(rate(row.bookings, row.views))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card className="flex flex-col gap-2 p-4">

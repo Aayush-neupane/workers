@@ -152,12 +152,15 @@ export type AdminBookingDetail = {
   customerName: string;
   customerPhone: string;
   worker: { id: string; name: string } | null;
+  company: { name: string; billingMode: "CASH" | "MONTHLY" } | null;
   addressText: string;
   ward: number;
   slotStart: string;
   slotEnd: string;
   customerNote: string;
   estimatePaisa: number;
+  surchargePaisa: number;
+  urgency: "STANDARD" | "SAME_DAY";
   finalPaisa: number | null;
   commissionBps: number;
   paymentMethod: string;
@@ -193,6 +196,13 @@ export type AdminBookingDetail = {
     isSettled: boolean;
     settledAt: string | null;
   } | null;
+  parts: {
+    id: string;
+    name: string;
+    amountPaisa: number;
+    status: "REQUESTED" | "APPROVED" | "DECLINED";
+    createdAt: string;
+  }[];
 };
 
 export async function getAdminBooking(bookingId: string): Promise<AdminBookingDetail | null> {
@@ -209,6 +219,8 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
       slotEnd: true,
       customerNote: true,
       estimatePaisa: true,
+      surchargePaisa: true,
+      urgency: true,
       finalPaisa: true,
       commissionBps: true,
       paymentMethod: true,
@@ -221,7 +233,12 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
       service: { select: { name: true, slug: true, id: true } },
       customer: { select: { name: true, phone: true } },
       worker: { select: { id: true, displayName: true } },
+      company: { select: { name: true, billingMode: true } },
       events: { orderBy: { createdAt: "asc" } },
+      parts: {
+        orderBy: { createdAt: "asc" },
+        select: { id: true, name: true, amountPaisa: true, status: true, createdAt: true },
+      },
       offers: {
         orderBy: { createdAt: "desc" },
         select: {
@@ -289,12 +306,15 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
     customerName: row.customer.name,
     customerPhone: row.customer.phone,
     worker: row.worker ? { id: row.worker.id, name: row.worker.displayName } : null,
+    company: row.company,
     addressText: row.addressText,
     ward: row.ward,
     slotStart: row.slotStart.toISOString(),
     slotEnd: row.slotEnd.toISOString(),
     customerNote: row.customerNote,
     estimatePaisa: row.estimatePaisa,
+    surchargePaisa: row.surchargePaisa,
+    urgency: row.urgency,
     finalPaisa: row.finalPaisa,
     commissionBps: row.commissionBps,
     paymentMethod: row.paymentMethod,
@@ -343,6 +363,13 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
           createdAt: row.rescheduleRequests[0].createdAt.toISOString(),
         }
       : null,
+    parts: row.parts.map((part) => ({
+      id: part.id,
+      name: part.name,
+      amountPaisa: part.amountPaisa,
+      status: part.status,
+      createdAt: part.createdAt.toISOString(),
+    })),
     ledger: row.ledger
       ? {
           commissionPaisa: row.ledger.commissionPaisa,

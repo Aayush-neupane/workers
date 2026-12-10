@@ -5,6 +5,8 @@ export const createBookingSchema = z.object({
   addressId: z.string().uuid("Choose a saved address."),
   /** Optional saved pro the customer asked for; they get the first offer. */
   requestedWorkerId: z.string().uuid("Choose a saved pro.").optional(),
+  /** Optional company account this job is billed to. */
+  companyId: z.string().uuid("Choose a company.").optional(),
   /** Optional festival coupon code. */
   couponCode: z
     .string()
@@ -16,6 +18,8 @@ export const createBookingSchema = z.object({
     .optional(),
   /** ISO instant that must sit on a published two-hour window. */
   slotStart: z.string().datetime({ offset: true }),
+  /** Same-day dispatch adds a 25% surcharge and is only for today's slots. */
+  urgency: z.enum(["STANDARD", "SAME_DAY"]).default("STANDARD"),
   customerNote: z.string().trim().max(300).optional(),
   paymentMethod: z.enum(["CASH", "ESEWA", "KHALTI"]).default("CASH"),
   useRewards: z.boolean().default(false),
@@ -74,6 +78,18 @@ export const draftBeaconSchema = z.object({
 
 export const seriesCreateSchema = z.object({
   bookingId: z.string().uuid("Choose a booking to repeat."),
+  /** 1, 2 or 4 weeks between visits. */
+  intervalWeeks: z.union([z.literal(1), z.literal(2), z.literal(4)]).default(1),
+});
+
+export const partRequestSchema = z.object({
+  name: z.string().trim().min(2, "Name the part.").max(80),
+  amountPaisa: z.number().int().positive("Enter a price above zero.").max(10_000_000),
+});
+
+export const partDecisionSchema = z.object({
+  partId: z.string().uuid(),
+  action: z.enum(["approve", "decline"]),
 });
 
 export const assignBookingSchema = z.object({

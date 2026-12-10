@@ -11,6 +11,8 @@ type Favorite = {
   services: { slug: string }[];
 };
 
+type ProOption = { workerId: string; name: string; ratingAvg: number | null };
+
 /**
  * Saved pros offering this service. Hidden until favorites load and only
  * when at least one matches; "no preference" stays the default.
@@ -19,26 +21,39 @@ export function PreferredProPicker({
   serviceSlug,
   value,
   onChange,
+  initialPro,
 }: {
   serviceSlug: string;
   value: string | null;
   onChange: (workerId: string | null) => void;
+  initialPro?: { workerId: string; name: string; ratingAvg: number | null } | null;
 }) {
   const t = useDict();
-  const [options, setOptions] = useState<Favorite[] | null>(null);
+  const [options, setOptions] = useState<ProOption[] | null>(initialPro ? [initialPro] : null);
 
   useEffect(() => {
     let cancelled = false;
     void getJson<{ favorites: Favorite[] }>("/api/v1/favorites")
       .then((result) => {
         if (cancelled || !result.ok) return;
-        setOptions(result.data.favorites.filter((favorite) => favorite.services.some((service) => service.slug === serviceSlug)));
+        const saved = result.data.favorites
+          .filter((favorite) => favorite.services.some((service) => service.slug === serviceSlug))
+          .map((favorite) => ({
+            workerId: favorite.workerId,
+            name: favorite.name,
+            ratingAvg: favorite.ratingAvg,
+          }));
+        setOptions(
+          initialPro && !saved.some((favorite) => favorite.workerId === initialPro.workerId)
+            ? [initialPro, ...saved]
+            : saved,
+        );
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [serviceSlug]);
+  }, [serviceSlug, initialPro]);
 
   if (!options || options.length === 0) return null;
 

@@ -2,6 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/db";
 import { getEmailDriver } from "@/lib/email";
 import { getSmsDriver } from "@/lib/sms";
+import { getWhatsAppDriver, templateFor } from "@/lib/whatsapp";
 import { createLogger } from "@/lib/logger";
 
 const logger = createLogger();
@@ -9,7 +10,7 @@ const logger = createLogger();
 const MAX_ATTEMPTS = 3;
 const BACKOFF_MINUTES = [1, 5, 15];
 
-export type OutboxChannel = "SMS" | "EMAIL";
+export type OutboxChannel = "SMS" | "EMAIL" | "WHATSAPP";
 
 export async function enqueueOutbox(input: {
   channel: OutboxChannel;
@@ -64,6 +65,14 @@ export async function attemptOutbox(id: string): Promise<boolean> {
         subject: subjectFor(row.type),
         text: row.body,
       });
+    } else if (row.channel === "WHATSAPP") {
+      const template = templateFor();
+      await getWhatsAppDriver().send({
+        to: row.recipient,
+        body: row.body,
+        templateName: template.name,
+        templateLang: template.lang,
+      });
     } else {
       await getSmsDriver().send({ to: row.recipient, body: row.body });
     }
@@ -84,6 +93,21 @@ export async function attemptOutbox(id: string): Promise<boolean> {
       },
     });
     logger.warn("outbox.send_failed", { channel: row.channel, attempts: row.attempts });
+    // A permanently failed WhatsApp message still reaches the customer by SMS.
+    if (permanent && row.channel === "WHATSAPP") {
+      try {
+        const fallbackId = await enqueueOutbox({
+          channel: "SMS",
+          recipient: row.recipient,
+          body: row.body,
+          type: row.type,
+          dedupeKey: `whatsapp-sms:${id}`,
+        });
+        await attemptOutbox(fallbackId);
+      } catch {
+        logger.warn("outbox.whatsapp_fallback_failed", { type: row.type });
+      }
+    }
     return false;
   }
 }

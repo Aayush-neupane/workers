@@ -20,6 +20,7 @@ export type SeriesView = {
   serviceSlug: string;
   addressLabel: string;
   weekday: string;
+  intervalWeeks: number;
   createdAt: string;
 };
 
@@ -33,6 +34,7 @@ export async function listSeries(userId: string): Promise<SeriesView[]> {
       id: true,
       status: true,
       weekday: true,
+      intervalWeeks: true,
       createdAt: true,
       service: { select: { name: true, slug: true } },
       address: { select: { label: true } },
@@ -45,6 +47,7 @@ export async function listSeries(userId: string): Promise<SeriesView[]> {
     serviceSlug: row.service.slug,
     addressLabel: row.address?.label ?? "—",
     weekday: WEEKDAYS[row.weekday] ?? "",
+    intervalWeeks: row.intervalWeeks,
     createdAt: row.createdAt.toISOString(),
   }));
 }
@@ -56,6 +59,7 @@ export async function listSeries(userId: string): Promise<SeriesView[]> {
 export async function createSeriesFromBooking(input: {
   userId: string;
   bookingId: string;
+  intervalWeeks?: number;
 }): Promise<{ seriesId: string }> {
   const prisma = getPrisma();
   const booking = await prisma.booking.findFirst({
@@ -83,6 +87,7 @@ export async function createSeriesFromBooking(input: {
       addressId: booking.addressId,
       weekday,
       startMinute,
+      intervalWeeks: input.intervalWeeks ?? 1,
     },
     select: { id: true },
   });
@@ -121,16 +126,22 @@ export async function maybeCreateNextInstance(
       addressId: true,
       ward: true,
       requestedWorkerId: true,
+      companyId: true,
       completedAt: true,
       customerId: true,
       service: { select: { name: true, basePricePaisa: true, category: { select: { commissionBps: true } } } },
       address: { select: { id: true, street: true, landmark: true, ward: true } },
-      series: { select: { id: true, status: true, weekday: true, startMinute: true } },
+      series: { select: { id: true, status: true, weekday: true, startMinute: true, intervalWeeks: true } },
     },
   });
   if (!booking?.series || booking.series.status !== "ACTIVE" || !booking.completedAt) return null;
 
-  const slotStart = nextWeeklySlot(booking.completedAt, booking.series.weekday, booking.series.startMinute);
+  const slotStart = nextWeeklySlot(
+    booking.completedAt,
+    booking.series.weekday,
+    booking.series.startMinute,
+    booking.series.intervalWeeks,
+  );
   const slot = resolveBookableSlot(slotStart, new Date());
   if (!slot.ok || !booking.address) {
     await tx.bookingSeries.update({ where: { id: booking.series.id }, data: { status: "CANCELLED" } });
@@ -166,6 +177,7 @@ export async function maybeCreateNextInstance(
       completionCodeEnc: sealCompletionCode(completionCode),
       seriesId: booking.series.id,
       requestedWorkerId: booking.requestedWorkerId,
+      companyId: booking.companyId,
       events: {
         create: [
           { type: "CREATED", actorUserId: booking.customerId },

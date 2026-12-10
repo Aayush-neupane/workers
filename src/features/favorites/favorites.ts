@@ -39,6 +39,23 @@ export async function toggleFavorite(input: {
   return { saved: true };
 }
 
+/** A pro from a rebook link, only if they are active and offer the service. */
+export async function getPreferredProForService(
+  workerId: string,
+  serviceSlug: string,
+): Promise<{ workerId: string; name: string; ratingAvg: number | null } | null> {
+  const row = await getPrisma().workerProfile.findFirst({
+    where: {
+      id: workerId,
+      isActive: true,
+      verificationState: "VERIFIED",
+      services: { some: { service: { slug: serviceSlug } } },
+    },
+    select: { id: true, displayName: true, ratingAvg: true },
+  });
+  return row ? { workerId: row.id, name: row.displayName, ratingAvg: row.ratingAvg } : null;
+}
+
 export async function isFavorite(customerId: string, workerId: string): Promise<boolean> {
   const row = await getPrisma().favorite.findUnique({
     where: { customerId_workerId: { customerId, workerId } },

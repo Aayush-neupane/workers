@@ -21,6 +21,7 @@ export function adminNav(roles: readonly Role[], t: Dict): AdminNavItem[] {
     { href: "/admin/workers", label: t.admin.nav.workers, permission: "workers.view", group: "people" },
     { href: "/admin/verification", label: t.admin.nav.verification, permission: "workers.verify", group: "people" },
     { href: "/admin/customers", label: t.admin.nav.customers, permission: "customers.view", group: "people" },
+    { href: "/admin/companies", label: t.admin.nav.companies, permission: "companies.manage", group: "people" },
     { href: "/admin/reviews", label: t.admin.nav.reviews, permission: "reviews.moderate", group: "people" },
     { href: "/admin/broadcast", label: t.admin.nav.broadcast, permission: "broadcast.send", group: "people" },
     { href: "/admin/staff", label: t.admin.nav.staff, permission: "staff.manage", group: "people" },
@@ -50,6 +51,7 @@ const NAV_PERMISSIONS: Permission[] = [
   "settings.view",
   "audit.view",
   "broadcast.send",
+  "companies.manage",
 ];
 
 export function cantSeeAnyAdminPage(roles: readonly Role[]): boolean {

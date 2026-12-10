@@ -93,6 +93,8 @@ model User {
   quoteRequests       QuoteRequest[]
   bookingSeries       BookingSeries[]
   couponRedemptions   CouponRedemption[]
+  companyMemberships  CompanyMember[]
+  partsRequested      BookingPart[]       @relation("BookingPartsRequested")
 
   @@map("users")
 }
@@ -146,21 +148,21 @@ model OtpCode {
 }
 
 model Address {
-  id           String    @id @default(uuid())
-  userId       String
-  label        String
-  contactName  String
-  contactPhone String
-  ward         Int
-  street       String
-  landmark     String?
-  lat          Float?
-  lng          Float?
-  isDefault    Boolean   @default(false)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  bookings     Booking[]
+  id            String          @id @default(uuid())
+  userId        String
+  label         String
+  contactName   String
+  contactPhone  String
+  ward          Int
+  street        String
+  landmark      String?
+  lat           Float?
+  lng           Float?
+  isDefault     Boolean         @default(false)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings      Booking[]
   bookingSeries BookingSeries[]
 
   @@index([userId, isDefault])
@@ -182,16 +184,16 @@ model ConsentRecord {
 
 /// Six launch categories. Commission can be overridden per category.
 model Category {
-  id            String    @id @default(uuid())
-  slug          String    @unique
+  id            String         @id @default(uuid())
+  slug          String         @unique
   name          String
   nameNe        String?
   summary       String
   commissionBps Int?
-  sortOrder     Int       @default(0)
-  isActive      Boolean   @default(true)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  sortOrder     Int            @default(0)
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   services      Service[]
   invites       WorkerInvite[]
 
@@ -236,6 +238,34 @@ enum VerificationState {
   VERIFIED
   REJECTED
   SUSPENDED
+}
+
+enum BookingUrgency {
+  STANDARD
+  SAME_DAY
+}
+
+enum BookingPartStatus {
+  REQUESTED
+  APPROVED
+  DECLINED
+}
+
+enum CompanyBillingMode {
+  CASH
+  MONTHLY
+}
+
+enum CompanyMemberRole {
+  OWNER
+  MEMBER
+}
+
+enum CompanyInvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  VOID
 }
 
 enum BookingStatus {
@@ -314,7 +344,7 @@ model WorkerProfile {
   settlements       Settlement[]
   invites           WorkerInvite[]
   reviews           Review[]
-  fans              Favorite[]          @relation("WorkerFans")
+  fans              Favorite[]             @relation("WorkerFans")
   quoteProposals    QuoteProposal[]
   bookingPhotos     BookingPhoto[]
 
@@ -519,6 +549,9 @@ model Booking {
   estimatePaisa      Int
   finalPaisa         Int?
   discountPaisa      Int                    @default(0)
+  urgency            BookingUrgency         @default(STANDARD)
+  surchargePaisa     Int                    @default(0)
+  companyId          String?
   commissionBps      Int                    @default(1500)
   paymentMethod      String                 @default("CASH")
   paymentStatus      String                 @default("UNPAID")
@@ -551,13 +584,17 @@ model Booking {
   photos             BookingPhoto[]
   quoteRequest       QuoteRequest?
   messages           BookingMessage[]
-  series             BookingSeries?       @relation(fields: [seriesId], references: [id])
+  series             BookingSeries?         @relation(fields: [seriesId], references: [id])
   seriesId           String?
+  company            Company?               @relation(fields: [companyId], references: [id])
   couponRedemption   CouponRedemption?
+  parts              BookingPart[]
+  invoiceLines       CompanyInvoiceLine[]
 
   @@index([customerId, slotStart])
   @@index([workerId, slotStart])
   @@index([status, slotStart])
+  @@index([companyId, createdAt])
   @@map("bookings")
 }
 
@@ -732,18 +769,19 @@ model Favorite {
 /// A weekly repeat: one booking per week until cancelled. The next instance
 /// is created when the current one completes.
 model BookingSeries {
-  id          String       @id @default(uuid())
-  customerId  String
-  serviceId   String
-  addressId   String?
-  weekday     Int
-  startMinute Int
-  status      SeriesStatus @default(ACTIVE)
-  createdAt   DateTime     @default(now())
-  customer    User         @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  service     Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  address     Address?     @relation(fields: [addressId], references: [id], onDelete: SetNull)
-  bookings    Booking[]
+  id            String       @id @default(uuid())
+  customerId    String
+  serviceId     String
+  addressId     String?
+  weekday       Int
+  startMinute   Int
+  intervalWeeks Int          @default(1)
+  status        SeriesStatus @default(ACTIVE)
+  createdAt     DateTime     @default(now())
+  customer      User         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  service       Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  address       Address?     @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  bookings      Booking[]
 
   @@index([customerId, status])
   @@map("booking_series")
@@ -1019,4 +1057,109 @@ model ReferralUse {
 
   @@index([referralCodeId])
   @@map("referral_uses")
+}
+
+/// A B2B account. Cash companies pay the pro per job; monthly companies get
+/// one invoice for the month and the platform settles the pro's payout.
+model Company {
+  id              String             @id @default(uuid())
+  name            String
+  panVat          String?
+  contactName     String
+  contactPhone    String
+  contactEmail    String?
+  addressText     String             @default("")
+  billingMode     CompanyBillingMode @default(CASH)
+  paymentTermDays Int                @default(7)
+  isActive        Boolean            @default(true)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  members         CompanyMember[]
+  bookings        Booking[]
+  invoices        CompanyInvoice[]
+
+  @@index([isActive, name])
+  @@map("companies")
+}
+
+model CompanyMember {
+  id        String            @id @default(uuid())
+  companyId String
+  userId    String
+  role      CompanyMemberRole @default(MEMBER)
+  createdAt DateTime          @default(now())
+  company   Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId])
+  @@index([userId])
+  @@map("company_members")
+}
+
+/// One monthly bill for a monthly-billed company. Append-only once sent;
+/// PAID writes one Payment per booking line.
+model CompanyInvoice {
+  id          String               @id @default(uuid())
+  companyId   String
+  invoiceNo   String               @unique
+  periodStart DateTime
+  periodEnd   DateTime
+  status      CompanyInvoiceStatus @default(DRAFT)
+  totalPaisa  Int                  @default(0)
+  dueAt       DateTime?
+  sentAt      DateTime?
+  paidAt      DateTime?
+  note        String               @default("")
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  company     Company              @relation(fields: [companyId], references: [id])
+  lines       CompanyInvoiceLine[]
+
+  @@index([companyId, createdAt])
+  @@index([status, dueAt])
+  @@map("company_invoices")
+}
+
+model CompanyInvoiceLine {
+  id          String         @id @default(uuid())
+  invoiceId   String
+  bookingId   String         @unique
+  amountPaisa Int
+  description String
+  invoice     CompanyInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  booking     Booking        @relation(fields: [bookingId], references: [id])
+
+  @@index([invoiceId])
+  @@map("company_invoice_lines")
+}
+
+/// A part the pro asks the customer to approve. Pass-through cash, no commission.
+model BookingPart {
+  id                String            @id @default(uuid())
+  bookingId         String
+  requestedByUserId String
+  name              String
+  amountPaisa       Int
+  status            BookingPartStatus @default(REQUESTED)
+  decidedAt         DateTime?
+  createdAt         DateTime          @default(now())
+  booking           Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  requestedBy       User              @relation("BookingPartsRequested", fields: [requestedByUserId], references: [id])
+
+  @@index([bookingId, createdAt])
+  @@index([status])
+  @@map("booking_parts")
+}
+
+/// Daily counter for anonymous funnel events. No user, session or IP is stored.
+model AnalyticsDaily {
+  id        String  @id @default(uuid())
+  day       String
+  name      String
+  serviceId String?
+  count     Int     @default(0)
+
+  @@unique([day, name, serviceId])
+  @@index([name, day])
+  @@map("analytics_daily")
 }

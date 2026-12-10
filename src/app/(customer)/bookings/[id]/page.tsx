@@ -9,6 +9,7 @@ import { PushOptIn } from "@/components/app/push-opt-in";
 import { PortalPageHero } from "@/components/portal/portal-page-hero";
 import { CancelBooking } from "@/components/booking/cancel-booking";
 import { ReportProblem } from "@/components/booking/report-problem";
+import { PartsList } from "@/components/booking/parts-list";
 import { FavoriteButton } from "@/components/favorites/favorite-button";
 import { LiveStatus } from "@/components/booking/live-status";
 import { MessageThread } from "@/components/booking/message-thread";
@@ -196,15 +197,38 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
           <div className="flex items-start justify-between gap-4">
             <dt className="text-body-sm text-ink-2">{t.booking.paymentLabel}</dt>
             <dd className="text-right text-body-sm font-medium text-ink">
-              {booking.paymentMethod === "CASH"
-                ? t.booking.paymentCash
-                : `${paymentMethodLabel} · ${paymentStatusLabel}`}
+              {booking.company?.billingMode === "MONTHLY"
+                ? t.booking.companyMonthly
+                : booking.paymentMethod === "CASH"
+                  ? t.booking.paymentCash
+                  : `${paymentMethodLabel} · ${paymentStatusLabel}`}
             </dd>
           </div>
           {booking.paymentMethod !== "CASH" ? (
             <div className="flex items-start justify-between gap-4">
               <dt className="text-body-sm text-ink-2">{t.booking.paymentStatus}</dt>
               <dd className="text-right text-body-sm font-medium text-ink">{paymentStatusLabel}</dd>
+            </div>
+          ) : null}
+          {booking.company ? (
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-body-sm text-ink-2">{t.booking.companyRow}</dt>
+              <dd className="max-w-[60%] text-right text-body-sm font-medium text-ink">
+                {booking.company.name}
+                <span className="block text-caption text-muted">
+                  {booking.company.billingMode === "MONTHLY"
+                    ? t.booking.companyMonthly
+                    : t.booking.companyCash}
+                </span>
+              </dd>
+            </div>
+          ) : null}
+          {booking.surchargePaisa > 0 ? (
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-body-sm text-ink-2">{t.booking.urgencySurcharge}</dt>
+              <dd className="text-right text-body-sm font-medium text-ink">
+                +{formatNpr(booking.surchargePaisa)}
+              </dd>
             </div>
           ) : null}
           {booking.discountPaisa > 0 ? (
@@ -222,6 +246,11 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
             </dd>
           </div>
         </dl>
+        <PartsList
+          bookingId={booking.id}
+          parts={booking.parts}
+          canDecide={role === "customer" && !["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW", "DISPUTED"].includes(booking.status)}
+        />
         {booking.customerNote ? (
           <p className="rounded-control bg-surface-2 p-3 text-body-sm text-ink-2">{booking.customerNote}</p>
         ) : null}
@@ -367,7 +396,17 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
 
       {role === "customer" && booking.canCancel ? <CancelBooking bookingId={booking.id} /> : null}
       {role === "customer" && booking.status === "COMPLETED" ? (
-        <ReportProblem bookingId={booking.id} />
+        <div className="flex flex-wrap items-center gap-3">
+          {booking.worker ? (
+            <Link
+              href={`/book/${booking.service.slug}?pro=${booking.worker.id}`}
+              className={buttonClasses("primary", "sm")}
+            >
+              {t.booking.bookProAgain.replace("{name}", booking.worker.name)}
+            </Link>
+          ) : null}
+          <ReportProblem bookingId={booking.id} />
+        </div>
       ) : null}
 
         <p className="text-caption text-muted">{t.booking.supportNote}</p>

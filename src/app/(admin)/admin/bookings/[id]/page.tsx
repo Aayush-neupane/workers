@@ -67,6 +67,17 @@ export default async function AdminBookingDetailPage({
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-display-lg text-ink">{booking.bookingNo}</h1>
           <StatusBadge status={booking.status} />
+          {booking.urgency === "SAME_DAY" ? (
+            <Badge tone="accent">{t.booking.urgencyBadge}</Badge>
+          ) : null}
+          {booking.company ? (
+            <Badge tone="info">
+              {booking.company.name} ·{" "}
+              {booking.company.billingMode === "MONTHLY"
+                ? t.booking.companyMonthly
+                : t.booking.companyCash}
+            </Badge>
+          ) : null}
         </div>
         <p className="text-body-sm text-ink-2">
           {booking.serviceName} · {formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))}
@@ -122,6 +133,22 @@ export default async function AdminBookingDetailPage({
                     }`}
               </Row>
               <Row label={t.admin.detailAmount}>{formatNpr(booking.estimatePaisa)}</Row>
+              {booking.parts.length > 0 ? (
+                <Row label={t.booking.partsTitle}>
+                  <span className="flex flex-col gap-1">
+                    {booking.parts.map((part) => (
+                      <span key={part.id}>
+                        {part.name} · {formatNpr(part.amountPaisa)} ·{" "}
+                        {part.status === "APPROVED"
+                          ? t.booking.partStatusApproved
+                          : part.status === "DECLINED"
+                            ? t.booking.partStatusDeclined
+                            : t.booking.partStatusRequested}
+                      </span>
+                    ))}
+                  </span>
+                </Row>
+              ) : null}
               <Row label={t.admin.detailCommission}>
                 {formatNpr(commissionPaisa)} ({booking.commissionBps / 100}%)
               </Row>

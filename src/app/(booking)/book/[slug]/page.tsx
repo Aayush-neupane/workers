@@ -7,12 +7,15 @@ import { Card } from "@/components/ui/card";
 import { getActor } from "@/features/auth/session";
 import { listAddresses } from "@/features/auth/addresses";
 import { getServiceBySlug } from "@/features/catalog/catalog";
+import { getPreferredProForService } from "@/features/favorites/favorites";
+import { listMemberships } from "@/features/admin/companies";
 import { getAdminSettings } from "@/features/admin/settings";
 import { getRewardBalance } from "@/features/rewards/rewards";
 import { dict } from "@/i18n/server";
 import { bookableDates, nepalDateKey, slotsForDate } from "@/lib/time";
 
 type Params = Promise<{ slug: string }>;
+type Search = Promise<{ pro?: string | string[] }>;
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +28,22 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
-export default async function BookPage({ params }: { params: Params }) {
+export default async function BookPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: Search;
+}) {
   const t = await dict();
   const { slug } = await params;
   const service = await getServiceBySlug(slug);
   if (!service) notFound();
 
   const actor = await getActor();
+  const { pro } = await searchParams;
+  const initialPro =
+    actor && typeof pro === "string" ? await getPreferredProForService(pro, service.slug) : null;
   const now = new Date();
   const today = nepalDateKey(now);
   const dates = bookableDates(now);
@@ -58,6 +70,8 @@ export default async function BookPage({ params }: { params: Params }) {
             defaultDate={today}
             initialDates={dates}
             initialSlots={slots}
+            initialPro={initialPro}
+            companies={await listMemberships(actor.userId)}
             rewardBalance={
               (await getAdminSettings()).featureFlags.rewards ? await getRewardBalance(actor.userId) : 0
             }

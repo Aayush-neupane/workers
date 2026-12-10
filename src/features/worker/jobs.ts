@@ -17,6 +17,7 @@ export type WorkerJobView = {
   addressText: string | null;
   customerNote: string | null;
   customerPhone: string | null;
+  company: { name: string; billingMode: "CASH" | "MONTHLY" } | null;
   estimatePaisa: number;
   commissionPaisa: number;
   payoutPaisa: number;
@@ -24,6 +25,13 @@ export type WorkerJobView = {
   offerId: string | null;
   nextAction: "accept" | "en_route" | "start" | "finish" | "complete" | null;
   canRequestReview: boolean;
+  parts: {
+    id: string;
+    name: string;
+    amountPaisa: number;
+    status: "REQUESTED" | "APPROVED" | "DECLINED";
+    createdAt: string;
+  }[];
 };
 
 function commissionOf(estimatePaisa: number, commissionBps: number): number {
@@ -68,6 +76,11 @@ const eventSelect = {
   review: { select: { id: true } },
   service: { select: { name: true, slug: true } },
   customer: { select: { phone: true } },
+  company: { select: { name: true, billingMode: true } },
+  parts: {
+    orderBy: { createdAt: "asc" as const },
+    select: { id: true, name: true, amountPaisa: true, status: true, createdAt: true },
+  },
 } as const;
 
 function nextActionFor(status: BookingStatus): WorkerJobView["nextAction"] {
@@ -170,6 +183,14 @@ function toJobView(job: {
   review: { id: string } | null;
   service: { name: string; slug: string };
   customer: { phone: string };
+  company: { name: string; billingMode: "CASH" | "MONTHLY" } | null;
+  parts: {
+    id: string;
+    name: string;
+    amountPaisa: number;
+    status: "REQUESTED" | "APPROVED" | "DECLINED";
+    createdAt: Date;
+  }[];
 }): WorkerJobView {
   // Loyalty discounts are platform-funded; commission follows the net price.
   const commissionPaisa = commissionOf(
@@ -194,6 +215,7 @@ function toJobView(job: {
         ? job.customer.phone
         : null,
     customerNote: accepted ? job.customerNote : null,
+    company: job.company,
     estimatePaisa: job.estimatePaisa,
     commissionPaisa,
     payoutPaisa: job.estimatePaisa - commissionPaisa,
@@ -205,6 +227,13 @@ function toJobView(job: {
       completedAt: job.completedAt,
       hasReview: Boolean(job.review),
     }),
+    parts: job.parts.map((part) => ({
+      id: part.id,
+      name: part.name,
+      amountPaisa: part.amountPaisa,
+      status: part.status,
+      createdAt: part.createdAt.toISOString(),
+    })),
   };
 }
 

@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MessageThread } from "@/components/booking/message-thread";
+import { PartsList } from "@/components/booking/parts-list";
+import { PartRequestForm } from "@/components/booking/part-request-form";
 import { RequestReviewButton } from "@/components/worker/request-review-button";
 import { RescheduleForm } from "@/components/booking/reschedule-form";
 import { BookingPhotoUpload } from "@/components/worker/booking-photo-upload";
@@ -143,6 +145,14 @@ export function WorkerJobCard({
           </a>
         ) : null}
         {job.customerNote ? <span>{job.customerNote}</span> : null}
+        {job.company ? (
+          <span className="rounded-control bg-surface-2 p-2 text-ink">
+            {job.company.name} ·{" "}
+            {job.company.billingMode === "MONTHLY"
+              ? t.booking.companyWorkerMonthly
+              : t.booking.companyWorkerCash}
+          </span>
+        ) : null}
         {job.customerPhone ? (
           <a href={`tel:${job.customerPhone}`} className="min-h-11 underline underline-offset-4">
             {job.customerPhone}
@@ -228,6 +238,13 @@ export function WorkerJobCard({
 
       {!offer && ["CONFIRMED", "IN_PROGRESS", "AWAITING_CONFIRMATION"].includes(job.status) ? (
         <BookingPhotoUpload bookingId={job.id} />
+      ) : null}
+
+      {!offer && ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION"].includes(job.status) ? (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <PartsList bookingId={job.id} parts={job.parts} canDecide={false} />
+          <PartRequestForm bookingId={job.id} />
+        </div>
       ) : null}
 
       {!offer && job.nextAction ? (

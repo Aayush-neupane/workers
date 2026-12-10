@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { OFFICE_COOKIE, PREVIEW_COOKIE } from "@/features/auth/cookies";
+import { LOCALE_COOKIE } from "@/i18n/dict";
+import { defaultWorkerLocale } from "@/i18n/locale-default";
 
 /**
  * Request id + baseline security headers for every request, including the
@@ -45,6 +47,20 @@ export function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(REQUEST_ID_HEADER, requestId);
 
+  // A pro who has never chosen a language lands on Nepali. The choice sticks
+  // once they use the header toggle.
+  const workerLocale = defaultWorkerLocale(
+    request.nextUrl.pathname,
+    request.cookies.get(LOCALE_COOKIE)?.value,
+  );
+  if (workerLocale) {
+    const cookie = requestHeaders.get("cookie");
+    requestHeaders.set(
+      "cookie",
+      cookie ? `${cookie}; ${LOCALE_COOKIE}=${workerLocale}` : `${LOCALE_COOKIE}=${workerLocale}`,
+    );
+  }
+
   const isOffice = request.cookies.get(OFFICE_COOKIE)?.value === "1";
   const isPreview = request.cookies.get(PREVIEW_COOKIE)?.value === "1";
 
@@ -56,6 +72,15 @@ export function proxy(request: NextRequest) {
         });
 
   response.headers.set(REQUEST_ID_HEADER, requestId);
+  if (workerLocale) {
+    response.cookies.set(LOCALE_COOKIE, workerLocale, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 365 * 24 * 60 * 60,
+    });
+  }
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");

@@ -1,6 +1,7 @@
 import "server-only";
 import { getPrisma } from "@/lib/db";
 import { sendPushToUser } from "@/lib/push";
+import { preferredMessageChannel } from "@/lib/whatsapp";
 import { createLogger } from "@/lib/logger";
 import { getAdminSettings } from "@/features/admin/settings";
 import { attemptOutbox, enqueueOutbox } from "./outbox";
@@ -38,12 +39,13 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
 
   if (input.sms) {
     try {
+      const channel = preferredMessageChannel();
       const id = await enqueueOutbox({
-        channel: "SMS",
+        channel,
         recipient: input.sms.phone,
         body: input.sms.body,
         type: input.type,
-        dedupeKey: `${input.type}:${input.bookingId ?? input.userId}:sms`,
+        dedupeKey: `${input.type}:${input.bookingId ?? input.userId}:${channel.toLowerCase()}`,
       });
       await attemptOutbox(id);
     } catch (error) {

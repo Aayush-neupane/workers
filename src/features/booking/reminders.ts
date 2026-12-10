@@ -1,6 +1,7 @@
 import "server-only";
 import { brand } from "@/config/brand";
 import { enqueueOutbox } from "@/features/notifications/outbox";
+import { preferredMessageChannel } from "@/lib/whatsapp";
 import { getPrisma } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
 import { formatSlotRange } from "@/lib/time";
@@ -30,7 +31,7 @@ export async function scheduleReminders(input: {
           ? `Sajilo Damak: reminder — ${input.serviceName} (${input.bookingNo}) is booked for ${when}. Call ${brand.supportPhone} to change it.`
           : `Sajilo Damak: your pro is coming soon for ${input.bookingNo} (${when}). Please be available.`;
       await enqueueOutbox({
-        channel: "SMS",
+        channel: preferredMessageChannel(),
         recipient: input.phone,
         body,
         type: `reminder_${kind}`,

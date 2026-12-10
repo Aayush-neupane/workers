@@ -211,7 +211,7 @@ export default async function AccountPage() {
                         {pro.services.length > 0 ? (
                           <div className="mt-auto">
                             <Link
-                              href={`/services/${pro.services[0]?.slug}`}
+                              href={`/book/${pro.services[0]?.slug}?pro=${pro.workerId}`}
                               prefetch={false}
                               className="inline-flex min-h-11 items-center justify-center rounded-pill bg-brick-100 px-4 text-body-sm font-semibold text-brand-700"
                             >

@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { useDict } from "@/i18n/client";
 import { getJson } from "@/lib/client-api";
 import { formatNpr, formatDuration } from "@/lib/money";
+import { isSameDaySlot, sameDaySurchargePaisa } from "@/features/booking/urgency";
 import { formatDay } from "@/lib/time";
 import { discountForPoints, REDEEM_POINTS } from "@/features/rewards/rules";
 
@@ -36,6 +37,8 @@ type ServiceProps = {
   categoryName: string;
 };
 
+type CompanyOption = { companyId: string; name: string; billingMode: "CASH" | "MONTHLY" };
+
 export function BookingFlow({
   service,
   addresses,
@@ -43,6 +46,8 @@ export function BookingFlow({
   initialDates,
   initialSlots,
   rewardBalance,
+  initialPro,
+  companies,
 }: {
   service: ServiceProps;
   addresses: AddressView[];
@@ -50,6 +55,8 @@ export function BookingFlow({
   initialDates: string[];
   initialSlots: Slot[];
   rewardBalance: number;
+  initialPro?: { workerId: string; name: string; ratingAvg: number | null } | null;
+  companies?: CompanyOption[];
 }) {
   const t = useDict();
   const STEPS = [t.booking.stepService, t.booking.stepSchedule, t.booking.stepReview] as const;
@@ -63,9 +70,13 @@ export function BookingFlow({
     addresses.find((address) => address.isDefault)?.id ?? addresses[0]?.id ?? null,
   );
   const [note, setNote] = useState("");
-  const [preferredWorkerId, setPreferredWorkerId] = useState<string | null>(null);
+  const [preferredWorkerId, setPreferredWorkerId] = useState<string | null>(
+    initialPro?.workerId ?? null,
+  );
+  const [companyId, setCompanyId] = useState<string>("");
   const [coupon, setCoupon] = useState("");
   const [useRewards, setUseRewards] = useState(false);
+  const [wantsSameDay, setWantsSameDay] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedResponse | null>(null);
@@ -98,8 +109,16 @@ export function BookingFlow({
   );
   const selectedAddress = addresses.find((address) => address.id === addressId) ?? null;
   const rewardsAvailable = rewardBalance >= REDEEM_POINTS;
-  const discountPaisa = useRewards ? discountForPoints(rewardBalance, service.basePricePaisa) : 0;
-  const totalPaisa = Math.max(0, service.basePricePaisa - discountPaisa);
+  const sameDayAvailable = selectedSlot
+    ? isSameDaySlot(new Date(selectedSlot.start), new Date())
+    : false;
+  const sameDay = wantsSameDay && sameDayAvailable;
+  const surchargePaisa = sameDay ? sameDaySurchargePaisa(service.basePricePaisa) : 0;
+  const selectedCompany = (companies ?? []).find((row) => row.companyId === companyId) ?? null;
+  const discountPaisa = useRewards
+    ? discountForPoints(rewardBalance, service.basePricePaisa + surchargePaisa)
+    : 0;
+  const totalPaisa = Math.max(0, service.basePricePaisa + surchargePaisa - discountPaisa);
 
   const canContinue = step === 1 || (step === 2 && Boolean(selectedSlot) && Boolean(selectedAddress));
 
@@ -126,6 +145,8 @@ export function BookingFlow({
           serviceSlug: service.slug,
           addressId: selectedAddress.id,
           slotStart: selectedSlot.start,
+          urgency: sameDay ? "SAME_DAY" : "STANDARD",
+          companyId: companyId || undefined,
           customerNote: note.trim() || undefined,
           paymentMethod: "CASH",
           useRewards,
@@ -296,6 +317,21 @@ export function BookingFlow({
                 </div>
               )}
             </div>
+
+            {sameDayAvailable ? (
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-line bg-surface-2 p-3">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-5"
+                  checked={wantsSameDay}
+                  onChange={(event) => setWantsSameDay(event.target.checked)}
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-body-sm font-medium text-ink">{t.booking.urgencyLabel}</span>
+                  <span className="text-caption text-muted">{t.booking.urgencyBody}</span>
+                </span>
+              </label>
+            ) : null}
           </Card>
 
           <Card className="flex flex-col gap-3">
@@ -378,6 +414,14 @@ export function BookingFlow({
                 <dt className="text-body-sm text-ink-2">{t.booking.paymentLabel}</dt>
                 <dd className="text-right text-body-sm font-medium text-ink">{t.booking.paymentCash}</dd>
               </div>
+              {surchargePaisa > 0 ? (
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="text-body-sm text-ink-2">{t.booking.urgencySurcharge}</dt>
+                  <dd className="text-right text-body-sm font-medium text-ink">
+                    +{formatNpr(surchargePaisa)}
+                  </dd>
+                </div>
+              ) : null}
               {rewardsAvailable ? (
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-line bg-surface-2 p-3">
                   <input
@@ -407,7 +451,33 @@ export function BookingFlow({
               serviceSlug={service.slug}
               value={preferredWorkerId}
               onChange={setPreferredWorkerId}
+              initialPro={initialPro}
             />
+
+            {companies && companies.length > 0 ? (
+              <label className="flex flex-col gap-1">
+                <span className="text-body-sm font-medium text-ink">{t.booking.companyLabel}</span>
+                <select
+                  value={companyId}
+                  onChange={(event) => setCompanyId(event.target.value)}
+                  className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+                >
+                  <option value="">{t.booking.companyNone}</option>
+                  {companies.map((company) => (
+                    <option key={company.companyId} value={company.companyId}>
+                      {company.name}
+                    </option>
+                  ))}
+                </select>
+                {selectedCompany ? (
+                  <span className="text-caption text-muted">
+                    {selectedCompany.billingMode === "MONTHLY"
+                      ? t.booking.companyMonthlyNote
+                      : t.booking.companyCashNote}
+                  </span>
+                ) : null}
+              </label>
+            ) : null}
 
             <label className="flex flex-col gap-1">
               <span className="text-body-sm font-medium text-ink">{t.booking.couponLabel}</span>

@@ -57,6 +57,42 @@ export const supportResolveSchema = z.object({
   note: z.string().trim().min(5, "Add a resolution note.").max(300),
 });
 
+const companyBase = z.object({
+  name: z.string().trim().min(2, "Name the company.").max(120),
+  panVat: z.string().trim().max(20).optional(),
+  contactName: z.string().trim().min(2, "Add a contact name.").max(80),
+  contactPhone: phoneSchema,
+  contactEmail: z.union([z.string().trim().email(), z.literal("")]).optional(),
+  addressText: z.string().trim().max(200).default(""),
+  billingMode: z.enum(["CASH", "MONTHLY"]).default("CASH"),
+  paymentTermDays: z.number().int().min(0).max(90).default(7),
+});
+
+export const companyCreateSchema = companyBase;
+
+export const companyUpdateSchema = companyBase
+  .partial()
+  .extend({ isActive: z.boolean().optional() })
+  .refine((value) => Object.keys(value).length > 0, { message: "Nothing to update." });
+
+export const companyMemberSchema = z.object({
+  phone: phoneSchema,
+  role: z.enum(["OWNER", "MEMBER"]).default("MEMBER"),
+});
+
+export const companyMemberRemoveSchema = z.object({ userId: z.string().uuid() });
+
+export const companyInvoiceSchema = z.object({
+  periodStart: z.string().datetime({ offset: true }),
+  periodEnd: z.string().datetime({ offset: true }),
+  note: z.string().trim().max(300).optional(),
+});
+
+export const companyInvoiceStatusSchema = z.object({
+  invoiceId: z.string().uuid(),
+  action: z.enum(["send", "pay", "void"]),
+});
+
 export const categoryCreateSchema = z.object({
   slug,
   name: z.string().trim().min(2).max(60),
@@ -161,3 +197,7 @@ export type CategoryUpdateInput = z.infer<typeof categoryUpdateSchema>;
 export type ServiceCreateInput = z.infer<typeof serviceCreateSchema>;
 export type ServiceUpdateInput = z.infer<typeof serviceUpdateSchema>;
 export type SettingsUpdateInput = z.infer<typeof settingsUpdateSchema>;
+export type CompanyCreateInput = z.infer<typeof companyCreateSchema>;
+export type CompanyUpdateInput = z.infer<typeof companyUpdateSchema>;
+export type CompanyMemberInput = z.infer<typeof companyMemberSchema>;
+export type CompanyInvoiceInput = z.infer<typeof companyInvoiceSchema>;

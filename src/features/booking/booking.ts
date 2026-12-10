@@ -30,6 +30,7 @@ import { milestoneHit } from "@/features/worker/tiers";
 import { MAX_REVIEW_PHOTOS, reviewPhotosVisible } from "@/features/reviews/photo-rules";
 import { toPhotoViews, type ReviewPhotoView } from "@/features/reviews/photos";
 import { resolveBookableSlot } from "./slots";
+import { isSameDaySlot, sameDaySurchargePaisa } from "./urgency";
 import { canReschedule as bookingCanReschedule } from "./reschedule-rules";
 import {
   awardBookingCompletion,
@@ -51,6 +52,7 @@ const bookingInclude = {
       completedJobs: true,
     },
   },
+  company: { select: { id: true, name: true, billingMode: true } },
   events: { orderBy: { createdAt: "asc" as const } },
   address: { select: { label: true, street: true, landmark: true, ward: true } },
   review: { select: { id: true, rating: true, text: true, createdAt: true, status: true, photos: { select: { id: true, storageKey: true } } } },
@@ -63,6 +65,10 @@ const bookingInclude = {
   photos: {
     orderBy: { createdAt: "asc" as const },
     select: { id: true, kind: true, storageKey: true },
+  },
+  parts: {
+    orderBy: { createdAt: "asc" as const },
+    select: { id: true, name: true, amountPaisa: true, status: true, createdAt: true },
   },
 } satisfies Prisma.BookingInclude;
 
@@ -79,6 +85,8 @@ export type BookingView = {
   addressLabel: string | null;
   customerNote: string;
   estimatePaisa: number;
+  surchargePaisa: number;
+  urgency: "STANDARD" | "SAME_DAY";
   discountPaisa: number;
   finalPaisa: number | null;
   paymentMethod: string;
@@ -93,6 +101,7 @@ export type BookingView = {
     ratingCount: number;
     completedJobs: number;
   } | null;
+  company: { id: string; name: string; billingMode: "CASH" | "MONTHLY" } | null;
   service: { slug: string; name: string; durationMinutes: number };
   events: { type: BookingEventType; note: string | null; createdAt: string }[];
   review: {
@@ -114,6 +123,13 @@ export type BookingView = {
   } | null;
   canReschedule: boolean;
   photos: { id: string; kind: "BEFORE" | "AFTER"; url: string }[];
+  parts: {
+    id: string;
+    name: string;
+    amountPaisa: number;
+    status: "REQUESTED" | "APPROVED" | "DECLINED";
+    createdAt: string;
+  }[];
   createdAt: string;
 };
 
@@ -129,6 +145,8 @@ function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin"
     addressLabel: viewer.role === "customer" ? (row.address?.label ?? null) : null,
     customerNote: row.customerNote,
     estimatePaisa: row.estimatePaisa,
+    surchargePaisa: row.surchargePaisa,
+    urgency: row.urgency,
     discountPaisa: row.discountPaisa,
     finalPaisa: row.finalPaisa,
     paymentMethod: row.paymentMethod,
@@ -146,6 +164,13 @@ function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin"
           ratingAvg: row.worker.ratingAvg,
           ratingCount: row.worker.ratingCount,
           completedJobs: row.worker.completedJobs,
+        }
+      : null,
+    company: row.company
+      ? {
+          id: row.company.id,
+          name: row.company.name,
+          billingMode: row.company.billingMode,
         }
       : null,
     service: row.service,
@@ -190,6 +215,13 @@ function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin"
       id: photo.id,
       kind: photo.kind,
       url: signedReadUrl(photo.storageKey),
+    })),
+    parts: row.parts.map((part) => ({
+      id: part.id,
+      name: part.name,
+      amountPaisa: part.amountPaisa,
+      status: part.status,
+      createdAt: part.createdAt.toISOString(),
     })),
     createdAt: row.createdAt.toISOString(),
   };
@@ -269,6 +301,8 @@ export async function createBooking(input: {
     serviceSlug: input.payload.serviceSlug,
     addressId: input.payload.addressId,
     slotStart: input.payload.slotStart,
+    urgency: input.payload.urgency,
+    companyId: input.payload.companyId ?? "",
     customerNote: input.payload.customerNote ?? "",
     paymentMethod: input.payload.paymentMethod,
     useRewards: input.payload.useRewards ? "1" : "0",
@@ -341,7 +375,35 @@ export async function createBooking(input: {
   if (!slot.ok) {
     throw new AppError("VALIDATION", slot.message, 422, { slotStart: [slot.message] });
   }
+
+  let companyId: string | null = null;
+  if (input.payload.companyId) {
+    const membership = await prisma.companyMember.findUnique({
+      where: {
+        companyId_userId: {
+          companyId: input.payload.companyId,
+          userId: input.actor.userId,
+        },
+      },
+      select: { company: { select: { id: true, isActive: true } } },
+    });
+    if (!membership || !membership.company.isActive) {
+      throw new AppError("VALIDATION", "You are not a member of that company.", 422, {
+        companyId: ["Ask the office to add you to the company first."],
+      });
+    }
+    companyId = membership.company.id;
+  }
+
   const slotEnd = slot.end;
+  if (input.payload.urgency === "SAME_DAY" && !isSameDaySlot(slotStart, new Date())) {
+    throw new AppError("VALIDATION", "Same-day dispatch is only for today's slots.", 422, {
+      urgency: ["Pick a slot later today."],
+    });
+  }
+  const surchargePaisa =
+    input.payload.urgency === "SAME_DAY" ? sameDaySurchargePaisa(service.basePricePaisa) : 0;
+  const estimatePaisa = service.basePricePaisa + surchargePaisa;
   const completionCode = generateCompletionCode();
   const commissionBps = service.category.commissionBps ?? settings.commissionBps;
 
@@ -361,12 +423,15 @@ export async function createBooking(input: {
           slotStart,
           slotEnd,
           status: "AWAITING_WORKER",
-          estimatePaisa: service.basePricePaisa,
+          estimatePaisa,
+          urgency: input.payload.urgency,
+          surchargePaisa,
           commissionBps,
           paymentMethod: input.payload.paymentMethod,
           completionCodeHash: hashCompletionCode(completionCode),
           completionCodeEnc: sealCompletionCode(completionCode),
           requestedWorkerId,
+          companyId,
           customerNote: input.payload.customerNote ?? "",
           events: {
             create: [
@@ -392,7 +457,7 @@ export async function createBooking(input: {
           tx,
           code: input.payload.couponCode,
           userId: input.actor.userId,
-          pricePaisa: service.basePricePaisa,
+          pricePaisa: estimatePaisa,
         });
         response.discountPaisa = coupon.amountPaisa;
         await tx.couponRedemption.create({
@@ -409,7 +474,7 @@ export async function createBooking(input: {
         response.discountPaisa += await redeemRewardsAtCheckout(tx, {
           userId: input.actor.userId,
           bookingId: booking.id,
-          pricePaisa: service.basePricePaisa - response.discountPaisa,
+          pricePaisa: estimatePaisa - response.discountPaisa,
         });
       }
 
@@ -862,6 +927,7 @@ export async function completeBooking(input: {
         commissionBps: true,
         paymentMethod: true,
         paymentStatus: true,
+        company: { select: { billingMode: true } },
         customer: { select: { id: true, phone: true } },
       },
     });
@@ -869,7 +935,9 @@ export async function completeBooking(input: {
     if (booking.status !== "AWAITING_CONFIRMATION") {
       throw new AppError("CONFLICT", "This job is not waiting for a code.", 409);
     }
-    if (booking.paymentMethod !== "CASH" && booking.paymentStatus !== "PAID") {
+    // A monthly company is billed later; the pro is paid from the platform.
+    const companyCredit = booking.company?.billingMode === "MONTHLY";
+    if (!companyCredit && booking.paymentMethod !== "CASH" && booking.paymentStatus !== "PAID") {
       throw new AppError("CONFLICT", "The online payment is not confirmed yet.", 409);
     }
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PortalPageHero } from "@/components/portal/portal-page-hero";
 import { SupportTicketForm } from "@/components/support/support-ticket-form";
+import { WhatsAppSupportLink } from "@/components/support/whatsapp-support-link";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -56,7 +57,10 @@ export default async function SupportPage() {
       />
       <div className="container-page grid max-w-[980px] gap-8 py-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
       <Card className="flex flex-col gap-4">
-        <h2 className="font-display text-heading text-ink">{t.support.newTitle}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-heading text-ink">{t.support.newTitle}</h2>
+          <WhatsAppSupportLink label={t.support.whatsapp} />
+        </div>
         <SupportTicketForm
           bookings={bookings.map((booking) => ({
             id: booking.id,

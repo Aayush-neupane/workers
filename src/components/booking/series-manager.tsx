@@ -39,7 +39,14 @@ export function SeriesManager({ series }: { series: SeriesView[] }) {
                   <div className="flex min-w-0 flex-col">
                     <p className="font-display text-[18px] font-semibold text-ink">{row.serviceName}</p>
                     <p className="text-body-sm text-ink-2">
-                      {t.booking.repeatEvery} {row.weekday} · {row.addressLabel}
+                      {row.intervalWeeks === 1
+                        ? `${t.booking.repeatEvery} ${row.weekday}`
+                        : `${
+                            row.intervalWeeks === 2
+                              ? t.booking.repeatTwoWeeks
+                              : t.booking.repeatFourWeeks
+                          } · ${row.weekday}`}{" "}
+                      · {row.addressLabel}
                     </p>
                   </div>
                   <div className="flex gap-2">

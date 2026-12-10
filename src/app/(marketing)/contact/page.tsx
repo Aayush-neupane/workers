@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/marketing/page-hero";
+import { WhatsAppSupportLink } from "@/components/support/whatsapp-support-link";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { brand } from "@/config/brand";
@@ -48,12 +49,15 @@ export default async function ContactPage() {
           { name: "Contact", path: "/contact" },
         ]}
       >
-        <a
-          href={`tel:+977${brand.supportPhone}`}
-          className={buttonClasses("primary", "md") + " w-fit"}
-        >
-          {fill(t.contact.phoneLabel, { phone: brand.supportPhone })}
-        </a>
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href={`tel:+977${brand.supportPhone}`}
+            className={buttonClasses("primary", "md") + " w-fit"}
+          >
+            {fill(t.contact.phoneLabel, { phone: brand.supportPhone })}
+          </a>
+          <WhatsAppSupportLink label={t.support.whatsapp} />
+        </div>
       </PageHero>
 
       <section className="container-page grid gap-4 py-10 md:grid-cols-2 md:py-16">

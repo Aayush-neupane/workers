@@ -22,7 +22,11 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return fail(422, "VALIDATION", "Check the booking.", parsed.error.flatten().fieldErrors);
     }
-    const result = await createSeriesFromBooking({ userId: actor.userId, bookingId: parsed.data.bookingId });
+    const result = await createSeriesFromBooking({
+      userId: actor.userId,
+      bookingId: parsed.data.bookingId,
+      intervalWeeks: parsed.data.intervalWeeks,
+    });
     return ok(result, { status: 201 });
   } catch (error) {
     return handleRouteError(error, request);

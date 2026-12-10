@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ServiceImage } from "@/components/app/service-image";
+import { ServiceViewBeacon } from "@/components/marketing/service-view-beacon";
 import { Price } from "@/components/ui/price";
 import { Badge } from "@/components/ui/badge";
 import { Rating } from "@/components/ui/rating";
@@ -74,6 +75,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdHtml(breadcrumbJsonLd(crumbs, origin)) }}
       />
+      <ServiceViewBeacon slug={service.slug} />
 
       <nav aria-label="Breadcrumb" className="text-body-sm text-muted">
         <ol className="flex flex-wrap items-center gap-2">

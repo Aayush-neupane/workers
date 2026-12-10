@@ -31,6 +31,7 @@ export const PERMISSIONS = [
   "broadcast.send",
   "reports.view",
   "audit.view",
+  "companies.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
