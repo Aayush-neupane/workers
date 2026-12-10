@@ -1,5 +1,5 @@
 /* Sajilo DMK service worker: cached public catalog, offline fallback, push. */
-const VERSION = "sajilo-v4";
+const VERSION = "sajilo-dmk-v4";
 const PAGES = `${VERSION}-pages`;
 const ASSETS = `${VERSION}-assets`;
 const PUBLIC_PATHS = [/^\/$/, /^\/services(?:\/|$)/, /^\/categories\/[^/]+$/, /^\/offline$/];
@@ -27,7 +27,7 @@ self.addEventListener("activate", (event) => {
           keys
             .filter(
               (key) =>
-                key.startsWith("sajilo-") &&
+                key.startsWith("sajilo") &&
                 (LOCAL || (key !== PAGES && key !== ASSETS)),
             )
             .map((key) => caches.delete(key)),

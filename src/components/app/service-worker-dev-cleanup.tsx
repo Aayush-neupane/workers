@@ -15,7 +15,7 @@ export function ServiceWorkerDevCleanup() {
     void (async () => {
       const registrations = await navigator.serviceWorker.getRegistrations();
       const cacheNames = "caches" in window ? await caches.keys() : [];
-      const ownCaches = cacheNames.filter((name) => name.startsWith("sajilo-"));
+      const ownCaches = cacheNames.filter((name) => name.startsWith("sajilo"));
       if (registrations.length === 0 && ownCaches.length === 0) return;
 
       await Promise.all(registrations.map((registration) => registration.unregister()));

@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     return new Response(csv, {
       headers: {
         "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="sajilo-ledger-${nepalDateKey(new Date())}.csv"`,
+        "content-disposition": `attachment; filename="sajilo-dmk-ledger-${nepalDateKey(new Date())}.csv"`,
         "cache-control": "no-store",
       },
     });

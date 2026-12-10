@@ -20,7 +20,7 @@ fi
   exit 1
 }
 
-SCRATCH_DB="${SCRATCH_DB:-sajilo_restore_check}"
+SCRATCH_DB="${SCRATCH_DB:-sajilo_dmk_restore_check}"
 ADMIN_URL="${RESTORE_ADMIN_URL:-$(printf '%s' "$SOURCE_URL" | sed -E 's#/[^/?]+(\?|$)#/postgres\1#')}"
 SCRATCH_URL="$(printf '%s' "$SOURCE_URL" | sed -E "s#/[^/?]+(\?|$)#/${SCRATCH_DB}\1#")"
 
