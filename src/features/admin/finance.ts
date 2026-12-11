@@ -113,6 +113,7 @@ export async function listMonthlyPayouts(): Promise<WorkerPayout[]> {
       row.commissionPaisa,
       adjusted.get(row.bookingId) ?? 0,
     );
+    if (net === 0) continue;
     const current = payouts.get(row.workerId);
     if (current) {
       current.netPaisa += net;
