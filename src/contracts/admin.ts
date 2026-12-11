@@ -93,6 +93,12 @@ export const companyInvoiceStatusSchema = z.object({
   action: z.enum(["send", "pay", "void"]),
 });
 
+/** Monthly company payout to a pro; the office pays externally. */
+export const payoutSchema = z.object({
+  workerId: z.string().uuid(),
+  note: z.string().trim().min(5, "Add a payout note.").max(200),
+});
+
 export const categoryCreateSchema = z.object({
   slug,
   name: z.string().trim().min(2).max(60),

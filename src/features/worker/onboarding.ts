@@ -616,6 +616,8 @@ export type EarningsView = {
   netPaisa: number;
   commissionDuePaisa: number;
   commissionSettledPaisa: number;
+  payoutDuePaisa: number;
+  payoutPaidPaisa: number;
   jobs: number;
 };
 
@@ -629,7 +631,13 @@ export async function getWorkerEarnings(userId: string): Promise<EarningsView | 
 
   const rows = await prisma.commissionLedger.findMany({
     where: { workerId: profile.id },
-    select: { bookingId: true, grossPaisa: true, commissionPaisa: true, isSettled: true },
+    select: {
+      bookingId: true,
+      grossPaisa: true,
+      commissionPaisa: true,
+      isSettled: true,
+      booking: { select: { company: { select: { billingMode: true } } } },
+    },
   });
 
   // Refund adjustments reduce what the pro owes; show the same effective
@@ -652,12 +660,24 @@ export async function getWorkerEarnings(userId: string): Promise<EarningsView | 
 
   const grossPaisa = effective.reduce((total, row) => total + row.grossPaisa, 0);
   const commissionPaisa = effective.reduce((total, row) => total + row.commissionPaisa, 0);
+  const isMonthly = (row: (typeof effective)[number]) =>
+    row.booking.company?.billingMode === "MONTHLY";
+
+  // Cash jobs: the pro collected the price, so they owe commission.
   const commissionDuePaisa = effective
-    .filter((row) => !row.isSettled)
+    .filter((row) => !row.isSettled && !isMonthly(row))
     .reduce((total, row) => total + row.commissionPaisa, 0);
   const commissionSettledPaisa = effective
-    .filter((row) => row.isSettled)
+    .filter((row) => row.isSettled && !isMonthly(row))
     .reduce((total, row) => total + row.commissionPaisa, 0);
+
+  // Monthly company jobs: the platform collected, so it owes the pro net.
+  const payoutDuePaisa = effective
+    .filter((row) => !row.isSettled && isMonthly(row))
+    .reduce((total, row) => total + row.grossPaisa - row.commissionPaisa, 0);
+  const payoutPaidPaisa = effective
+    .filter((row) => row.isSettled && isMonthly(row))
+    .reduce((total, row) => total + row.grossPaisa - row.commissionPaisa, 0);
 
   return {
     grossPaisa,
@@ -665,6 +685,8 @@ export async function getWorkerEarnings(userId: string): Promise<EarningsView | 
     netPaisa: grossPaisa - commissionPaisa,
     commissionDuePaisa,
     commissionSettledPaisa,
+    payoutDuePaisa,
+    payoutPaidPaisa,
     jobs: rows.length,
   };
 }

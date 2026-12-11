@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AdminForbidden } from "@/components/admin/admin-forbidden";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { SettlementCard } from "@/components/admin/settlement-card";
+import { PayoutCard } from "@/components/admin/payout-card";
 import { Table, Td, Th } from "@/components/admin/table";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -13,6 +14,7 @@ import {
   listLedger,
   listOpenBalances,
   listSettlements,
+  listMonthlyPayouts,
 } from "@/features/admin/finance";
 import { pageActor } from "@/features/admin/guard";
 import { can } from "@/features/admin/permissions";
@@ -28,12 +30,13 @@ export default async function AdminFinancePage() {
   const actor = await pageActor("finance.view");
   if (!actor) return <AdminForbidden title={t.admin.financeTitle} />;
 
-  const [balances, ledger, settlements, reconciliation, payouts] = await Promise.all([
+  const [balances, ledger, settlements, reconciliation, payouts, monthlyPayouts] = await Promise.all([
     listOpenBalances(),
     listLedger(50),
     listSettlements(20),
     getCashReconciliation(14),
     getWeeklyPayouts(7),
+    listMonthlyPayouts(),
   ]);
   const canSettle = can(actor.roles, "finance.settle");
 
@@ -44,6 +47,26 @@ export default async function AdminFinancePage() {
         intro={t.admin.financeIntro}
         action={{ href: "/api/v1/admin/finance/export", label: t.admin.exportCsv }}
       />
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-display text-title text-ink">{t.admin.payoutTitle}</h2>
+        {monthlyPayouts.length === 0 ? (
+          <EmptyState title={t.admin.payoutTitle} body={t.admin.payoutEmpty} />
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {monthlyPayouts.map((payout) => (
+              <PayoutCard
+                key={payout.workerId}
+                workerId={payout.workerId}
+                name={payout.name}
+                netPaisa={payout.netPaisa}
+                rows={payout.rows}
+              />
+            ))}
+          </div>
+        )}
+        <p className="max-w-[70ch] text-caption text-muted">{t.admin.payoutIntro}</p>
+      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-title text-ink">{t.admin.openBalanceTitle}</h2>
@@ -275,6 +298,7 @@ export default async function AdminFinancePage() {
               <thead>
                 <tr>
                   <Th>{t.admin.settlementPro}</Th>
+                  <Th>{t.admin.settlementKind}</Th>
                   <Th right>{t.admin.settlementAmount}</Th>
                   <Th right>{t.admin.settlementRows}</Th>
                   <Th>{t.admin.settlementNote}</Th>
@@ -285,6 +309,13 @@ export default async function AdminFinancePage() {
                 {settlements.map((settlement) => (
                   <tr key={settlement.id}>
                     <Td>{settlement.workerName}</Td>
+                    <Td>
+                      <Badge tone={settlement.kind === "PAYOUT" ? "success" : "info"}>
+                        {settlement.kind === "PAYOUT"
+                          ? t.admin.settlementPayout
+                          : t.admin.settlementCollection}
+                      </Badge>
+                    </Td>
                     <Td mono right>
                       {formatNpr(settlement.amountPaisa)}
                     </Td>

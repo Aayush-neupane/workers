@@ -62,7 +62,7 @@ export function AddressForm({
           contactPhone: form.contactPhone,
           ward: Number(form.ward),
           street: form.street,
-          landmark: form.landmark || undefined,
+          landmark: form.landmark || "",
           isDefault: form.isDefault,
         })
       : await postJson<{ address: AddressView }>("/api/v1/addresses", {
@@ -71,7 +71,7 @@ export function AddressForm({
           contactPhone: form.contactPhone,
           ward: Number(form.ward),
           street: form.street,
-          landmark: form.landmark || undefined,
+          landmark: form.landmark || "",
           isDefault: form.isDefault,
         });
 

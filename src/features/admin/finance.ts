@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { nepalDateKey } from "@/lib/time";
-import { effectiveCommissionPaisa, selectFifoSettlement } from "./settlement";
+import { effectiveCommissionPaisa, payoutNetPaisa, selectFifoSettlement } from "./settlement";
 
 export type WorkerBalance = {
   workerId: string;
@@ -16,7 +16,13 @@ export type WorkerBalance = {
 export async function listOpenBalances(): Promise<WorkerBalance[]> {
   const prisma = getPrisma();
   const open = await prisma.commissionLedger.findMany({
-    where: { isSettled: false },
+    where: {
+      isSettled: false,
+      // Monthly company jobs are paid out to the pro, not collected in cash.
+      booking: {
+        OR: [{ companyId: null }, { company: { billingMode: "CASH" } }],
+      },
+    },
     select: { id: true, workerId: true, bookingId: true, commissionPaisa: true, createdAt: true },
   });
   const adjustments = await prisma.commissionAdjustment.findMany({
@@ -66,15 +72,198 @@ export async function listOpenBalances(): Promise<WorkerBalance[]> {
 }
 
 /** Open commission after refund adjustments. */
+export type WorkerPayout = {
+  workerId: string;
+  name: string;
+  netPaisa: number;
+  rows: number;
+  oldestAt: string | null;
+};
+
+/** Monthly company jobs: the platform collected from the office and owes the pro net. */
+export async function listMonthlyPayouts(): Promise<WorkerPayout[]> {
+  const prisma = getPrisma();
+  const open = await prisma.commissionLedger.findMany({
+    where: {
+      isSettled: false,
+      booking: { company: { billingMode: "MONTHLY" } },
+    },
+    select: {
+      id: true,
+      workerId: true,
+      bookingId: true,
+      grossPaisa: true,
+      commissionPaisa: true,
+      createdAt: true,
+    },
+  });
+  const adjustments = await prisma.commissionAdjustment.findMany({
+    where: { bookingId: { in: open.map((row) => row.bookingId) } },
+    select: { bookingId: true, amountPaisa: true },
+  });
+  const adjusted = new Map<string, number>();
+  for (const row of adjustments) {
+    adjusted.set(row.bookingId, (adjusted.get(row.bookingId) ?? 0) + row.amountPaisa);
+  }
+
+  const payouts = new Map<string, WorkerPayout>();
+  for (const row of open) {
+    const net = payoutNetPaisa(
+      row.grossPaisa,
+      row.commissionPaisa,
+      adjusted.get(row.bookingId) ?? 0,
+    );
+    const current = payouts.get(row.workerId);
+    if (current) {
+      current.netPaisa += net;
+      current.rows += 1;
+      if (!current.oldestAt || row.createdAt.toISOString() < current.oldestAt) {
+        current.oldestAt = row.createdAt.toISOString();
+      }
+    } else {
+      payouts.set(row.workerId, {
+        workerId: row.workerId,
+        name: "Unknown pro",
+        netPaisa: net,
+        rows: 1,
+        oldestAt: row.createdAt.toISOString(),
+      });
+    }
+  }
+
+  const workers = await prisma.workerProfile.findMany({
+    where: { id: { in: [...payouts.keys()] } },
+    select: { id: true, displayName: true },
+  });
+  const names = new Map(workers.map((worker) => [worker.id, worker.displayName]));
+  for (const [id, payout] of payouts) {
+    payout.name = names.get(id) ?? "Unknown pro";
+  }
+
+  return [...payouts.values()].sort((left, right) => right.netPaisa - left.netPaisa);
+}
+
+/**
+ * Records a monthly-company payout for every open ledger row of one pro.
+ * There is no provider integration: the office pays externally and this is the
+ * append-only record of what was paid.
+ */
+export async function createMonthlyPayout(input: {
+  workerId: string;
+  note: string;
+  actorUserId: string;
+}): Promise<{ id: string; amountPaisa: number; rows: number }> {
+  const prisma = getPrisma();
+
+  return prisma.$transaction(async (tx) => {
+    const worker = await tx.workerProfile.findUnique({
+      where: { id: input.workerId },
+      select: { id: true, displayName: true },
+    });
+    if (!worker) throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
+
+    const open = await tx.$queryRaw<
+      {
+        id: string;
+        bookingId: string;
+        grossPaisa: number;
+        commissionPaisa: number;
+        createdAt: Date;
+      }[]
+    >`
+      SELECT l.id, l."bookingId", l."grossPaisa", l."commissionPaisa", l."createdAt"
+      FROM commission_ledger l
+      JOIN bookings b ON b.id = l."bookingId"
+      JOIN companies c ON c.id = b."companyId"
+      WHERE l."workerId" = ${worker.id}
+        AND l."isSettled" = false
+        AND c."billingMode"::text = 'MONTHLY'
+      ORDER BY l."createdAt" ASC, l.id ASC
+      FOR UPDATE OF l
+    `;
+    if (open.length === 0) {
+      throw new AppError("CONFLICT", "This pro has no open company payout.", 409);
+    }
+
+    const adjustments = await tx.commissionAdjustment.groupBy({
+      by: ["bookingId"],
+      where: { bookingId: { in: open.map((row) => row.bookingId) } },
+      _sum: { amountPaisa: true },
+    });
+    const adjusted = new Map(adjustments.map((row) => [row.bookingId, row._sum.amountPaisa ?? 0]));
+    const lines = open.map((row) => ({
+      id: row.id,
+      amountPaisa: payoutNetPaisa(
+        row.grossPaisa,
+        row.commissionPaisa,
+        adjusted.get(row.bookingId) ?? 0,
+      ),
+    }));
+    const totalPaisa = lines.reduce((sum, line) => sum + line.amountPaisa, 0);
+    const now = new Date();
+
+    const settlement = await tx.settlement.create({
+      data: {
+        kind: "PAYOUT",
+        workerId: worker.id,
+        amountPaisa: totalPaisa,
+        note: input.note,
+        createdByUserId: input.actorUserId,
+      },
+      select: { id: true },
+    });
+
+    await tx.settlementLine.createMany({
+      data: lines.map((line) => ({
+        settlementId: settlement.id,
+        ledgerId: line.id,
+        amountPaisa: line.amountPaisa,
+      })),
+    });
+
+    const updated = await tx.commissionLedger.updateMany({
+      where: { id: { in: lines.map((line) => line.id) }, isSettled: false },
+      data: { isSettled: true, settledAt: now },
+    });
+    if (updated.count !== lines.length) {
+      throw new AppError("CONFLICT", "A ledger row changed while paying out. Try again.", 409);
+    }
+
+    await writeAudit(tx, {
+      actorUserId: input.actorUserId,
+      action: "SETTLEMENT_CREATE",
+      entityType: "settlement",
+      entityId: settlement.id,
+      reason: input.note,
+      metadata: {
+        kind: "PAYOUT",
+        workerName: worker.displayName,
+        amountPaisa: totalPaisa,
+        ledgerRows: lines.length,
+      },
+    });
+
+    return { id: settlement.id, amountPaisa: totalPaisa, rows: lines.length };
+  });
+}
+
 export async function openCommissionPaisa(): Promise<number> {
   const prisma = getPrisma();
   const [ledger, adjustments] = await Promise.all([
     prisma.commissionLedger.aggregate({
-      where: { isSettled: false },
+      where: {
+        isSettled: false,
+        booking: { OR: [{ companyId: null }, { company: { billingMode: "CASH" } }] },
+      },
       _sum: { commissionPaisa: true },
     }),
     prisma.commissionAdjustment.aggregate({
-      where: { booking: { ledger: { isSettled: false } } },
+      where: {
+        booking: {
+          ledger: { isSettled: false },
+          OR: [{ companyId: null }, { company: { billingMode: "CASH" } }],
+        },
+      },
       _sum: { amountPaisa: true },
     }),
   ]);
@@ -133,6 +322,7 @@ export async function listLedger(limit = 100): Promise<LedgerEntryView[]> {
 
 export type SettlementView = {
   id: string;
+  kind: "PAYOUT" | "COLLECTION";
   workerName: string;
   amountPaisa: number;
   note: string;
@@ -149,6 +339,7 @@ export async function listSettlements(limit = 50): Promise<SettlementView[]> {
 
   return rows.map((row) => ({
     id: row.id,
+    kind: row.kind,
     workerName: row.worker.displayName,
     amountPaisa: row.amountPaisa,
     note: row.note,
@@ -293,11 +484,15 @@ export async function createSettlement(input: {
     const open = await tx.$queryRaw<
       { id: string; bookingId: string; commissionPaisa: number; createdAt: Date }[]
     >`
-      SELECT id, "bookingId", "commissionPaisa", "createdAt"
-      FROM commission_ledger
-      WHERE "workerId" = ${worker.id} AND "isSettled" = false
-      ORDER BY "createdAt" ASC, id ASC
-      FOR UPDATE
+      SELECT l.id, l."bookingId", l."commissionPaisa", l."createdAt"
+      FROM commission_ledger l
+      JOIN bookings b ON b.id = l."bookingId"
+      LEFT JOIN companies c ON c.id = b."companyId"
+      WHERE l."workerId" = ${worker.id}
+        AND l."isSettled" = false
+        AND (b."companyId" IS NULL OR c."billingMode"::text = 'CASH')
+      ORDER BY l."createdAt" ASC, l.id ASC
+      FOR UPDATE OF l
     `;
 
     const adjustments = await tx.commissionAdjustment.groupBy({

@@ -80,7 +80,7 @@ export async function createAddress(userId: string, input: AddressInput): Promis
         contactPhone,
         ward: input.ward,
         street: input.street,
-        landmark: input.landmark ?? null,
+        landmark: input.landmark || null,
         lat: input.lat ?? null,
         lng: input.lng ?? null,
         isDefault: shouldDefault,
@@ -115,6 +115,17 @@ export async function updateAddress(
     if (patch.isDefault === true) {
       await tx.address.updateMany({ where: { userId, isDefault: true }, data: { isDefault: false } });
     }
+    if (patch.isDefault === false && existing.isDefault) {
+      // Never leave the account without a default address; promote the newest.
+      const next = await tx.address.findFirst({
+        where: { userId, id: { not: addressId } },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      if (next) {
+        await tx.address.update({ where: { id: next.id }, data: { isDefault: true } });
+      }
+    }
     return tx.address.update({
       where: { id: addressId },
       data: {
@@ -123,7 +134,7 @@ export async function updateAddress(
         ...(contactPhone !== undefined ? { contactPhone } : {}),
         ...(patch.ward !== undefined ? { ward: patch.ward } : {}),
         ...(patch.street !== undefined ? { street: patch.street } : {}),
-        ...(patch.landmark !== undefined ? { landmark: patch.landmark } : {}),
+        ...(patch.landmark !== undefined ? { landmark: patch.landmark || null } : {}),
         ...(patch.lat !== undefined ? { lat: patch.lat } : {}),
         ...(patch.lng !== undefined ? { lng: patch.lng } : {}),
         ...(patch.isDefault !== undefined ? { isDefault: patch.isDefault } : {}),

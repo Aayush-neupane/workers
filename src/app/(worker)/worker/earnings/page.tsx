@@ -76,12 +76,21 @@ export default async function WorkerEarningsPage() {
                 {formatNpr(earnings.netPaisa)}
               </p>
               <p className="mt-3 max-w-[52ch] text-body-sm text-white/70">
+                {earnings.payoutDuePaisa > 0
+                  ? t.worker.payoutDueNote.replace(
+                      "{amount}",
+                      formatNpr(earnings.payoutDuePaisa),
+                    )
+                  : null}
+                {earnings.payoutDuePaisa > 0 && earnings.commissionDuePaisa > 0 ? " " : null}
                 {earnings.commissionDuePaisa > 0
                   ? t.worker.commissionDueNote.replace(
                       "{amount}",
                       formatNpr(earnings.commissionDuePaisa),
                     )
-                  : t.worker.commissionSettledNote}
+                  : earnings.payoutDuePaisa === 0
+                    ? t.worker.commissionSettledNote
+                    : null}
               </p>
             </div>
 
@@ -90,6 +99,8 @@ export default async function WorkerEarningsPage() {
               <PortalStat label={t.worker.commissionTotal} value={formatNpr(earnings.commissionPaisa)} />
               <PortalStat label={t.worker.settled} value={formatNpr(earnings.commissionSettledPaisa)} />
               <PortalStat label={t.worker.unsettled} value={formatNpr(earnings.commissionDuePaisa)} />
+              <PortalStat label={t.worker.payoutDueStat} value={formatNpr(earnings.payoutDuePaisa)} />
+              <PortalStat label={t.worker.payoutPaidStat} value={formatNpr(earnings.payoutPaidPaisa)} />
               <PortalStat label={t.worker.jobsDone} value={String(earnings.jobs)} />
               <PortalStat
                 label={t.worker.averagePerJob}

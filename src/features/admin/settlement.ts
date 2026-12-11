@@ -25,6 +25,18 @@ export function effectiveCommissionPaisa(
 }
 
 /**
+ * A monthly-company job is paid by the platform, not collected in cash. The
+ * pro is owed the gross price minus the effective commission.
+ */
+export function payoutNetPaisa(
+  grossPaisa: number,
+  commissionPaisa: number,
+  adjustmentPaisa: number,
+): number {
+  return Math.max(0, grossPaisa - effectiveCommissionPaisa(commissionPaisa, adjustmentPaisa));
+}
+
+/**
  * FIFO settlement against whole ledger rows, oldest first. The amount may not
  * exceed the open balance and must land on a row boundary, so no ledger row is
  * ever part-settled or over-settled.
