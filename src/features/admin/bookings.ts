@@ -433,6 +433,10 @@ export async function overrideCompleteBooking(input: {
       where: { id: booking.id },
       data: { status: "COMPLETED", completedAt: new Date(), finalPaisa: netPaisa },
     });
+    await tx.bookingPart.updateMany({
+      where: { bookingId: booking.id, status: "REQUESTED" },
+      data: { status: "DECLINED", decidedAt: new Date() },
+    });
     await tx.bookingEvent.create({
       data: {
         bookingId: booking.id,

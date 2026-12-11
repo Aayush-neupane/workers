@@ -48,25 +48,27 @@ export default async function AdminFinancePage() {
         action={{ href: "/api/v1/admin/finance/export", label: t.admin.exportCsv }}
       />
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-title text-ink">{t.admin.payoutTitle}</h2>
-        {monthlyPayouts.length === 0 ? (
-          <EmptyState title={t.admin.payoutTitle} body={t.admin.payoutEmpty} />
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {monthlyPayouts.map((payout) => (
-              <PayoutCard
-                key={payout.workerId}
-                workerId={payout.workerId}
-                name={payout.name}
-                netPaisa={payout.netPaisa}
-                rows={payout.rows}
-              />
-            ))}
-          </div>
-        )}
-        <p className="max-w-[70ch] text-caption text-muted">{t.admin.payoutIntro}</p>
-      </section>
+      {canSettle ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display text-title text-ink">{t.admin.payoutTitle}</h2>
+          {monthlyPayouts.length === 0 ? (
+            <EmptyState title={t.admin.payoutTitle} body={t.admin.payoutEmpty} />
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {monthlyPayouts.map((payout) => (
+                <PayoutCard
+                  key={payout.workerId}
+                  workerId={payout.workerId}
+                  name={payout.name}
+                  netPaisa={payout.netPaisa}
+                  rows={payout.rows}
+                />
+              ))}
+            </div>
+          )}
+          <p className="max-w-[70ch] text-caption text-muted">{t.admin.payoutIntro}</p>
+        </section>
+      ) : null}
 
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-title text-ink">{t.admin.openBalanceTitle}</h2>

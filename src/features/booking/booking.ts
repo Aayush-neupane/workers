@@ -978,6 +978,11 @@ export async function completeBooking(input: {
         completionCodeEnc: null,
       },
     });
+    // A part nobody approved before completion is not chargeable.
+    await tx.bookingPart.updateMany({
+      where: { bookingId: booking.id, status: "REQUESTED" },
+      data: { status: "DECLINED", decidedAt: new Date() },
+    });
     await tx.bookingEvent.create({
       data: { bookingId: booking.id, type: "COMPLETED", actorUserId: input.workerUserId },
     });

@@ -549,7 +549,7 @@ export async function generateDueMonthlyInvoices(
 ): Promise<{ generated: number; companies: number }> {
   const { start, end } = previousNepalMonth(now);
   const companies = await getPrisma().company.findMany({
-    where: { isActive: true, billingMode: "MONTHLY" },
+    where: { billingMode: "MONTHLY" },
     select: { id: true },
   });
 
