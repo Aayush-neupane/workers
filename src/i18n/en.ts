@@ -644,6 +644,8 @@ export const en = {
     openCount: "{count} open",
     pastCount: "{count} past",
     pointsShort: "{count} pts",
+    pointsUnit: "pts",
+    rewardsEarnNote: "Earn 1 point per Rs 100 completed. 100 points = Rs 50 off your next booking.",
     quotesReviewing: "Pros are reviewing your request.",
     quotesReceivedOne: "1 quote received",
     quotesReceived: "{count} quotes received",

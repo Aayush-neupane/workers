@@ -288,11 +288,11 @@ export default async function BookingsPage() {
               <p className="mono-label text-brick-300">{t.portal.loyalty}</p>
               <p className="mt-1 font-display text-[42px] leading-none font-semibold text-white">
                 {balance}
-                <span className="ml-1 text-[18px] font-medium text-white/70">pts</span>
+                <span className="ml-1 text-[18px] font-medium text-white/70">
+                  {t.bookings.pointsUnit}
+                </span>
               </p>
-              <p className="mt-2 text-body-sm text-white/70">
-                Earn 1 point per Rs 100 completed. 100 points = Rs 50 off your next booking.
-              </p>
+              <p className="mt-2 text-body-sm text-white/70">{t.bookings.rewardsEarnNote}</p>
               <Link
                 href="/rewards"
                 className="mt-4 inline-flex min-h-11 items-center justify-center rounded-pill bg-brick-300 px-4 text-body-sm font-semibold text-brand-900"

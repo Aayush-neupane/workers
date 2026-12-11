@@ -600,6 +600,8 @@ const base: DeepPartial<typeof en> = {
     openCount: "{count} खुला",
     pastCount: "{count} पुराना",
     pointsShort: "{count} अङ्क",
+    pointsUnit: "अङ्क",
+    rewardsEarnNote: "सम्पन्न काममा रु १०० बराबर १ अङ्क। १०० अङ्कले अर्को बुकिङमा रु ५० छुट।",
     quotesReviewing: "प्रोहरू तपाईंको अनुरोध हेर्दै छन्।",
     quotesReceivedOne: "१ कोट प्राप्त",
     quotesReceived: "{count} कोट प्राप्त",
@@ -1070,7 +1072,7 @@ const added: DeepPartial<typeof en> = {
     partsCash: "पार्ट्स (नगद)",
     empty: "अहिलेसम्म सम्पन्न काम छैन। प्रोले काम सकिएपछि रसिद यहाँ देखिन्छ।",
     cash: "नगद",
-    saved: "सुरक्षित",
+    saved: "छुट",
   },
   support: {
     whatsapp: "WhatsApp मा सन्देश पठाउनुहोस्",

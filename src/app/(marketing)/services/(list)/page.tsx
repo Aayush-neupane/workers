@@ -46,7 +46,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Sea
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
-              <li aria-current="page">Services</li>
+              <li aria-current="page">{t.breadcrumb.services}</li>
             </ol>
           </nav>
           <div className="flex flex-col gap-2">
