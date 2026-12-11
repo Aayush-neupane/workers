@@ -78,10 +78,10 @@ export function ProfileForm({ name, email }: { name: string; email: string | nul
           disabled={busy}
           className="min-h-12 rounded-control bg-brand-700 px-6 text-body font-medium text-white disabled:opacity-60"
         >
-          {busy ? "Saving…" : "Save details"}
+          {busy ? t.account.saving : t.account.saveDetails}
         </button>
         <span aria-live="polite" className="text-body-sm text-success">
-          {saved ? "Saved." : ""}
+          {saved ? t.account.savedMessage : ""}
         </span>
       </div>
 

@@ -41,7 +41,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
 
     const normalized = normalizePhone(phone);
     if (!normalized) {
-      setFieldErrors({ phone: ["Enter a 10-digit Nepali mobile number."] });
+      setFieldErrors({ phone: [t.auth.phoneInvalid] });
       return;
     }
 

@@ -98,22 +98,31 @@ export default async function WorkerJobsPage() {
           <PortalStat
             label={t.portal.today}
             value={String(jobs.today.length)}
-            hint={`${jobs.upcoming.length} upcoming`}
+            hint={t.worker.upcomingCount.replace("{count}", String(jobs.upcoming.length))}
           />
           <PortalStat
             label={t.portal.openOffers}
             value={String(jobs.offers.length)}
-            hint={jobs.offers.length > 0 ? "Respond within 15 minutes" : "No action needed"}
+            hint={
+              jobs.offers.length > 0 ? t.worker.offersRespondHint : t.worker.offersNoneHint
+            }
           />
           <PortalStat
             label={t.portal.netEarnings}
             value={earnings ? formatNpr(earnings.netPaisa) : "—"}
-            hint={earnings ? `${earnings.jobs} completed jobs` : "No ledger yet"}
+            hint={
+              earnings
+                ? t.worker.completedCount.replace("{count}", String(earnings.jobs))
+                : t.worker.noLedgerYet
+            }
           />
           <PortalStat
             label={t.portal.rating}
             value={rating}
-            hint={`${jobs.profile.ratingCount} reviews`}
+            hint={t.worker.ratingCount.replace(
+              "{count}",
+              String(jobs.profile.ratingCount),
+            )}
           />
         </dl>
 
@@ -273,8 +282,11 @@ export default async function WorkerJobsPage() {
               </p>
               <p className="mt-2 text-body-sm text-white/70">
                 {earnings
-                  ? `${formatNpr(earnings.commissionDuePaisa)} commission due`
-                  : "Complete a job to start your ledger."}
+                  ? t.worker.commissionDueShort.replace(
+                      "{amount}",
+                      formatNpr(earnings.commissionDuePaisa),
+                    )
+                  : t.worker.startLedger}
               </p>
               <Link
                 href="/worker/earnings"

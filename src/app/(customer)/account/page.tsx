@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AddressForm } from "@/components/app/address-form";
+import { AddressDefaultButton } from "@/components/app/address-default-button";
 import { DeleteAddressButton } from "@/components/app/delete-address-button";
+import { FavoriteButton } from "@/components/favorites/favorite-button";
 import { DevAccess } from "@/components/app/dev-access";
 import { ProfileForm } from "@/components/app/profile-form";
 import { SignOutButton } from "@/components/app/sign-out-button";
@@ -146,7 +148,7 @@ export default async function AccountPage() {
                         </div>
                         <div className="flex flex-col gap-0.5 text-body-sm text-ink-2">
                           <p>
-                            Ward {address.ward}, {address.street}
+                            {t.address.ward} {address.ward}, {address.street}
                           </p>
                           {address.landmark ? <p>{address.landmark}</p> : null}
                         </div>
@@ -155,7 +157,10 @@ export default async function AccountPage() {
                             {address.contactName} ·{" "}
                             <span className="font-mono">{maskPhone(address.contactPhone)}</span>
                           </span>
-                          <DeleteAddressButton id={address.id} />
+                          <span className="flex flex-wrap items-center gap-3">
+                            {address.isDefault ? null : <AddressDefaultButton id={address.id} />}
+                            <DeleteAddressButton id={address.id} />
+                          </span>
                         </div>
                       </Card>
                     </li>
@@ -188,7 +193,9 @@ export default async function AccountPage() {
                   {t.favorites.title}
                 </h2>
                 {favorites.length > 0 ? (
-                  <span className="mono-label text-muted">{favorites.length} saved</span>
+                  <span className="mono-label text-muted">
+                    {t.favorites.savedCount.replace("{count}", String(favorites.length))}
+                  </span>
                 ) : null}
               </div>
               {favorites.length === 0 ? (
@@ -208,8 +215,8 @@ export default async function AccountPage() {
                             </span>
                           ) : null}
                         </div>
-                        {pro.services.length > 0 ? (
-                          <div className="mt-auto">
+                        <div className="mt-auto flex flex-wrap items-center gap-2">
+                          {pro.services.length > 0 ? (
                             <Link
                               href={`/book/${pro.services[0]?.slug}?pro=${pro.workerId}`}
                               prefetch={false}
@@ -217,8 +224,9 @@ export default async function AccountPage() {
                             >
                               {t.favorites.bookAgain}
                             </Link>
-                          </div>
-                        ) : null}
+                          ) : null}
+                          <FavoriteButton workerId={pro.workerId} initialSaved />
+                        </div>
                       </Card>
                     </li>
                   ))}

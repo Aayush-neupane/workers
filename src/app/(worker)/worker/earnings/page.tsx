@@ -77,8 +77,11 @@ export default async function WorkerEarningsPage() {
               </p>
               <p className="mt-3 max-w-[52ch] text-body-sm text-white/70">
                 {earnings.commissionDuePaisa > 0
-                  ? `${formatNpr(earnings.commissionDuePaisa)} commission is still due to the office.`
-                  : "Commission is fully settled."}
+                  ? t.worker.commissionDueNote.replace(
+                      "{amount}",
+                      formatNpr(earnings.commissionDuePaisa),
+                    )
+                  : t.worker.commissionSettledNote}
               </p>
             </div>
 
@@ -88,7 +91,10 @@ export default async function WorkerEarningsPage() {
               <PortalStat label={t.worker.settled} value={formatNpr(earnings.commissionSettledPaisa)} />
               <PortalStat label={t.worker.unsettled} value={formatNpr(earnings.commissionDuePaisa)} />
               <PortalStat label={t.worker.jobsDone} value={String(earnings.jobs)} />
-              <PortalStat label="Average per job" value={formatNpr(Math.round(earnings.grossPaisa / Math.max(1, earnings.jobs)))} />
+              <PortalStat
+                label={t.worker.averagePerJob}
+                value={formatNpr(Math.round(earnings.grossPaisa / Math.max(1, earnings.jobs)))}
+              />
             </dl>
 
             <Card className="mt-4 flex flex-col gap-1 p-4">

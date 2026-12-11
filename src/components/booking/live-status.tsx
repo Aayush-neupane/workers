@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import type { BookingStatus } from "@prisma/client";
 import { isTerminal } from "@/features/booking/state";
 
+import { useDict } from "@/i18n/client";
+
 /**
  * Keeps the track page current without a refresh: SSE first, 15-second
  * polling if the stream cannot be opened.
  */
 export function LiveStatus({ bookingId, status }: { bookingId: string; status: BookingStatus }) {
+  const t = useDict();
   const router = useRouter();
 
   useEffect(() => {
@@ -60,7 +63,7 @@ export function LiveStatus({ bookingId, status }: { bookingId: string; status: B
 
   return (
     <p className="text-caption text-muted" aria-live="polite">
-      {isTerminal(status) ? "" : "Updates automatically"}
+      {isTerminal(status) ? "" : t.booking.updatesAutomatically}
     </p>
   );
 }

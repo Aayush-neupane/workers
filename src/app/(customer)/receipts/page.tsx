@@ -27,6 +27,10 @@ export default async function ReceiptsPage() {
   );
   const net = (booking: (typeof bookings)[number]) =>
     booking.finalPaisa ?? Math.max(0, booking.estimatePaisa - booking.discountPaisa);
+  const parts = (booking: (typeof bookings)[number]) =>
+    booking.parts
+      .filter((part) => part.status === "APPROVED")
+      .reduce((sum, part) => sum + part.amountPaisa, 0);
   const paid = bookings.reduce((sum, booking) => sum + net(booking), 0);
 
   return (
@@ -48,8 +52,8 @@ export default async function ReceiptsPage() {
       <div className="container-page flex max-w-[52rem] flex-col gap-6 py-8">
         {bookings.length > 0 ? (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
-            <PortalStat label={t.receipts.jobs} value={String(bookings.length)} hint="Completed jobs" />
-            <PortalStat label={t.receipts.paid} value={formatNpr(paid)} hint="Across all receipts" />
+            <PortalStat label={t.receipts.jobs} value={String(bookings.length)} hint={t.receipts.jobsHint} />
+            <PortalStat label={t.receipts.paid} value={formatNpr(paid)} hint={t.receipts.paidHint} />
           </dl>
         ) : null}
 
@@ -76,12 +80,19 @@ export default async function ReceiptsPage() {
                   </p>
                   <p className="text-caption text-muted">
                     {booking.paymentMethod === "CASH" ? t.receipts.cash : booking.paymentMethod} ·{" "}
-                    {booking.paymentStatus.toLowerCase()}
+                    {t.booking.paymentStatusLabels[
+                      booking.paymentStatus as keyof typeof t.booking.paymentStatusLabels
+                    ] ?? booking.paymentStatus}
                     {booking.discountPaisa > 0
                       ? ` · ${t.receipts.saved} ${formatNpr(booking.discountPaisa)}`
                       : ""}
                     {booking.worker ? ` · ${booking.worker.name}` : ""}
                   </p>
+                  {parts(booking) > 0 ? (
+                    <p className="text-caption text-ink-2">
+                      {t.receipts.partsCash}: {formatNpr(parts(booking))}
+                    </p>
+                  ) : null}
                 </Card>
               </li>
             ))}

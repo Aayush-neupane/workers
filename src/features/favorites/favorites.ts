@@ -17,14 +17,8 @@ export async function toggleFavorite(input: {
   workerId: string;
 }): Promise<{ saved: boolean }> {
   const prisma = getPrisma();
-  const worker = await prisma.workerProfile.findUnique({
-    where: { id: input.workerId },
-    select: { id: true, isActive: true, verificationState: true },
-  });
-  if (!worker || !worker.isActive) {
-    throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
-  }
 
+  // Removal must work even when the pro was suspended or left.
   const existing = await prisma.favorite.findUnique({
     where: { customerId_workerId: { customerId: input.customerId, workerId: input.workerId } },
     select: { id: true },
@@ -33,6 +27,15 @@ export async function toggleFavorite(input: {
     await prisma.favorite.delete({ where: { id: existing.id } });
     return { saved: false };
   }
+
+  const worker = await prisma.workerProfile.findUnique({
+    where: { id: input.workerId },
+    select: { id: true, isActive: true, verificationState: true },
+  });
+  if (!worker || !worker.isActive || worker.verificationState !== "VERIFIED") {
+    throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
+  }
+
   await prisma.favorite.create({
     data: { customerId: input.customerId, workerId: input.workerId },
   });
@@ -80,7 +83,6 @@ export async function listFavorites(customerId: string): Promise<FavoritePro[]> 
           services: {
             orderBy: { service: { name: "asc" } },
             select: { service: { select: { slug: true, name: true } } },
-            take: 4,
           },
         },
       },

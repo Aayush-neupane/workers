@@ -20,7 +20,7 @@ export default async function WorkerProfilePage() {
         <PortalPageHero
           eyebrow={t.portal.workerEyebrow}
           title={t.worker.profileTitle}
-          body="Verification, documents, payout details and the public pro profile."
+          body={t.worker.profilePageIntro}
         />
         <div className="container-page max-w-[42rem] py-8">
           <EmptyState
@@ -40,7 +40,7 @@ export default async function WorkerProfilePage() {
         <PortalPageHero
           eyebrow={t.portal.workerEyebrow}
           title={t.worker.profileTitle}
-          body="Verification, documents, payout details and the public pro profile."
+          body={t.worker.profilePageIntro}
         />
         <div className="container-page max-w-[42rem] py-8">
           <EmptyState title={t.worker.profileTitle} body={t.worker.notWorker} />
@@ -54,7 +54,7 @@ export default async function WorkerProfilePage() {
       <PortalPageHero
         eyebrow={t.portal.workerEyebrow}
         title={t.worker.profileTitle}
-        body="Verification, documents, payout details and the public pro profile."
+        body={t.worker.profilePageIntro}
       />
       <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
         <OnboardingForm profile={profile} />

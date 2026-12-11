@@ -11,7 +11,6 @@ export function DeleteAddressButton({ id }: { id: string }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   if (!confirming) {
     return (
       <button
@@ -43,14 +42,14 @@ export function DeleteAddressButton({ id }: { id: string }) {
         }}
         className="min-h-11 rounded-control bg-danger px-3 text-body-sm text-white disabled:opacity-60"
       >
-        {busy ? "Deleting…" : "Confirm delete"}
+        {busy ? t.address.deleting : t.address.deleteConfirm}
       </button>
       <button
         type="button"
         onClick={() => setConfirming(false)}
         className="min-h-11 min-w-11 text-body-sm text-ink-2 underline underline-offset-4"
       >
-        Cancel
+        {t.address.cancel}
       </button>
       {error ? (
         <span role="alert" className="text-body-sm text-danger">

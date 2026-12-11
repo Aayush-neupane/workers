@@ -89,17 +89,21 @@ export default async function BookingsPage() {
 
       <div className="container-page py-8">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
-          <PortalStat label={t.portal.upcoming} value={String(upcoming.length)} hint="Active bookings" />
-          <PortalStat label="Completed" value={String(completed)} hint="Finished jobs" />
+          <PortalStat
+            label={t.portal.upcoming}
+            value={String(upcoming.length)}
+            hint={t.bookings.statsActive}
+          />
+          <PortalStat label={t.bookings.completedLabel} value={String(completed)} hint={t.bookings.statsFinished} />
           <PortalStat
             label={t.portal.activeQuotes}
             value={String(activeQuotes.length)}
-            hint="Requests in review"
+            hint={t.bookings.statsQuotes}
           />
           <PortalStat
             label={t.portal.loyalty}
-            value={`${balance} pts`}
-            hint={settings.featureFlags.rewards ? "Ready to redeem" : "Rewards off"}
+            value={t.bookings.pointsShort.replace("{count}", String(balance))}
+            hint={settings.featureFlags.rewards ? t.bookings.statsRewardsReady : t.bookings.statsRewardsOff}
           />
         </dl>
 
@@ -110,7 +114,9 @@ export default async function BookingsPage() {
                 <h2 className="font-display text-[24px] font-semibold text-ink">
                   {t.portal.upcoming}
                 </h2>
-                <span className="mono-label text-muted">{upcoming.length} active</span>
+                <span className="mono-label text-muted">
+                  {t.bookings.activeCount.replace("{count}", String(upcoming.length))}
+                </span>
               </div>
 
               {!nextVisit ? (
@@ -169,7 +175,9 @@ export default async function BookingsPage() {
                   <h2 className="font-display text-[24px] font-semibold text-ink">
                     {t.portal.activeQuotes}
                   </h2>
-                  <span className="mono-label text-muted">{activeQuotes.length} open</span>
+                  <span className="mono-label text-muted">
+                    {t.bookings.openCount.replace("{count}", String(activeQuotes.length))}
+                  </span>
                 </div>
                 <ul className="flex flex-col gap-3">
                   {activeQuotes.map((quote) => (
@@ -183,12 +191,17 @@ export default async function BookingsPage() {
                             </p>
                             <p className="text-caption text-ink-2">
                               {quote.proposalCount === 0
-                                ? "Pros are reviewing your request."
-                                : `${quote.proposalCount} quote${quote.proposalCount === 1 ? "" : "s"} received`}
+                                ? t.bookings.quotesReviewing
+                                : quote.proposalCount === 1
+                                  ? t.bookings.quotesReceivedOne
+                                  : t.bookings.quotesReceived.replace(
+                                      "{count}",
+                                      String(quote.proposalCount),
+                                    )}
                             </p>
                           </div>
                           <span className="text-body-sm font-medium text-brand-700 underline underline-offset-4">
-                            View quotes
+                            {t.bookings.viewQuotes}
                           </span>
                         </Card>
                       </Link>
@@ -201,7 +214,7 @@ export default async function BookingsPage() {
             {pastQuotes.length > 0 ? (
               <details className="flex flex-col gap-3">
                 <summary className="flex min-h-11 cursor-pointer items-center font-display text-[20px] font-semibold text-ink">
-                  Past quotes ({pastQuotes.length})
+                  {t.bookings.pastQuotes.replace("{count}", String(pastQuotes.length))}
                 </summary>
                 <ul className="mt-3 flex flex-col gap-3">
                   {pastQuotes.map((quote) => (
@@ -211,7 +224,12 @@ export default async function BookingsPage() {
                           <div>
                             <p className="font-display text-[16px] font-semibold text-ink">{quote.title}</p>
                             <p className="text-caption text-ink-2">
-                              {quote.proposalCount} proposal{quote.proposalCount === 1 ? "" : "s"}
+                              {quote.proposalCount === 1
+                                ? t.bookings.proposalCountOne
+                                : t.bookings.proposalCount.replace(
+                                    "{count}",
+                                    String(quote.proposalCount),
+                                  )}
                             </p>
                           </div>
                           <Badge tone={quote.status === "ACCEPTED" ? "success" : "neutral"}>
@@ -231,7 +249,9 @@ export default async function BookingsPage() {
                   <h2 className="font-display text-[24px] font-semibold text-ink">
                     {t.portal.history}
                   </h2>
-                  <span className="mono-label text-muted">{history.length} past</span>
+                  <span className="mono-label text-muted">
+                    {t.bookings.pastCount.replace("{count}", String(history.length))}
+                  </span>
                 </div>
                 <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
                   {history.map((booking) => (
