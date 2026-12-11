@@ -48,13 +48,21 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
 
   const reviews = await getServiceReviewSummary(service.id);
   const settings = await getAdminSettings();
-  const isQuote =
-    settings.featureFlags.quotes &&
-    (service.pricingModel === "INSPECTION_QUOTE" || service.pricingModel === "CUSTOM_QUOTE");
-  const ctaHref = isQuote ? `/quotes/new?service=${service.slug}` : `/book/${service.slug}`;
-  const ctaLabel = isQuote ? t.service.requestQuote : t.service.book;
-  const ctaNote = isQuote
-    ? t.service.quoteNote
+  const quoted =
+    service.pricingModel === "INSPECTION_QUOTE" || service.pricingModel === "CUSTOM_QUOTE";
+  const isQuote = settings.featureFlags.quotes && quoted;
+  // Quoted services cannot be booked at a fixed price; with quotes off the
+  // office handles them by phone instead of sending the customer to a dead end.
+  const ctaHref = isQuote
+    ? `/quotes/new?service=${service.slug}`
+    : quoted
+      ? "/contact"
+      : `/book/${service.slug}`;
+  const ctaLabel = quoted ? t.service.requestQuote : t.service.book;
+  const ctaNote = quoted
+    ? settings.featureFlags.quotes
+      ? t.service.quoteNote
+      : t.service.quoteOffNote
     : service.pricingModel === "STARTING"
       ? t.service.startingNote
       : t.service.priceNote;

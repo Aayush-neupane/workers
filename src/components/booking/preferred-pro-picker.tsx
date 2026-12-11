@@ -8,6 +8,7 @@ type Favorite = {
   workerId: string;
   name: string;
   ratingAvg: number | null;
+  available: boolean;
   services: { slug: string }[];
 };
 
@@ -37,7 +38,11 @@ export function PreferredProPicker({
       .then((result) => {
         if (cancelled || !result.ok) return;
         const saved = result.data.favorites
-          .filter((favorite) => favorite.services.some((service) => service.slug === serviceSlug))
+          .filter(
+            (favorite) =>
+              favorite.available &&
+              favorite.services.some((service) => service.slug === serviceSlug),
+          )
           .map((favorite) => ({
             workerId: favorite.workerId,
             name: favorite.name,

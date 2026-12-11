@@ -609,6 +609,7 @@ export async function cancelBooking(input: {
         customerId: true,
         status: true,
         bookingNo: true,
+        seriesId: true,
         paymentMethod: true,
         paymentStatus: true,
         ledger: {
@@ -649,6 +650,12 @@ export async function cancelBooking(input: {
       where: { id: booking.id },
       data: { status: "CANCELLED", cancelReason: input.reason },
     });
+    if (booking.seriesId) {
+      await tx.bookingSeries.update({
+        where: { id: booking.seriesId },
+        data: { status: "CANCELLED" },
+      });
+    }
     await tx.bookingOffer.updateMany({
       where: { bookingId: booking.id, status: "OFFERED" },
       data: { status: "EXPIRED", respondedAt: now },
@@ -670,6 +677,8 @@ export async function cancelBooking(input: {
       userId: booking.customerId,
       bookingId: booking.id,
     });
+    // A cancelled booking must not consume a one-per-customer coupon.
+    await tx.couponRedemption.deleteMany({ where: { bookingId: booking.id } });
 
     // Cancel does not move money. It does close any open commission so the
     // office cannot settle revenue for a job that was cancelled.

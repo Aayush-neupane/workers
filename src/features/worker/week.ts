@@ -10,7 +10,10 @@ export type WeekDay = {
 };
 
 /** Next 7 days of assigned jobs, read-only. Uses Nepal calendar days. */
-export async function listWorkerWeek(userId: string): Promise<WeekDay[]> {
+export async function listWorkerWeek(
+  userId: string,
+  lang: "en" | "ne" = "en",
+): Promise<WeekDay[]> {
   const prisma = getPrisma();
   const profile = await prisma.workerProfile.findUnique({
     where: { userId },
@@ -56,7 +59,7 @@ export async function listWorkerWeek(userId: string): Promise<WeekDay[]> {
     return {
       date: key,
       isToday: index === 0,
-      weekday: day.toLocaleDateString("en-GB", {
+      weekday: day.toLocaleDateString(lang === "ne" ? "ne-NP" : "en-GB", {
         weekday: "long",
         day: "numeric",
         month: "short",

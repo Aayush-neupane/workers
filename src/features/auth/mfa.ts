@@ -68,6 +68,11 @@ export async function mfaRequired(userId: string): Promise<boolean> {
   return Boolean(user?.mfaEnabledAt);
 }
 
+/** Settings page state: has this admin finished TOTP setup? */
+export async function isMfaEnabled(userId: string): Promise<boolean> {
+  return mfaRequired(userId);
+}
+
 /**
  * Starts TOTP setup for an admin. The secret is encrypted at rest and the
  * plain value is returned once, for the authenticator app.

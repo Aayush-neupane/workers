@@ -315,15 +315,6 @@
     }
   }
 
-  @keyframes sd-marquee {
-    from {
-      transform: translate3d(0, 0, 0);
-    }
-    to {
-      transform: translate3d(-50%, 0, 0);
-    }
-  }
-
   @keyframes sd-sheen {
     from {
       transform: translate3d(-140%, 0, 0);
@@ -515,41 +506,6 @@
     border-radius: var(--radius-full);
     background: var(--brick-500);
     animation: sd-live 2400ms var(--ease-out) infinite;
-  }
-
-  /* Infinite ticker. The track holds the items twice, so -50% loops cleanly. */
-  .marquee {
-    overflow: hidden;
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      black 6%,
-      black 94%,
-      transparent
-    );
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent,
-      black 6%,
-      black 94%,
-      transparent
-    );
-  }
-
-  .marquee-track {
-    display: flex;
-    width: max-content;
-    animation: sd-marquee 46s linear infinite;
-  }
-
-  .marquee-reverse .marquee-track {
-    animation-direction: reverse;
-    animation-duration: 58s;
-  }
-
-  .marquee:hover .marquee-track,
-  .marquee:focus-within .marquee-track {
-    animation-play-state: paused;
   }
 
   /* Hover and press feedback, only where a pointer exists. */

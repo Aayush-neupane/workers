@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getActor } from "@/features/auth/session";
 import { listWorkerWeek } from "@/features/worker/week";
-import { dict } from "@/i18n/server";
+import { dict, locale } from "@/i18n/server";
 import { formatSlotRange } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Week", robots: { index: false, follow: false } };
@@ -13,10 +13,11 @@ export const dynamic = "force-dynamic";
 
 export default async function WorkerWeekPage() {
   const t = await dict();
+  const lang = await locale();
   const actor = await getActor();
   if (!actor) redirect("/signin?next=/worker/week");
 
-  const days = await listWorkerWeek(actor.userId);
+  const days = await listWorkerWeek(actor.userId, lang);
 
   return (
     <div className="container-page flex max-w-[46rem] flex-col gap-5 py-10">

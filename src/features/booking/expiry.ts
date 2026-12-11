@@ -58,6 +58,7 @@ export async function expireStaleBookings(now = new Date()): Promise<{ expired: 
       customer: { select: { phone: true } },
       status: true,
       slotStart: true,
+      seriesId: true,
       paymentMethod: true,
       paymentStatus: true,
     },
@@ -90,6 +91,12 @@ export async function expireStaleBookings(now = new Date()): Promise<{ expired: 
           where: { id: candidate.id },
           data: { status: "EXPIRED", cancelReason: "No pro found before the slot" },
         });
+        if (candidate.seriesId) {
+          await tx.bookingSeries.update({
+            where: { id: candidate.seriesId },
+            data: { status: "CANCELLED" },
+          });
+        }
         await tx.bookingOffer.updateMany({
           where: { bookingId: candidate.id, status: "OFFERED" },
           data: { status: "EXPIRED", respondedAt: now },
@@ -105,6 +112,7 @@ export async function expireStaleBookings(now = new Date()): Promise<{ expired: 
           userId: fresh.customerId,
           bookingId: candidate.id,
         });
+        await tx.couponRedemption.deleteMany({ where: { bookingId: candidate.id } });
         return true;
       });
       if (!closed) continue;

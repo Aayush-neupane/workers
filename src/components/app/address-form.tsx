@@ -2,8 +2,9 @@
 
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { postJson } from "@/lib/client-api";
+import { patchJson, postJson } from "@/lib/client-api";
 import { useDict } from "@/i18n/client";
+import type { AddressView } from "@/features/auth/addresses";
 
 const FALLBACK_WARDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -17,11 +18,30 @@ const emptyForm = {
   isDefault: false,
 };
 
-export function AddressForm({ wards = FALLBACK_WARDS }: { wards?: number[] }) {
+function formFrom(address?: AddressView) {
+  if (!address) return emptyForm;
+  return {
+    label: address.label,
+    contactName: address.contactName,
+    contactPhone: address.contactPhone,
+    ward: String(address.ward),
+    street: address.street,
+    landmark: address.landmark ?? "",
+    isDefault: address.isDefault,
+  };
+}
+
+export function AddressForm({
+  wards = FALLBACK_WARDS,
+  address,
+}: {
+  wards?: number[];
+  address?: AddressView;
+}) {
   const t = useDict();
   const router = useRouter();
   const prefix = useId();
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(() => formFrom(address));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -35,15 +55,25 @@ export function AddressForm({ wards = FALLBACK_WARDS }: { wards?: number[] }) {
     setFieldErrors({});
     setBusy(true);
 
-    const result = await postJson("/api/v1/addresses", {
-      label: form.label,
-      contactName: form.contactName,
-      contactPhone: form.contactPhone,
-      ward: Number(form.ward),
-      street: form.street,
-      landmark: form.landmark || undefined,
-      isDefault: form.isDefault,
-    });
+    const result = address
+      ? await patchJson<{ address: AddressView }>(`/api/v1/addresses/${address.id}`, {
+          label: form.label,
+          contactName: form.contactName,
+          contactPhone: form.contactPhone,
+          ward: Number(form.ward),
+          street: form.street,
+          landmark: form.landmark || undefined,
+          isDefault: form.isDefault,
+        })
+      : await postJson<{ address: AddressView }>("/api/v1/addresses", {
+          label: form.label,
+          contactName: form.contactName,
+          contactPhone: form.contactPhone,
+          ward: Number(form.ward),
+          street: form.street,
+          landmark: form.landmark || undefined,
+          isDefault: form.isDefault,
+        });
 
     setBusy(false);
 
@@ -53,7 +83,7 @@ export function AddressForm({ wards = FALLBACK_WARDS }: { wards?: number[] }) {
       return;
     }
 
-    setForm(emptyForm);
+    setForm(address ? formFrom(result.data.address) : emptyForm);
     router.refresh();
   }
 
@@ -158,7 +188,7 @@ export function AddressForm({ wards = FALLBACK_WARDS }: { wards?: number[] }) {
         disabled={busy}
         className="min-h-12 self-start rounded-control bg-brand-700 px-6 text-body font-medium text-white disabled:opacity-60"
       >
-        {busy ? t.address.saving : t.address.save}
+        {busy ? t.address.saving : address ? t.address.saveChanges : t.address.save}
       </button>
     </form>
   );

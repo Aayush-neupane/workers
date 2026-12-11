@@ -40,6 +40,34 @@ export default async function BookPage({
   const service = await getServiceBySlug(slug);
   if (!service) notFound();
 
+  const settings = await getAdminSettings();
+  const quoted =
+    service.pricingModel === "INSPECTION_QUOTE" || service.pricingModel === "CUSTOM_QUOTE";
+  if (quoted) {
+    return (
+      <div className="container-page max-w-[42rem] py-10">
+        <Card className="flex flex-col gap-3">
+          <h1 className="font-display text-display-lg text-ink">{t.service.requestQuote}</h1>
+          <p className="text-body text-ink-2">
+            {settings.featureFlags.quotes ? t.service.quoteNote : t.service.quoteOffNote}
+          </p>
+          <Link
+            href={settings.featureFlags.quotes ? `/quotes/new?service=${service.slug}` : "/contact"}
+            className={buttonClasses("primary", "md") + " self-start"}
+          >
+            {settings.featureFlags.quotes ? t.quotes.cta : t.contact.title}
+          </Link>
+          <Link
+            href={`/services/${service.slug}`}
+            className="min-h-11 self-start text-body-sm text-ink-2 underline underline-offset-4"
+          >
+            {t.booking.backToService}
+          </Link>
+        </Card>
+      </div>
+    );
+  }
+
   const actor = await getActor();
   const { pro } = await searchParams;
   const initialPro =
@@ -73,7 +101,7 @@ export default async function BookPage({
             initialPro={initialPro}
             companies={await listMemberships(actor.userId)}
             rewardBalance={
-              (await getAdminSettings()).featureFlags.rewards ? await getRewardBalance(actor.userId) : 0
+              settings.featureFlags.rewards ? await getRewardBalance(actor.userId) : 0
             }
           />
         ) : (

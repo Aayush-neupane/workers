@@ -440,6 +440,7 @@ export async function setCompanyInvoiceStatus(input: {
   });
   if (!invoice) throw new AppError("NOT_FOUND", "That invoice does not exist.", 404);
   if (invoice.status === "PAID") throw new AppError("CONFLICT", "That invoice is already paid.", 409);
+  if (invoice.status === "VOID") throw new AppError("CONFLICT", "That invoice is void.", 409);
 
   const data =
     input.action === "send"

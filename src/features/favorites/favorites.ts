@@ -8,6 +8,7 @@ export type FavoritePro = {
   ratingAvg: number | null;
   ratingCount: number;
   completedJobs: number;
+  available: boolean;
   services: { slug: string; name: string }[];
 };
 
@@ -80,6 +81,7 @@ export async function listFavorites(customerId: string): Promise<FavoritePro[]> 
           ratingCount: true,
           completedJobs: true,
           isActive: true,
+          verificationState: true,
           services: {
             orderBy: { service: { name: "asc" } },
             select: { service: { select: { slug: true, name: true } } },
@@ -88,14 +90,13 @@ export async function listFavorites(customerId: string): Promise<FavoritePro[]> 
       },
     },
   });
-  return rows
-    .filter((row) => row.worker.isActive)
-    .map((row) => ({
-      workerId: row.worker.id,
-      name: row.worker.displayName,
-      ratingAvg: row.worker.ratingAvg,
-      ratingCount: row.worker.ratingCount,
-      completedJobs: row.worker.completedJobs,
-      services: row.worker.services.map((entry) => entry.service),
-    }));
+  return rows.map((row) => ({
+    workerId: row.worker.id,
+    name: row.worker.displayName,
+    ratingAvg: row.worker.ratingAvg,
+    ratingCount: row.worker.ratingCount,
+    completedJobs: row.worker.completedJobs,
+    available: row.worker.isActive && row.worker.verificationState === "VERIFIED",
+    services: row.worker.services.map((entry) => entry.service),
+  }));
 }

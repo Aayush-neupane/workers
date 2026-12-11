@@ -162,6 +162,14 @@ export default async function AccountPage() {
                             <DeleteAddressButton id={address.id} />
                           </span>
                         </div>
+                        <details className="w-full border-t border-line pt-2">
+                          <summary className="flex min-h-11 cursor-pointer items-center text-body-sm text-ink-2 underline underline-offset-4">
+                            {t.address.edit}
+                          </summary>
+                          <div className="pt-3">
+                            <AddressForm address={address} wards={settings.wards} />
+                          </div>
+                        </details>
                       </Card>
                     </li>
                   ))}
@@ -216,7 +224,7 @@ export default async function AccountPage() {
                           ) : null}
                         </div>
                         <div className="mt-auto flex flex-wrap items-center gap-2">
-                          {pro.services.length > 0 ? (
+                          {pro.available && pro.services.length > 0 ? (
                             <Link
                               href={`/book/${pro.services[0]?.slug}?pro=${pro.workerId}`}
                               prefetch={false}
@@ -224,7 +232,9 @@ export default async function AccountPage() {
                             >
                               {t.favorites.bookAgain}
                             </Link>
-                          ) : null}
+                          ) : pro.available ? null : (
+                            <span className="text-caption text-muted">{t.favorites.unavailable}</span>
+                          )}
                           <FavoriteButton workerId={pro.workerId} initialSaved />
                         </div>
                       </Card>

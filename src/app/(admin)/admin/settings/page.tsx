@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { AdminForbidden } from "@/components/admin/admin-forbidden";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { SettingsForm } from "@/components/admin/settings-form";
+import { MfaSetupCard } from "@/components/admin/mfa-setup-card";
 import { pageActor } from "@/features/admin/guard";
+import { isMfaEnabled } from "@/features/auth/mfa";
 import { can } from "@/features/admin/permissions";
 import { getAdminSettings } from "@/features/admin/settings";
 import { dict } from "@/i18n/server";
@@ -17,6 +19,7 @@ export default async function AdminSettingsPage() {
 
   const settings = await getAdminSettings();
   const canEdit = can(actor.roles, "settings.edit");
+  const mfaEnabled = await isMfaEnabled(actor.userId);
 
   return (
     <div className="flex flex-col gap-6">
@@ -56,6 +59,7 @@ export default async function AdminSettingsPage() {
           </div>
         </dl>
       )}
+      <MfaSetupCard enabled={mfaEnabled} />
     </div>
   );
 }

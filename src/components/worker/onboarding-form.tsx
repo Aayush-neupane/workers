@@ -10,22 +10,14 @@ import { patchJson, postJson } from "@/lib/client-api";
 import type { WorkerOnboardingView } from "@/features/worker/onboarding";
 
 const DOCUMENT_KINDS = [
-  { value: "CITIZENSHIP", label: "Citizenship certificate" },
-  { value: "PAN", label: "PAN card" },
-  { value: "TRADE_CERTIFICATE", label: "Trade certificate" },
-  { value: "PROFILE_PHOTO", label: "Profile photo" },
+  { value: "CITIZENSHIP" },
+  { value: "PAN" },
+  { value: "TRADE_CERTIFICATE" },
+  { value: "PROFILE_PHOTO" },
 ] as const;
 
-function capitalize(value: string): string {
-  const text = value.replaceAll("_", " ").toLowerCase();
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-const PAYOUT_METHODS = [
-  { value: "BANK", label: "Bank transfer" },
-  { value: "ESEWA", label: "eSewa" },
-  { value: "KHALTI", label: "Khalti" },
-] as const;
+/** Nepali and English labels live in the dictionary, keyed by enum value. */
+const PAYOUT_METHODS = [{ value: "BANK" }, { value: "ESEWA" }, { value: "KHALTI" }] as const;
 
 export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
   const t = useDict();
@@ -85,7 +77,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
 
     setBusy(false);
     if (!upload.ok) {
-      setError(t.worker.uploading);
+      setError(t.worker.uploadFailed);
       return;
     }
     router.refresh();
@@ -109,7 +101,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-heading text-ink">{t.worker.profileTitle}</h2>
           <Badge tone={profile.state === "VERIFIED" ? "success" : profile.state === "REJECTED" ? "accent" : "info"}>
-            {capitalize(profile.state)}
+            {t.worker.stateLabels[profile.state]}
           </Badge>
         </div>
         <p className="text-body-sm text-ink-2">{t.worker.profileIntro}</p>
@@ -165,7 +157,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
           >
             {PAYOUT_METHODS.map((method) => (
               <option key={method.value} value={method.value}>
-                {method.label}
+                {t.worker.payoutLabels[method.value]}
               </option>
             ))}
           </select>
@@ -216,10 +208,10 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
           ) : (
             profile.documents.map((doc) => (
               <li key={doc.id} className="flex items-center justify-between gap-3 text-body-sm">
-                <span className="text-ink">{doc.kind.replaceAll("_", " ").toLowerCase()}</span>
+                <span className="text-ink">{t.worker.documentLabels[doc.kind]}</span>
                 {doc.url ? (
                   <a href={doc.url} target="_blank" rel="noreferrer" className="min-h-11 text-ink-2 underline underline-offset-4">
-                    Open
+                    {t.worker.openDocument}
                   </a>
                 ) : null}
               </li>
@@ -237,7 +229,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
           >
             {DOCUMENT_KINDS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t.worker.documentLabels[option.value]}
               </option>
             ))}
           </select>

@@ -108,8 +108,8 @@ export default async function CategoryPage({ params }: { params: Params }) {
         {services.length === 0 ? (
           <div className="max-w-[38rem]">
             <EmptyState
-              title="No services in this category yet"
-              body="This category is opening soon. Browse everything else in the meantime."
+              title={t.catalog.emptyTitle}
+              body={t.catalog.emptyBody}
               action={{ href: "/services", label: t.catalog.browseAll }}
             />
           </div>
