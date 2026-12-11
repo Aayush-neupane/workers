@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -115,6 +116,12 @@ export function CompanyInvoices({
                 <span className="flex items-center gap-2">
                   <span className="font-mono text-body-sm text-ink">{invoice.invoiceNo}</span>
                   <Badge tone={invoice.status === "PAID" ? "success" : "info"}>{invoice.status}</Badge>
+                  <Link
+                    href={`/admin/companies/${companyId}/invoices/${invoice.id}`}
+                    className="text-caption font-medium text-brand-700 underline underline-offset-4"
+                  >
+                    {t.admin.companyInvoiceView}
+                  </Link>
                 </span>
                 <span className="text-caption text-muted">
                   {invoice.periodStart.slice(0, 10)} → {invoice.periodEnd.slice(0, 10)} ·{" "}

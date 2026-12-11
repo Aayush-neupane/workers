@@ -5,6 +5,8 @@ import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { nepalInstant, nepalDateKey } from "@/lib/time";
 import { smsCompleted } from "@/features/booking/notify";
+import { cancelReminders } from "@/features/booking/reminders";
+import { cancelSlaAlarm } from "@/features/booking/sla";
 import { openCommissionPaisa } from "./finance";
 import { assertTransition } from "@/features/booking/state";
 
@@ -389,8 +391,7 @@ export function canOverrideComplete(status: BookingStatus): boolean {
   return status === "AWAITING_CONFIRMATION" || status === "DISPUTED";
 }
 
-/**
- * Office override completion. Requires a reason, writes the commission row if
+/** Office override completion. Requires a reason, writes the commission row if
  * it does not exist yet, and records an audit entry.
  */
 export async function overrideCompleteBooking(input: {
@@ -489,9 +490,55 @@ export async function overrideCompleteBooking(input: {
   return result;
 }
 
+/**
+ * A customer or pro did not turn up. Status only: no money moves, because the
+ * office decides refunds. Reminders are dropped so nobody is told to expect a
+ * visit that will not happen.
+ */
+export async function markBookingNoShow(input: {
+  bookingId: string;
+  actorUserId: string;
+  reason: string;
+}): Promise<void> {
+  await getPrisma().$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string; status: BookingStatus }[]>`
+      SELECT id, status FROM bookings WHERE id = ${input.bookingId} FOR UPDATE
+    `;
+    const row = locked[0];
+    if (!row) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
+    if (!["CONFIRMED", "EN_ROUTE"].includes(row.status)) {
+      throw new AppError("CONFLICT", "Only a confirmed job can be marked no show.", 409);
+    }
+    assertTransition(row.status, "NO_SHOW");
+
+    await tx.booking.update({
+      where: { id: row.id },
+      data: { status: "NO_SHOW", cancelReason: input.reason },
+    });
+    await tx.bookingEvent.create({
+      data: {
+        bookingId: row.id,
+        type: "NO_SHOW",
+        actorUserId: input.actorUserId,
+        note: input.reason,
+      },
+    });
+    await writeAudit(tx, {
+      actorUserId: input.actorUserId,
+      action: "BOOKING_NO_SHOW",
+      entityType: "booking",
+      entityId: row.id,
+      reason: input.reason,
+      metadata: { previousStatus: row.status },
+    });
+  });
+
+  await cancelReminders(input.bookingId);
+  await cancelSlaAlarm(input.bookingId);
+}
+
 /** Today's operational numbers plus a seven-day trend and recent office activity. */
-export async function getDashboard() {
-  const prisma = getPrisma();
+export async function getDashboard() {  const prisma = getPrisma();
   const today = nepalDateKey(new Date());
   const todayStart = nepalInstant(today, 0);
   const todayEnd = new Date(todayStart.getTime() + 24 * 60 * 60_000);

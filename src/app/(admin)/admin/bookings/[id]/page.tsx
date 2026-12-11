@@ -54,6 +54,10 @@ export default async function AdminBookingDetailPage({
   const workers = canAssign ? await listAssignableWorkers(booking.serviceId) : [];
   const commissionPaisa = Math.round((booking.estimatePaisa * booking.commissionBps) / 10_000);
   const canCancel = can(actor.roles, "bookings.cancel") && canTransition(booking.status, "CANCELLED");
+  const canNoShow =
+    can(actor.roles, "bookings.cancel") &&
+    canTransition(booking.status, "NO_SHOW") &&
+    booking.status !== "AWAITING_WORKER";
   const canOverride =
     can(actor.roles, "bookings.override") && canOverrideComplete(booking.status);
   const canRefund = can(actor.roles, "refunds.create");
@@ -322,11 +326,12 @@ export default async function AdminBookingDetailPage({
             </Card>
           ) : null}
 
-          {canCancel || canOverride ? (
+          {canCancel || canOverride || canNoShow ? (
             <BookingOfficeActions
               bookingId={booking.id}
               canCancel={canCancel}
               canOverride={canOverride}
+              canNoShow={canNoShow}
             />
           ) : !canAssign ? (
             <EmptyState title={t.admin.detailActions} body={t.admin.noActions} />

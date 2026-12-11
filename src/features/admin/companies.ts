@@ -2,7 +2,9 @@ import "server-only";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
+import { createLogger } from "@/lib/logger";
 import { normalizePhone } from "@/features/auth/phone";
+import { previousNepalMonth } from "./company-rules";
 import type {
   CompanyCreateInput,
   CompanyInvoiceInput,
@@ -337,7 +339,8 @@ export async function removeCompanyMember(input: {
  */
 export async function generateCompanyInvoice(input: {
   companyId: string;
-  actorUserId: string;
+  /** Null when cron generates the invoice; the audit row then has no actor. */
+  actorUserId: string | null;
   payload: CompanyInvoiceInput;
 }): Promise<{ invoiceId: string; invoiceNo: string; totalPaisa: number }> {
   const prisma = getPrisma();
@@ -461,4 +464,111 @@ export async function setCompanyInvoiceStatus(input: {
       metadata: { action: input.action, from: invoice.status },
     });
   });
+}
+
+export type CompanyInvoiceDetail = {
+  id: string;
+  invoiceNo: string;
+  status: string;
+  periodStart: string;
+  periodEnd: string;
+  totalPaisa: number;
+  dueAt: string | null;
+  sentAt: string | null;
+  paidAt: string | null;
+  note: string;
+  createdAt: string;
+  company: {
+    id: string;
+    name: string;
+    panVat: string | null;
+    addressText: string;
+    contactName: string;
+    contactPhone: string;
+    contactEmail: string | null;
+  };
+  lines: { id: string; description: string; amountPaisa: number }[];
+};
+
+export async function getCompanyInvoice(
+  companyId: string,
+  invoiceId: string,
+): Promise<CompanyInvoiceDetail | null> {
+  const row = await getPrisma().companyInvoice.findFirst({
+    where: { id: invoiceId, companyId },
+    select: {
+      id: true,
+      invoiceNo: true,
+      status: true,
+      periodStart: true,
+      periodEnd: true,
+      totalPaisa: true,
+      dueAt: true,
+      sentAt: true,
+      paidAt: true,
+      note: true,
+      createdAt: true,
+      company: {
+        select: {
+          id: true,
+          name: true,
+          panVat: true,
+          addressText: true,
+          contactName: true,
+          contactPhone: true,
+          contactEmail: true,
+        },
+      },
+      lines: {
+        orderBy: { description: "asc" },
+        select: { id: true, description: true, amountPaisa: true },
+      },
+    },
+  });
+  if (!row) return null;
+  return {
+    ...row,
+    periodStart: row.periodStart.toISOString(),
+    periodEnd: row.periodEnd.toISOString(),
+    dueAt: row.dueAt?.toISOString() ?? null,
+    sentAt: row.sentAt?.toISOString() ?? null,
+    paidAt: row.paidAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+const logger = createLogger();
+
+/**
+ * Cron: one DRAFT invoice per monthly company for last Nepal month. The office
+ * reviews and marks it sent; billing a company is never automatic.
+ */
+export async function generateDueMonthlyInvoices(
+  now = new Date(),
+): Promise<{ generated: number; companies: number }> {
+  const { start, end } = previousNepalMonth(now);
+  const companies = await getPrisma().company.findMany({
+    where: { isActive: true, billingMode: "MONTHLY" },
+    select: { id: true },
+  });
+
+  let generated = 0;
+  for (const company of companies) {
+    try {
+      await generateCompanyInvoice({
+        companyId: company.id,
+        actorUserId: null,
+        payload: {
+          periodStart: start.toISOString(),
+          periodEnd: end.toISOString(),
+          note: "Monthly account",
+        },
+      });
+      generated += 1;
+    } catch (error) {
+      if (error instanceof AppError && error.code === "CONFLICT") continue;
+      logger.warn("company.invoice_cron_failed", { companyId: company.id, error });
+    }
+  }
+  return { generated, companies: companies.length };
 }

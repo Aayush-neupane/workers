@@ -8,20 +8,19 @@ export function mergeDict(primary: unknown, fallback: unknown): unknown {
   }
   if (
     primary !== null &&
-    fallback !== null &&
     typeof primary === "object" &&
-    typeof fallback === "object" &&
     !Array.isArray(primary) &&
-    !Array.isArray(fallback)
+    (fallback === undefined ||
+      (fallback !== null && typeof fallback === "object" && !Array.isArray(fallback)))
   ) {
+    const source = primary as Record<string, unknown>;
+    const base = (fallback ?? {}) as Record<string, unknown>;
     const out: Record<string, unknown> = {};
-    for (const key of Object.keys(fallback as Record<string, unknown>)) {
-      out[key] = mergeDict(
-        (primary as Record<string, unknown>)[key],
-        (fallback as Record<string, unknown>)[key],
-      );
+    for (const key of new Set([...Object.keys(base), ...Object.keys(source)])) {
+      out[key] = mergeDict(source[key], base[key]);
     }
     return out;
   }
-  return fallback;
+  if (primary === undefined) return fallback;
+  return fallback === undefined ? primary : fallback;
 }

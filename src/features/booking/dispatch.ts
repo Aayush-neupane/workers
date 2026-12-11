@@ -6,6 +6,7 @@ import { writeAudit } from "@/lib/audit";
 import { nepalDateKey, nepalInstant } from "@/lib/time";
 import { coversSlot } from "../worker/availability";
 import { preferredFirst, rankCandidates, type WorkerCandidate } from "./ranking";
+import { SAME_DAY_OFFER_MINUTES } from "./urgency";
 
 export { preferredFirst, rankCandidates, type WorkerCandidate } from "./ranking";
 
@@ -130,6 +131,7 @@ export async function offerNext(bookingId: string): Promise<DispatchResult> {
         slotEnd: true,
         ward: true,
         requestedWorkerId: true,
+        urgency: true,
         customer: { select: { phone: true } },
         events: { where: { type: "ESCALATED" }, select: { id: true } },
         offers: { orderBy: { createdAt: "desc" } },
@@ -192,7 +194,10 @@ export async function offerNext(bookingId: string): Promise<DispatchResult> {
     );
     if (!best) return await escalate("No eligible worker available");
 
-    const expiresAt = new Date(now.getTime() + OFFER_MINUTES * 60_000);
+    const expiresAt = new Date(
+      now.getTime() +
+        (booking.urgency === "SAME_DAY" ? SAME_DAY_OFFER_MINUTES : OFFER_MINUTES) * 60_000,
+    );
     const offer = await tx.bookingOffer.create({
       data: { bookingId, workerId: best.id, expiresAt },
     });
@@ -524,10 +529,18 @@ export async function listUnassigned() {
       ward: true,
       slotStart: true,
       slotEnd: true,
+      urgency: true,
       createdAt: true,
       service: { select: { id: true, name: true } },
       customer: { select: { name: true, phone: true } },
       events: { where: { type: "ESCALATED" }, select: { createdAt: true }, take: 1 },
     },
-  });
+  }).then((rows) =>
+    // Same-day jobs jump the queue; within each group the earliest slot wins.
+    rows.sort(
+      (a, b) =>
+        Number(b.urgency === "SAME_DAY") - Number(a.urgency === "SAME_DAY") ||
+        a.slotStart.getTime() - b.slotStart.getTime(),
+    ),
+  );
 }

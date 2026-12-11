@@ -247,6 +247,7 @@ export default async function AccountPage() {
                 <AccountLink href="/receipts" label={t.receipts.title} />
                 {rewardsOn ? <AccountLink href="/rewards" label={t.rewards.title} /> : null}
                 <AccountLink href="/support" label={t.support.title} />
+                <AccountLink href="/account/company" label={t.account.companyTitle} />
               </div>
             </Card>
 

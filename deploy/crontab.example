@@ -1,0 +1,6 @@
+# Installed with `crontab -u sajilo-dmk -e`. Paths assume the deploy layout
+# in docs/04-infrastructure.md.
+* * * * * /var/www/sajilo-dmk/scripts/cron.sh >> /var/log/sajilo-dmk/cron.log 2>&1
+
+# Nightly logical backup, then prune dumps older than 14 days.
+0 2 * * * cd /var/www/sajilo-dmk && set -a && . ./.env && set +a && ./scripts/backup-db.sh >> /var/log/sajilo-dmk/backup.log 2>&1 && find .data/backups -name 'sajilo-dmk-*.dump' -mtime +14 -delete

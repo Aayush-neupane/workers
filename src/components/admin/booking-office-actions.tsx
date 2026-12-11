@@ -7,16 +7,18 @@ import { Card } from "@/components/ui/card";
 import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
-type Action = "cancel" | "override-complete";
+type Action = "cancel" | "override-complete" | "no-show";
 
 export function BookingOfficeActions({
   bookingId,
   canCancel,
   canOverride,
+  canNoShow,
 }: {
   bookingId: string;
   canCancel: boolean;
   canOverride: boolean;
+  canNoShow: boolean;
 }) {
   const t = useDict();
   const router = useRouter();
@@ -72,6 +74,20 @@ export function BookingOfficeActions({
             {t.admin.cancelAction}
           </Button>
           <p className="text-caption text-muted">{t.admin.cancelHint}</p>
+        </div>
+      ) : null}
+
+      {canNoShow ? (
+        <div className="flex flex-col gap-1 border-t border-line pt-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy !== null || reason.trim().length < 5}
+            onClick={() => void run("no-show")}
+          >
+            {t.admin.noShowAction}
+          </Button>
+          <p className="text-caption text-muted">{t.admin.noShowHint}</p>
         </div>
       ) : null}
 

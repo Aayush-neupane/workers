@@ -34,8 +34,8 @@ export default async function AdminCompaniesPage() {
               <Card className="flex h-full flex-col gap-2 p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-display text-heading text-ink">{company.name}</h2>
-                  <Badge tone={company.isActive ? "success" : "neutral"}>
-                    {company.isActive ? "ACTIVE" : "INACTIVE"}
+                  <Badge tone={company.isActive ? "success" : "accent"}>
+                    {company.isActive ? "ACTIVE" : t.admin.companyPending}
                   </Badge>
                   <Badge tone="info">
                     {company.billingMode === "MONTHLY"
