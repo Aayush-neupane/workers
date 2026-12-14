@@ -57,9 +57,14 @@ export function AdminShell({
             {GROUP_ORDER.map((group) => {
               const groupItems = items.filter((item) => item.group === group);
               if (groupItems.length === 0) return null;
+              // A group with one item would repeat its own label (e.g. the
+              // Catalog heading above the Catalog link), so show it bare.
+              const showHeading = groupItems.length > 1;
               return (
                 <div key={group}>
-                  <p className="mono-label px-3 pb-1 text-muted">{t.admin.navGroups[group]}</p>
+                  {showHeading ? (
+                    <p className="mono-label px-3 pb-1 text-muted">{t.admin.navGroups[group]}</p>
+                  ) : null}
                   <ul className="flex flex-col gap-1">
                     {groupItems.map((item) => {
                       const active = isActive(pathname, item.href);
