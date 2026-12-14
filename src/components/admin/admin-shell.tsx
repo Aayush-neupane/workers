@@ -53,20 +53,13 @@ export function AdminShell({
           <p className="mono-label mt-1">{t.admin.shellLabel}</p>
         </div>
         <nav aria-label={t.admin.shellLabel} className="flex-1 overflow-y-auto p-3">
-          <div className="flex flex-col gap-4">
-            {GROUP_ORDER.map((group, groupIndex) => {
+          <div className="flex flex-col gap-5">
+            {GROUP_ORDER.map((group) => {
               const groupItems = items.filter((item) => item.group === group);
               if (groupItems.length === 0) return null;
-              // A group with one item would repeat its own label (e.g. the
-              // Catalog heading above the Catalog link), so show it bare.
-              // Multi-item groups get a hairline above them: the 12px muted
-              // heading alone sits too close to the 14px item text.
-              const showHeading = groupItems.length > 1;
               return (
-                <div key={group} className={groupIndex > 0 ? "border-t border-line pt-3" : undefined}>
-                  {showHeading ? (
-                    <p className="mono-label px-3 pb-1 text-muted">{t.admin.navGroups[group]}</p>
-                  ) : null}
+                <div key={group}>
+                  <p className="px-3 pb-1.5 text-caption font-semibold uppercase tracking-widest text-muted">{t.admin.navGroups[group]}</p>
                   <ul className="flex flex-col gap-1">
                     {groupItems.map((item) => {
                       const active = isActive(pathname, item.href);
@@ -133,27 +126,40 @@ export function AdminShell({
           </div>
           {open ? (
             <nav aria-label={t.admin.shellLabel} className="border-t border-line px-4 pb-4">
-              <ul className="grid grid-cols-2 gap-1 pt-2">
-                {items.map((item) => {
-                  const active = isActive(pathname, item.href);
+              <div className="flex flex-col gap-4 pt-2">
+                {GROUP_ORDER.map((group) => {
+                  const groupItems = items.filter((item) => item.group === group);
+                  if (groupItems.length === 0) return null;
                   return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href as never}
-                        aria-current={active ? "page" : undefined}
-                        onClick={() => setOpen(false)}
-                        className={`flex min-h-11 items-center rounded-control px-3 text-body-sm ${
-                          active
-                            ? "bg-brand-900 font-semibold text-brick-300"
-                            : "text-ink-2 hover:bg-surface-2/70 hover:text-ink"
-                        }`}
-                      >
-                        {item.label}
-                      </Link>
-                    </li>
+                    <div key={group}>
+                      <p className="px-3 pb-1 text-caption font-semibold uppercase tracking-widest text-muted">
+                        {t.admin.navGroups[group]}
+                      </p>
+                      <ul className="grid grid-cols-2 gap-1">
+                        {groupItems.map((item) => {
+                          const active = isActive(pathname, item.href);
+                          return (
+                            <li key={item.href}>
+                              <Link
+                                href={item.href as never}
+                                aria-current={active ? "page" : undefined}
+                                onClick={() => setOpen(false)}
+                                className={`flex min-h-11 items-center rounded-control px-3 text-body-sm ${
+                                  active
+                                    ? "bg-brand-900 font-semibold text-brick-300"
+                                    : "text-ink-2 hover:bg-surface-2/70 hover:text-ink"
+                                }`}
+                              >
+                                {item.label}
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
                   );
                 })}
-              </ul>
+              </div>
               {dev ? (
                 <a
                   href="/dev"
