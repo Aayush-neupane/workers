@@ -29,15 +29,23 @@ export async function requestCompanyAccount(input: {
     );
   }
 
-  const pending = await prisma.company.findFirst({
-    where: { contactPhone: user.phone, isActive: false },
-    select: { id: true },
-  });
-  if (pending) {
-    throw new AppError("CONFLICT", "Your request is already with the office.", 409);
-  }
-
   const company = await prisma.$transaction(async (tx) => {
+    // Pending + membership rechecked inside the creation tx under the user
+    // lock, so parallel submits cannot both create a pending request.
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${input.userId} FOR UPDATE`;
+    const [pending, membership] = await Promise.all([
+      tx.company.findFirst({
+        where: { contactPhone: user.phone, isActive: false },
+        select: { id: true },
+      }),
+      tx.companyMember.findFirst({ where: { userId: input.userId }, select: { id: true } }),
+    ]);
+    if (membership) {
+      throw new AppError("CONFLICT", "You already book for a company.", 409);
+    }
+    if (pending) {
+      throw new AppError("CONFLICT", "Your request is already with the office.", 409);
+    }
     const created = await tx.company.create({
       data: {
         name: input.payload.name,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useDict } from "@/i18n/client";
@@ -35,14 +35,22 @@ export function RescheduleForm({
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const seqRef = useRef(0);
 
   async function load(day: string) {
+    const seq = ++seqRef.current;
     setLoading(true);
     setSlotStart(null);
     setDate(day);
-    const result = await getJson<SlotsResponse>(`/api/v1/services/${serviceSlug}/slots?date=${day}`);
-    setLoading(false);
-    setSlots(result.ok ? result.data.slots : []);
+    try {
+      const result = await getJson<SlotsResponse>(`/api/v1/services/${serviceSlug}/slots?date=${day}`);
+      if (seq !== seqRef.current) return;
+      setSlots(result.ok ? result.data.slots : []);
+    } catch {
+      if (seq === seqRef.current) setSlots([]);
+    } finally {
+      if (seq === seqRef.current) setLoading(false);
+    }
   }
 
   function toggle() {

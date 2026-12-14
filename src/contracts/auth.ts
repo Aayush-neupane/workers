@@ -3,8 +3,13 @@ import { z } from "zod";
 export const phoneSchema = z
   .string()
   .trim()
-  .transform((value) => value.replace(/[^\d]/g, ""))
-  .refine((digits) => /^(977)?9[6-8]\d{8}$/.test(digits), {
+  // Canonical form is the 10-digit local number: a leading country code
+  // (13 digits total) is stripped, anything else must already be 10 digits.
+  .transform((value) => {
+    const digits = value.replace(/[^\d]/g, "");
+    return digits.length === 13 && digits.startsWith("977") ? digits.slice(3) : digits;
+  })
+  .refine((digits) => /^9[6-8]\d{8}$/.test(digits), {
     message: "Enter a 10-digit Nepali mobile number.",
   });
 
@@ -16,6 +21,8 @@ export const otpRequestSchema = z.object({
 export const otpVerifySchema = z.object({
   phone: phoneSchema,
   code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code."),
+  // Optional for backwards compatibility: omitted means LOGIN, as before.
+  purpose: z.enum(["LOGIN", "WORKER_INVITE", "PHONE_CHANGE"]).optional(),
   channel: z.enum(["web", "mobile"]).default("web"),
 });
 
@@ -32,7 +39,9 @@ export const wardSchema = z
   .number()
   .int("Ward must be a whole number.")
   .min(1, "Enter a ward number.")
-  .max(99, "Enter a ward number.");
+  // Hard cap aligns with Damak coverage (max ward 10); the server also
+  // checks the ward against settings-served coverage.
+  .max(10, "Enter a ward number.");
 
 export const addressSchema = z.object({
   label: z.string().trim().min(2, "Give this address a name.").max(40),

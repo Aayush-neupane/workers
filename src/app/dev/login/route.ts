@@ -6,65 +6,95 @@ import {
 } from "@/features/auth/dev-bypass";
 import {
   createWebSession,
+  ipHashOf,
   SESSION_COOKIE,
   sessionCookieOptions,
 } from "@/features/auth/session";
 import { isOfficeRoles, OFFICE_COOKIE, officeCookieOptions } from "@/features/auth/cookies";
+import { assertSameOrigin, clientIp } from "@/lib/api";
 import { getPrisma } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
+const NO_STORE = { "cache-control": "no-store" } as const;
+
+function isLoopbackHost(hostHeader: string | null): boolean {
+  if (!hostHeader) return false;
+  try {
+    const hostname = new URL(`http://${hostHeader}`).hostname;
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Sign in as a seeded account for local work only. It resolves the persona's
- * seeded phone first, then any active account with the persona's role, and sets
- * the normal web session cookie. Off unless `DEV_LOGIN=1`.
+ * Sign in as an exact seeded account for local work only (POST, same-origin
+ * form). No role fallback: the persona's seeded phone must exist. Office
+ * personas with MFA enabled are refused — use the real OTP + MFA flow.
+ * Off unless `DEV_LOGIN=1`, non-production, and loopback (page/route 404).
  */
-export async function GET(request: Request) {
-  const url = new URL(request.url);
+export async function POST(request: Request) {
   if (!devLoginEnabled()) {
-    return new NextResponse("Not found", { status: 404 });
+    return new NextResponse("Not found", { status: 404, headers: NO_STORE });
   }
 
-  const key = url.searchParams.get("as");
+  try {
+    assertSameOrigin(request);
+  } catch {
+    return new NextResponse("Forbidden", { status: 403, headers: NO_STORE });
+  }
+
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (!isLoopbackHost(host)) {
+    return new NextResponse("Not found", { status: 404, headers: NO_STORE });
+  }
+
+  let key: string | null = null;
+  try {
+    const form = await request.formData();
+    const value = form.get("as");
+    key = typeof value === "string" ? value : null;
+  } catch {
+    key = null;
+  }
   if (!isDevPersonaKey(key)) {
-    return NextResponse.redirect(new URL("/dev", url));
+    return NextResponse.redirect(new URL("/dev", request.url), { headers: NO_STORE });
   }
 
   const persona = DEV_PERSONAS[key];
-  const prisma = getPrisma();
-  const seeded = await prisma.user.findFirst({
+  const user = await getPrisma().user.findFirst({
     where: { phone: persona.phone, isActive: true },
-    select: { id: true },
+    select: { id: true, mfaEnabledAt: true, roles: { select: { role: true } } },
   });
-  const user =
-    seeded ??
-    (await prisma.user.findFirst({
-      where: { isActive: true, roles: { some: { role: { in: persona.roles } } } },
-      select: { id: true },
-      orderBy: { createdAt: "asc" },
-    }));
 
   if (!user) {
-    return NextResponse.redirect(new URL("/dev?missing=1", url));
+    return NextResponse.redirect(new URL("/dev?missing=1", request.url), { headers: NO_STORE });
+  }
+
+  const roles = user.roles.map((row) => row.role);
+  if (user.mfaEnabledAt && isOfficeRoles(roles)) {
+    return new NextResponse(
+      "This office account has two-factor sign-in enabled. Sign in with the mobile OTP + authenticator flow instead.",
+      { status: 403, headers: NO_STORE },
+    );
   }
 
   const session = await createWebSession(user.id, {
     userAgent: request.headers.get("user-agent"),
-    ipHash: null,
+    ipHash: ipHashOf(clientIp(request)),
   });
 
   // Keep the redirect on the host the developer opened. Request.url can be
   // rewritten to APP_ORIGIN, which would strand a 127.0.0.1 cookie on localhost.
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const url = new URL(request.url);
   const protocol = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
-  const destination = host
-    ? new URL(persona.home, `${protocol}://${host}`)
-    : new URL(persona.home, url);
+  const destination = host ? new URL(persona.home, `${protocol}://${host}`) : new URL(persona.home, url);
 
-  const response = NextResponse.redirect(destination);
+  const response = NextResponse.redirect(destination, { headers: NO_STORE });
   response.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(session.expiresAt));
-  if (isOfficeRoles(persona.roles)) {
+  if (isOfficeRoles(roles)) {
     response.cookies.set(OFFICE_COOKIE, "1", officeCookieOptions(session.expiresAt));
   } else {
     response.cookies.set(OFFICE_COOKIE, "", { ...officeCookieOptions(session.expiresAt), maxAge: 0 });

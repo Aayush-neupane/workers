@@ -43,9 +43,11 @@ export function verifyOtpCode(code: string, stored: string): boolean {
 }
 
 export function constantTimeEqual(a: string, b: string): boolean {
-  const left = Buffer.from(a, "utf8");
-  const right = Buffer.from(b, "utf8");
-  if (left.length !== right.length) return false;
+  // Empty secrets must never compare equal; hashing first also keeps the
+  // comparison fixed-length so input length does not leak via timing.
+  if (!a || !b) return false;
+  const left = createHash("sha256").update(a, "utf8").digest();
+  const right = createHash("sha256").update(b, "utf8").digest();
   return timingSafeEqual(left, right);
 }
 
@@ -66,7 +68,9 @@ export function encryptString(plaintext: string, secret: string): string {
 
 export function decryptString(payload: string, secret: string): string {
   const [version, ivPart, tagPart, dataPart] = payload.split(".");
-  if (version !== "v1" || !ivPart || !tagPart || !dataPart) {
+  // dataPart may be "" (encryptString("") round-trips); only a missing
+  // segment is malformed.
+  if (version !== "v1" || !ivPart || !tagPart || dataPart === undefined) {
     throw new Error("Malformed encrypted value");
   }
 

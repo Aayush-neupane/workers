@@ -98,27 +98,33 @@ export function AddressForm({
       }}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field id={id("label")} label={t.address.label} error={fieldErrors.label?.[0]}>
+        <Field id={id("label")}
+            aria-invalid={fieldErrors.label ? true : undefined}
+            aria-describedby={fieldErrors.label ? id("label") + "-error" : undefined} label={t.address.label} error={fieldErrors.label?.[0]}>
           <input
             id={id("label")}
             value={form.label}
             onChange={(event) => update("label", event.target.value)}
             placeholder={t.address.labelPlaceholder}
-            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </Field>
 
-        <Field id={id("contactName")} label={t.address.contactName} error={fieldErrors.contactName?.[0]}>
+        <Field id={id("contactName")}
+            aria-invalid={fieldErrors.contactName ? true : undefined}
+            aria-describedby={fieldErrors.contactName ? id("contactName") + "-error" : undefined} label={t.address.contactName} error={fieldErrors.contactName?.[0]}>
           <input
             id={id("contactName")}
             value={form.contactName}
             onChange={(event) => update("contactName", event.target.value)}
             autoComplete="name"
-            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </Field>
 
-        <Field id={id("contactPhone")} label={t.address.contactPhone} error={fieldErrors.contactPhone?.[0]}>
+        <Field id={id("contactPhone")}
+            aria-invalid={fieldErrors.contactPhone ? true : undefined}
+            aria-describedby={fieldErrors.contactPhone ? id("contactPhone") + "-error" : undefined} label={t.address.contactPhone} error={fieldErrors.contactPhone?.[0]}>
           <input
             id={id("contactPhone")}
             value={form.contactPhone}
@@ -126,16 +132,18 @@ export function AddressForm({
             inputMode="numeric"
             autoComplete="tel"
             placeholder={t.auth.phonePlaceholder}
-            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </Field>
 
-        <Field id={id("ward")} label={t.address.ward} error={fieldErrors.ward?.[0]}>
+        <Field id={id("ward")}
+            aria-invalid={fieldErrors.ward ? true : undefined}
+            aria-describedby={fieldErrors.ward ? id("ward") + "-error" : undefined} label={t.address.ward} error={fieldErrors.ward?.[0]}>
           <select
             id={id("ward")}
             value={form.ward}
             onChange={(event) => update("ward", event.target.value)}
-            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           >
             <option value="">{t.address.wardPlaceholder}</option>
             {wards.map((ward) => (
@@ -146,21 +154,25 @@ export function AddressForm({
           </select>
         </Field>
 
-        <Field id={id("street")} label={t.address.street} error={fieldErrors.street?.[0]}>
+        <Field id={id("street")}
+            aria-invalid={fieldErrors.street ? true : undefined}
+            aria-describedby={fieldErrors.street ? id("street") + "-error" : undefined} label={t.address.street} error={fieldErrors.street?.[0]}>
           <input
             id={id("street")}
             value={form.street}
             onChange={(event) => update("street", event.target.value)}
-            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </Field>
 
-        <Field id={id("landmark")} label={t.address.landmark} error={fieldErrors.landmark?.[0]}>
+        <Field id={id("landmark")}
+            aria-invalid={fieldErrors.landmark ? true : undefined}
+            aria-describedby={fieldErrors.landmark ? id("landmark") + "-error" : undefined} label={t.address.landmark} error={fieldErrors.landmark?.[0]}>
           <input
             id={id("landmark")}
             value={form.landmark}
             onChange={(event) => update("landmark", event.target.value)}
-            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </Field>
       </div>

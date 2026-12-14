@@ -79,22 +79,16 @@ const ICONS: Record<TabIcon, ReactNode> = {
 export function BottomTabBar({
   items,
   label,
-  desktop = false,
 }: {
   items: readonly BottomTab[];
   label: string;
-  desktop?: boolean;
 }) {
   const pathname = usePathname();
 
   return (
     <nav
       aria-label={label}
-      className={`fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] print:hidden ${
-        desktop
-          ? "md:inset-x-auto md:bottom-4 md:left-1/2 md:w-[27rem] md:-translate-x-1/2 md:rounded-pill md:border md:shadow-[0_18px_40px_-24px_rgba(7,52,74,0.55)]"
-          : "md:hidden"
-      }`}
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] print:hidden md:hidden"
     >
       <ul className="mx-auto flex w-full items-stretch">
         {items.map((item) => {
@@ -104,11 +98,11 @@ export function BottomTabBar({
               : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
           return (
-            <li key={item.href} className="flex-1">
+            <li key={item.href} className="flex min-w-0 flex-1">
               <Link
                 href={item.href as never}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-16 touch-manipulation flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-4 select-none ${
+                className={`flex min-h-16 touch-manipulation flex-col items-center justify-center gap-0.5 px-1 text-caption leading-4 select-none ${
                   active ? "font-semibold text-ink" : "text-muted"
                 }`}
               >
@@ -130,7 +124,7 @@ export function BottomTabBar({
                     {ICONS[item.icon]}
                   </svg>
                 </span>
-                {item.label}
+                <span className="min-w-0 truncate">{item.label}</span>
               </Link>
             </li>
           );

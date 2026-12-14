@@ -24,12 +24,14 @@ export default async function AdminDashboardPage() {
   const actor = await pageActor("dashboard.view");
   if (!actor) return <AdminForbidden title={t.admin.dashboardTitle} />;
 
-  const data = await getDashboard();
-  const stats: { label: string; value: string; href: string | null }[] = [
+  const data = await getDashboard(actor.roles);
+  // A stat value renders only with its permission; the label stays.
+  const stats: { label: string; value: string; href: string | null; allowed: boolean }[] = [
     {
       label: t.admin.todayJobs,
       value: String(data.today),
       href: can(actor.roles, "bookings.view") ? "/admin/bookings" : null,
+      allowed: can(actor.roles, "bookings.view"),
     },
     {
       label: t.admin.unassignedStat,
@@ -39,44 +41,52 @@ export default async function AdminDashboardPage() {
         : can(actor.roles, "bookings.view")
           ? "/admin/bookings?status=AWAITING_WORKER"
           : null,
+      allowed: can(actor.roles, "bookings.assign") || can(actor.roles, "bookings.view"),
     },
     {
       label: t.admin.inProgressStat,
       value: String(data.inProgress),
       href: can(actor.roles, "bookings.view") ? "/admin/bookings?status=IN_PROGRESS" : null,
+      allowed: can(actor.roles, "bookings.view"),
     },
     {
       label: t.admin.awaitingCode,
       value: String(data.awaitingCode),
       href: can(actor.roles, "bookings.view") ? "/admin/bookings?status=AWAITING_CONFIRMATION" : null,
+      allowed: can(actor.roles, "bookings.view"),
     },
     {
       label: t.admin.pendingVerifications,
-      value: String(data.pendingVerifications),
+      value: String(data.pendingVerifications ?? 0),
       href: can(actor.roles, "workers.verify") ? "/admin/verification" : null,
+      allowed: can(actor.roles, "workers.verify"),
     },
     {
       label: t.admin.pendingReviews,
-      value: String(data.pendingReviews),
+      value: String(data.pendingReviews ?? 0),
       href: can(actor.roles, "reviews.moderate") ? "/admin/reviews" : null,
+      allowed: can(actor.roles, "reviews.moderate"),
     },
     {
       label: t.admin.disputesStat,
       value: String(data.disputes),
       href: can(actor.roles, "bookings.view") ? "/admin/bookings?status=DISPUTED" : null,
+      allowed: can(actor.roles, "bookings.view"),
     },
     {
       label: t.admin.commissionDueStat,
-      value: formatNpr(data.commissionDuePaisa),
+      value: formatNpr(data.commissionDuePaisa ?? 0),
       href: can(actor.roles, "finance.view") ? "/admin/finance" : null,
+      allowed: can(actor.roles, "finance.view"),
     },
   ];
+  const canAudit = can(actor.roles, "audit.view");
 
   const attention = [
     { label: t.admin.unassignedStat, count: data.unassigned, href: "/admin/dispatch", allowed: can(actor.roles, "bookings.assign") },
     { label: t.admin.disputesStat, count: data.disputes, href: "/admin/bookings?status=DISPUTED", allowed: can(actor.roles, "bookings.view") },
-    { label: t.admin.pendingVerifications, count: data.pendingVerifications, href: "/admin/verification", allowed: can(actor.roles, "workers.verify") },
-    { label: t.admin.pendingReviews, count: data.pendingReviews, href: "/admin/reviews", allowed: can(actor.roles, "reviews.moderate") },
+    { label: t.admin.pendingVerifications, count: data.pendingVerifications ?? 0, href: "/admin/verification", allowed: can(actor.roles, "workers.verify") },
+    { label: t.admin.pendingReviews, count: data.pendingReviews ?? 0, href: "/admin/reviews", allowed: can(actor.roles, "reviews.moderate") },
     { label: t.admin.openTicketsStat, count: data.openTickets, href: "/admin/support", allowed: can(actor.roles, "support.view") },
   ].filter((row) => row.allowed && row.count > 0);
 
@@ -93,15 +103,15 @@ export default async function AdminDashboardPage() {
         action={{ href: "/admin/bookings", label: t.admin.openBookings }}
       />
 
-      <section className="relative min-w-0 overflow-hidden rounded-sheet bg-brand-900 p-5 text-white shadow-[0_26px_60px_-42px_rgb(11_31_22/0.9)] md:p-6">
+      <section className="relative min-w-0 overflow-hidden rounded-sheet bg-brand-900 p-5 text-white shadow-lg md:p-6">
         <span aria-hidden="true" className="dot-grid pointer-events-none absolute inset-0 opacity-10" />
         <div className="relative grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-4">
           {primaryStats.map((stat) => {
             const body = (
               <>
                 <p className="mono-label text-brick-300">{stat.label}</p>
-                <p className="mt-2 font-display text-[36px] leading-none font-semibold tabular text-white md:text-[40px]">
-                  {stat.value}
+                <p className="mt-2 font-display text-display-xl leading-none font-semibold tabular text-white">
+                  {stat.allowed ? stat.value : "—"}
                 </p>
               </>
             );
@@ -124,13 +134,18 @@ export default async function AdminDashboardPage() {
         {secondaryStats.map((stat) => (
           <div key={stat.label} className="min-w-0 border-t border-line-strong/80 pt-3">
             <dt className="mono-label text-muted">{stat.label}</dt>
-            <dd className="mt-1 font-display text-[24px] leading-none font-semibold tabular text-ink">
+            <dd className="mt-1 font-display text-title leading-none font-semibold tabular text-ink">
               {stat.href ? (
-                <Link href={stat.href as never} className="underline-offset-4 hover:underline">
-                  {stat.value}
+                <Link
+                  href={stat.href as never}
+                  className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+                >
+                  {stat.allowed ? stat.value : "—"}
                 </Link>
-              ) : (
+              ) : stat.allowed ? (
                 stat.value
+              ) : (
+                "—"
               )}
             </dd>
           </div>
@@ -159,7 +174,9 @@ export default async function AdminDashboardPage() {
             <div
               className="flex min-w-0 items-end gap-2 overflow-hidden"
               role="img"
-              aria-label={t.admin.trendTitle}
+aria-label={`${t.admin.trendTitle}: ${data.trend
+                .map((row) => `${formatDay(row.day, "short")} ${row.count}`)
+                .join(", ")}`}
             >
               {data.trend.map((row) => (
                 <div key={row.day} className="flex min-w-0 flex-1 flex-col items-center gap-1">
@@ -278,7 +295,7 @@ export default async function AdminDashboardPage() {
                       <span className="mono-label">{booking.bookingNo}</span>
                       <span className="text-body-sm text-ink">{booking.service.name}</span>
                       <span className="text-caption text-muted">
-                        {formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))} · Ward {booking.ward}
+                        {formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))} · {t.booking.wardLabel} {booking.ward}
                       </span>
                     </span>
                     <StatusBadge status={booking.status} />
@@ -299,16 +316,16 @@ export default async function AdminDashboardPage() {
             </Link>
           ) : null}
         </div>
-        {data.activity.length === 0 ? (
+        {!canAudit ? null : (data.activity ?? []).length === 0 ? (
           <p className="text-body-sm text-ink-2">{t.admin.activityEmpty}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-line">
-            {data.activity.map((entry) => (
+            {(data.activity ?? []).map((entry) => (
               <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="flex flex-col gap-0.5">
                   <span className="text-body-sm text-ink">{actionLabel(entry.action)}</span>
                   <span className="text-caption text-muted">
-                    {entry.actorName ?? "System"} · {entry.entityType}
+                    {entry.actorName ?? t.admin.navGroups.system} · {entry.entityType}
                   </span>
                 </span>
                 <span className="text-caption text-muted">

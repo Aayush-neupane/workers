@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useDict } from "@/i18n/client";
@@ -22,22 +22,42 @@ export function PartsList({
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [armed, setArmed] = useState<string | null>(null);
+  const armTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(armTimer.current), []);
+
+  function armOrApprove(part: PartView) {
+    if (armed !== part.id) {
+      setArmed(part.id);
+      window.clearTimeout(armTimer.current);
+      armTimer.current = window.setTimeout(() => setArmed(null), 5_000);
+      return;
+    }
+    setArmed(null);
+    window.clearTimeout(armTimer.current);
+    void decide(part.id, "approve");
+  }
 
   if (parts.length === 0) return null;
 
   async function decide(partId: string, action: "approve" | "decline") {
     setBusy(partId);
     setError(null);
-    const result = await patchJson<{ part: PartView }>(`/api/v1/bookings/${bookingId}/parts`, {
-      partId,
-      action,
-    });
-    setBusy(null);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await patchJson<{ part: PartView }>(`/api/v1/bookings/${bookingId}/parts`, {
+        partId,
+        action,
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(null);
     }
-    router.refresh();
   }
 
   return (
@@ -69,9 +89,9 @@ export function PartsList({
                   <Button
                     size="sm"
                     disabled={busy === part.id}
-                    onClick={() => void decide(part.id, "approve")}
+                    onClick={() => armOrApprove(part)}
                   >
-                    {t.booking.partApprove}
+                    {armed === part.id ? `${part.name} · ${formatNpr(part.amountPaisa)} — Tap again to confirm` : t.booking.partApprove}
                   </Button>
                   <Button
                     size="sm"

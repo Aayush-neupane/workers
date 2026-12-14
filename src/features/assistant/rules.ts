@@ -13,6 +13,11 @@ export type AssistantContext = {
   bookings: { id: string; bookingNo: string; serviceName: string; status: string }[];
   jobs: { id: string; bookingNo: string; serviceName: string; status: string }[];
   points: number | null;
+  /** Settings-driven values; defaults keep older callers/tests honest. */
+  commissionPct?: number;
+  pointsPerNpr100?: number;
+  redeemPoints?: number;
+  redeemDiscountRupees?: number;
 };
 
 export type AssistantAnswer = { reply: string; links: AssistantLink[] };
@@ -62,9 +67,12 @@ export function answerRules(message: string, context: AssistantContext): Assista
     const year = bookingMatch[1] ?? "";
     const serial = bookingMatch[2] ?? "";
     const wanted = `SD-${year}-${serial.padStart(4, "0")}`;
-    const found =
-      context.bookings.find((booking) => booking.bookingNo === wanted) ??
-      context.jobs.find((job) => job.bookingNo === wanted);
+    // Signed-out visitors never see booking content, even if rows are in
+    // context (mirrors the tracking branch gate below).
+    const found = context.signedIn
+      ? (context.bookings.find((booking) => booking.bookingNo === wanted) ??
+        context.jobs.find((job) => job.bookingNo === wanted))
+      : undefined;
     if (found) {
       return {
         reply: `${found.bookingNo} (${found.serviceName}) is ${STATUS[found.status] ?? found.status.toLowerCase()}.`,
@@ -159,8 +167,11 @@ export function answerRules(message: string, context: AssistantContext): Assista
 
   if (has(text, "reward", "point", "referral", "invite")) {
     const balance = context.points === null ? "" : ` You have ${context.points} points.`;
+    const per = context.pointsPerNpr100 ?? 1;
+    const redeemPoints = context.redeemPoints ?? 100;
+    const redeemRupees = context.redeemDiscountRupees ?? 50;
     return {
-      reply: `Earn 1 point per Rs 100 on completed jobs. 100 points = Rs 50 off.${balance}`,
+      reply: `Earn ${per} point${per === 1 ? "" : "s"} per Rs 100 on completed jobs. ${redeemPoints} points = Rs ${redeemRupees} off.${balance}`,
       links: [{ label: "Rewards", to: "/account" }],
     };
   }
@@ -200,8 +211,9 @@ export function answerRules(message: string, context: AssistantContext): Assista
   }
 
   if (context.persona === "worker" && has(text, "earn", "payout", "commission", "settlement", "money")) {
+    const pct = context.commissionPct ?? 15;
     return {
-      reply: "Each completed job shows gross, 15% commission and your net. Payouts are settled weekly.",
+      reply: `Each completed job shows gross, ${pct}% commission and your net. Payouts are settled weekly.`,
       links: [{ label: "Earnings", to: "/worker/earnings" }],
     };
   }

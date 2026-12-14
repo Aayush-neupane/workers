@@ -73,7 +73,9 @@ export default async function WorkerJobsPage() {
             <Badge tone={jobs.profile.verificationState === "VERIFIED" ? "success" : "accent"}>
               {jobs.profile.verificationState === "VERIFIED"
                 ? t.portal.verifiedPro
-                : jobs.profile.verificationState}
+                : (t.worker.stateLabels[
+                    jobs.profile.verificationState as keyof typeof t.worker.stateLabels
+                  ] ?? jobs.profile.verificationState)}
             </Badge>
             <span className="text-body-sm text-ink-2">{jobs.profile.displayName}</span>
             <span className="text-caption text-muted">
@@ -132,10 +134,12 @@ export default async function WorkerJobsPage() {
               <section className="flex flex-col gap-3">
                 <AutoRefresh seconds={20} />
                 <div className="flex flex-wrap items-end justify-between gap-2">
-                  <h2 className="font-display text-[24px] font-semibold text-ink">
+                  <h2 className="font-display text-title font-semibold text-ink">
                     {t.worker.offersTitle}
                   </h2>
-                  <span className="mono-label text-muted">{jobs.offers.length} waiting</span>
+                  <span className="mono-label text-muted">
+                    {jobs.offers.length} {t.admin.reportsOpen}
+                  </span>
                 </div>
                 <ul className="flex flex-col gap-3">
                   {jobs.offers.map((job) => (
@@ -149,10 +153,12 @@ export default async function WorkerJobsPage() {
 
             <section className="flex flex-col gap-3">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <h2 className="font-display text-[24px] font-semibold text-ink">
+                <h2 className="font-display text-title font-semibold text-ink">
                   {t.worker.today}
                 </h2>
-                <span className="mono-label text-muted">{jobs.today.length} jobs</span>
+                <span className="mono-label text-muted">
+                  {jobs.today.length} {t.quotes.jobsLabel}
+                </span>
               </div>
               {jobs.today.length === 0 ? (
                 <EmptyState
@@ -178,10 +184,12 @@ export default async function WorkerJobsPage() {
             {!noJobs ? (
               <section className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-end justify-between gap-2">
-                  <h2 className="font-display text-[24px] font-semibold text-ink">
+                  <h2 className="font-display text-title font-semibold text-ink">
                     {t.worker.upcoming}
                   </h2>
-                  <span className="mono-label text-muted">{jobs.upcoming.length} scheduled</span>
+                  <span className="mono-label text-muted">
+                  {t.worker.upcomingCount.replace("{count}", String(jobs.upcoming.length))}
+                </span>
                 </div>
                 {jobs.upcoming.length === 0 ? (
                   <EmptyState
@@ -204,10 +212,12 @@ export default async function WorkerJobsPage() {
             {quoteRequests.length > 0 ? (
               <section className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-end justify-between gap-2">
-                  <h2 className="font-display text-[24px] font-semibold text-ink">
+                  <h2 className="font-display text-title font-semibold text-ink">
                     {t.quotes.requestsTitle}
                   </h2>
-                  <span className="mono-label text-muted">{quoteRequests.length} open</span>
+                  <span className="mono-label text-muted">
+                  {quoteRequests.length} {t.admin.filterOpen.toLowerCase()}
+                </span>
                 </div>
                 <ul className="flex flex-col gap-3">
                   {quoteRequests.map((quote) => (
@@ -216,7 +226,7 @@ export default async function WorkerJobsPage() {
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <p className="mono-label text-muted">{quote.serviceName}</p>
-                            <h3 className="font-display text-[18px] font-semibold text-ink">
+                            <h3 className="font-display text-heading font-semibold text-ink">
                               {quote.title}
                             </h3>
                           </div>
@@ -228,10 +238,16 @@ export default async function WorkerJobsPage() {
                         <p className="text-caption text-muted">{quote.addressText}</p>
                         {quote.proposal ? (
                           <p className="text-body-sm text-ink-2">
-                            {t.quotes.myProposal}: {formatNpr(quote.proposal.pricePaisa)} ·{" "}
+{t.quotes.myProposal}: {formatNpr(quote.proposal.pricePaisa)} ·{" "}
                             {quote.proposal.status === "PENDING"
                               ? t.quotes.proposalPending
-                              : t.quotes.proposalApproved}
+                              : quote.proposal.status === "APPROVED"
+                                ? t.quotes.proposalApproved
+                                : quote.proposal.status === "ACCEPTED"
+                                  ? t.quotes.status.ACCEPTED
+                                  : quote.proposal.status === "REJECTED"
+                                    ? t.worker.stateLabels.REJECTED
+                                    : quote.proposal.status}
                           </p>
                         ) : (
                           <QuoteProposalForm quoteId={quote.id} />
@@ -246,9 +262,12 @@ export default async function WorkerJobsPage() {
             {jobs.history.length > 0 ? (
               noJobs ? (
                 <section className="flex flex-col gap-3">
-                  <h2 className="font-display text-[24px] font-semibold text-ink">
+                  <h2 className="font-display text-title font-semibold text-ink">
                     {t.worker.history} ({jobs.history.length})
                   </h2>
+                  <p className="text-caption text-muted">
+                    {t.admin.showingLatest.replace("{count}", String(jobs.history.length))}
+                  </p>
                   <ul className="flex flex-col gap-3">
                     {jobs.history.map((job) => (
                       <li key={job.id}>
@@ -259,7 +278,7 @@ export default async function WorkerJobsPage() {
                 </section>
               ) : (
                 <details className="flex flex-col gap-3">
-                  <summary className="flex min-h-11 cursor-pointer items-center font-display text-[20px] font-semibold text-ink">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-display text-title font-semibold text-ink">
                     {t.worker.history} ({jobs.history.length})
                   </summary>
                   <ul className="mt-3 flex flex-col gap-3">
@@ -277,7 +296,7 @@ export default async function WorkerJobsPage() {
           <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
             <div className="rounded-card bg-brand-900 p-5 text-white">
               <p className="mono-label text-brick-300">{t.portal.netEarnings}</p>
-              <p className="mt-1 font-display text-[38px] leading-none font-semibold text-white">
+              <p className="mt-1 font-display text-display-xl leading-none font-semibold text-white">
                 {earnings ? formatNpr(earnings.netPaisa) : "—"}
               </p>
               <p className="mt-2 text-body-sm text-white/70">
@@ -298,19 +317,17 @@ export default async function WorkerJobsPage() {
 
             <Card className="flex flex-col gap-3 p-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-[18px] font-semibold text-ink">
+                <h2 className="font-display text-heading font-semibold text-ink">
                   {t.portal.availability}
                 </h2>
                 <Link
                   href="/worker/availability"
                   className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-caption text-brand-700 underline underline-offset-4"
                 >
-                  Edit
+                  {t.admin.edit}
                 </Link>
               </div>
-              <p className="text-body-sm text-ink-2">
-                Jobs are offered only inside the availability windows you save.
-              </p>
+              <p className="text-body-sm text-ink-2">{t.worker.availabilityIntro}</p>
               <Link href="/worker/week" className="inline-flex min-h-11 items-center text-body-sm font-medium text-brand-700 underline underline-offset-4">
                 {t.worker.weekTitle}
               </Link>
@@ -320,15 +337,12 @@ export default async function WorkerJobsPage() {
             </Card>
 
             <Card className="flex flex-col gap-2 p-4">
-              <h2 className="font-display text-[18px] font-semibold text-ink">{t.portal.support}</h2>
-              <p className="text-body-sm text-ink-2">
-                Office help with a job, a customer or a payout.
-              </p>
+              <h2 className="font-display text-heading font-semibold text-ink">{t.portal.support}</h2>
               <Link
                 href="/support"
                 className="inline-flex min-h-11 items-center text-body-sm font-medium text-brand-700 underline underline-offset-4"
               >
-                Open support
+                {t.portal.support}
               </Link>
             </Card>
           </aside>

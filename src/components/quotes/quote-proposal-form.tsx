@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
+import { parseRupeesToPaisa } from "@/lib/money";
 
 export function QuoteProposalForm({ quoteId }: { quoteId: string }) {
   const t = useDict();
@@ -18,24 +19,35 @@ export function QuoteProposalForm({ quoteId }: { quoteId: string }) {
   const [done, setDone] = useState<"PENDING" | "APPROVED" | null>(null);
 
   async function submit() {
-    const pricePaisa = Math.round(Number(price) * 100);
+    let pricePaisa: number;
+    try {
+      pricePaisa = parseRupeesToPaisa(price);
+    } catch (parseError) {
+      setError(parseError instanceof Error ? parseError.message : t.quotes.priceLabel);
+      return;
+    }
     if (!Number.isInteger(pricePaisa) || pricePaisa <= 0) {
       setError(t.quotes.priceLabel);
       return;
     }
     setPending(true);
     setError(null);
-    const result = await postJson<{ status: "PENDING" | "APPROVED" }>(
-      `/api/v1/worker/quotes/${quoteId}/proposals`,
-      { pricePaisa, scope: scope.trim(), availability: availability.trim() },
-    );
-    setPending(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ status: "PENDING" | "APPROVED" }>(
+        `/api/v1/worker/quotes/${quoteId}/proposals`,
+        { pricePaisa, scope: scope.trim(), availability: availability.trim() },
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setDone(result.data.status);
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setPending(false);
     }
-    setDone(result.data.status);
-    router.refresh();
   }
 
   if (done) {
@@ -59,13 +71,11 @@ export function QuoteProposalForm({ quoteId }: { quoteId: string }) {
       <label className="flex flex-col gap-1">
         <span className="text-body-sm text-ink-2">{t.quotes.priceLabel} (Rs)</span>
         <input
-          type="number"
-          min="1"
-          step="1"
+          type="text"
           inputMode="decimal"
           value={price}
           onChange={(event) => setPrice(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
       <label className="flex flex-col gap-1">

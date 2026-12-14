@@ -20,19 +20,32 @@ export function AssignWorkerForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [prevWorkers, setPrevWorkers] = useState(workers);
+  if (workers !== prevWorkers) {
+    setPrevWorkers(workers);
+    if (!workers.some((worker) => worker.id === workerId)) {
+      setWorkerId(workers[0]?.id ?? "");
+    }
+  }
+
   async function submit() {
     setPending(true);
     setError(null);
-    const result = await postJson<{ assigned: boolean }>(`/api/v1/admin/bookings/${bookingId}/assign`, {
-      workerId,
-      note: note.trim() || undefined,
-    });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ assigned: boolean }>(`/api/v1/admin/bookings/${bookingId}/assign`, {
+        workerId,
+        note: note.trim() || undefined,
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setPending(false);
     }
-    router.refresh();
   }
 
   if (workers.length === 0) {

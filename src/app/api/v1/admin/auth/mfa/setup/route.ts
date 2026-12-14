@@ -1,22 +1,33 @@
-import { beginMfaSetup } from "@/features/auth/mfa";
-import { can } from "@/features/admin/permissions";
-import { requireActor } from "@/features/auth/session";
-import { assertSameOrigin, handleRouteError, ok } from "@/lib/api";
-import { AppError } from "@/lib/errors";
+import { auditMfaFailure, beginMfaSetup, requireOfficeForMfaSetup } from "@/features/auth/mfa";
+import { assertSameOrigin, clientIp, handleRouteError, ok, readJson } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
-/** Office TOTP shell: returns the secret and otpauth URI once. */
+/** Office TOTP shell: returns the pending secret and otpauth URI once. */
 export async function POST(request: Request) {
   try {
     assertSameOrigin(request);
-    // SUPPORT enrolls via support.*, VERIFICATION via workers.verify; ADMIN
-    // and SUPERADMIN hold every permission, so they pass either check.
-    const actor = await requireActor(request);
-    if (!can(actor.roles, "support.view") && !can(actor.roles, "workers.verify")) {
-      throw new AppError("FORBIDDEN", "Only office accounts can set up two-factor sign-in.", 403);
+    const actor = await requireOfficeForMfaSetup(request);
+
+    let body: { token?: unknown; otpCode?: unknown } = {};
+    try {
+      body = (await readJson(request)) as { token?: unknown; otpCode?: unknown };
+    } catch {
+      body = {};
     }
-    return ok(await beginMfaSetup(actor.userId));
+
+    try {
+      const result = await beginMfaSetup(actor.userId, {
+        totpToken: typeof body.token === "string" ? body.token.trim() : null,
+        otpCode: typeof body.otpCode === "string" ? body.otpCode.trim() : null,
+        ip: clientIp(request),
+        keepSessionId: actor.sessionId,
+      });
+      return ok(result);
+    } catch (error) {
+      await auditMfaFailure(actor.userId, "setup_begin");
+      throw error;
+    }
   } catch (error) {
     return handleRouteError(error, request);
   }

@@ -188,6 +188,14 @@ export async function notifyOfficeOfCustomerReply(input: { ticketId: string }): 
     },
     select: { id: true },
   });
+  // Durable coalescing: one note per staff member per latest message —
+  // the dedupe key is globally unique, so it carries the userId too.
+  const latest = await prisma.supportMessage.findFirst({
+    where: { ticketId: ticket.id },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  if (!latest) return;
   await Promise.all(
     staff.map((member) =>
       notifyUser({
@@ -196,6 +204,7 @@ export async function notifyOfficeOfCustomerReply(input: { ticketId: string }): 
         title: "Customer replied",
         body: `${ticket.customer.name || "A customer"} replied on “${ticket.subject}”.`,
         href: `/admin/support/${ticket.id}`,
+        dedupeKey: `support_reply_staff:${member.id}:${ticket.id}:${latest.id}`,
       }),
     ),
   );

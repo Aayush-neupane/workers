@@ -29,12 +29,17 @@ export function CustomerReplyForm({ ticketId }: { ticketId: string }) {
       return null;
     }
 
-    const response = await fetch(ticket.data.uploadUrl, {
-      method: "PUT",
-      headers: { "content-type": file.type },
-      body: file,
-    });
-    if (!response.ok) {
+    try {
+      const response = await fetch(ticket.data.uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": file.type },
+        body: file,
+      });
+      if (!response.ok) {
+        setError(t.support.attachFailed);
+        return null;
+      }
+    } catch {
       setError(t.support.attachFailed);
       return null;
     }
@@ -44,26 +49,26 @@ export function CustomerReplyForm({ ticketId }: { ticketId: string }) {
   async function submit() {
     setPending(true);
     setError(null);
-
-    const attachmentKey = await upload();
-    if (file && !attachmentKey) {
+    try {
+      const attachmentKey = await upload();
+      if (file && !attachmentKey) return;
+      const result = await postJson(`/api/v1/support/tickets/${ticketId}/reply`, {
+        body: body.trim(),
+        ...(attachmentKey ? { attachmentKey } : {}),
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setBody("");
+      setFile(null);
+      setFileKey((value) => value + 1);
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
       setPending(false);
-      return;
     }
-
-    const result = await postJson(`/api/v1/support/tickets/${ticketId}/reply`, {
-      body: body.trim(),
-      ...(attachmentKey ? { attachmentKey } : {}),
-    });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-    setBody("");
-    setFile(null);
-    setFileKey((value) => value + 1);
-    router.refresh();
   }
 
   return (

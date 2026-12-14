@@ -48,7 +48,7 @@ export function AcceptInvite() {
           onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
           maxLength={8}
           autoComplete="one-time-code"
-          className="min-h-13 rounded-control border border-control-line bg-surface px-3 font-mono text-[22px] tracking-[0.18em] text-ink"
+          className="min-h-13 rounded-control border border-control-line bg-surface px-3 font-mono text-title tracking-[0.18em] text-ink"
         />
         <span className="text-caption text-muted">{t.worker.inviteCodeHint}</span>
       </label>

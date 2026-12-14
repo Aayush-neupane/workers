@@ -1,14 +1,26 @@
 import type { MetadataRoute } from "next";
-import { listCategories, searchServices } from "@/features/catalog/catalog";
+import { listCategories, searchServices, type CatalogService } from "@/features/catalog/catalog";
+import { appOrigin } from "@/lib/api";
 
 export const revalidate = 300;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
-  const [categories, services] = await Promise.all([
-    listCategories(),
-    searchServices({ limit: 50 }),
-  ]);
+  const origin = appOrigin();
+  const categories = await listCategories();
+
+  const bySlug = new Map<string, CatalogService>();
+  for (let page = 0; bySlug.size < 1000; page += 1) {
+    const batch = await searchServices({ limit: 50, offset: bySlug.size });
+    let added = 0;
+    for (const service of batch) {
+      if (!bySlug.has(service.slug)) {
+        bySlug.set(service.slug, service);
+        added += 1;
+      }
+    }
+    if (batch.length < 50 || added === 0) break;
+  }
+  const services = [...bySlug.values()];
 
   return [
     {

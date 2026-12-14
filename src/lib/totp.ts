@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /** RFC 4648 base32 (no padding) — the format authenticator apps expect. */
 
@@ -77,6 +77,40 @@ export function totpCode(
   return String(binary % 10 ** digits).padStart(digits, "0");
 }
 
+/**
+ * Returns the matched timestep counter, or null. Every window step is
+ * compared in constant time with no early exit, so the matching step does
+ * not leak through timing.
+ */
+export function verifyTotpStep(
+  secretBase32: string,
+  token: string,
+  now: number = Date.now(),
+  window = 1,
+): number | null {
+  const clean = token.replace(/\s/g, "");
+  if (!/^\d{6,8}$/.test(clean)) return null;
+
+  const stepSeconds = 30;
+  const baseStep = Math.floor(now / 1000 / stepSeconds);
+  const given = Buffer.from(clean, "utf8");
+  let matched: number | null = null;
+
+  for (let offset = -window; offset <= window; offset += 1) {
+    const candidate = totpCode(secretBase32, {
+      digits: clean.length,
+      step: stepSeconds,
+      timestamp: (baseStep + offset) * stepSeconds * 1000,
+    });
+    const candidateBuffer = Buffer.from(candidate, "utf8");
+    const equal =
+      candidateBuffer.length === given.length && timingSafeEqual(candidateBuffer, given);
+    if (equal) matched = baseStep + offset;
+  }
+
+  return matched;
+}
+
 /** Accepts the current step and one step either side for clock drift. */
 export function verifyTotp(
   secretBase32: string,
@@ -90,16 +124,23 @@ export function verifyTotp(
   const window = options.window ?? 1;
   const timestamp = options.timestamp ?? Date.now();
 
+  if (step === 30 && (options.digits === undefined || options.digits === clean.length)) {
+    return verifyTotpStep(secretBase32, clean, timestamp, window) !== null;
+  }
+
+  let matched = false;
   for (let offset = -window; offset <= window; offset += 1) {
     const candidate = totpCode(secretBase32, {
       digits: options.digits ?? clean.length,
       step,
       timestamp: timestamp + offset * step * 1000,
     });
-    if (candidate === clean) return true;
+    const equal =
+      candidate.length === clean.length &&
+      timingSafeEqual(Buffer.from(candidate, "utf8"), Buffer.from(clean, "utf8"));
+    matched = matched || equal;
   }
-
-  return false;
+  return matched;
 }
 
 export function otpauthUri(input: { secret: string; account: string; issuer: string }): string {

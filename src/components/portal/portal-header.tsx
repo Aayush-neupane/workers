@@ -6,6 +6,8 @@ import { fill } from "@/i18n/en";
 import { dict, locale } from "@/i18n/server";
 import { LanguageToggle } from "@/components/app/language-toggle";
 import { maskPhone } from "@/lib/format";
+import { safeInternalPath } from "@/lib/paths";
+import { PortalDropdown } from "@/components/portal/portal-dropdown";
 
 export type PortalRole = "customer" | "worker";
 
@@ -108,15 +110,15 @@ export async function PortalHeader({  role,
         <Link href={home as never} className="flex min-h-11 shrink-0 items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="font-devanagari grid size-9 place-items-center rounded-[10px] bg-brand-900 text-[18px] leading-none font-semibold text-brick-300 shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]"
+            className="font-devanagari grid size-9 place-items-center rounded-[10px] bg-brand-900 text-heading leading-none font-semibold text-brick-300 shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]"
           >
             स
           </span>
           <span className="leading-none">
-            <span className="block font-display text-[17px] font-semibold tracking-[-0.035em] text-ink">
+            <span className="block font-display text-heading font-semibold tracking-[-0.035em] text-ink">
               {brand.name}
             </span>
-            <span className="mono-label mt-1 hidden text-[8.5px] tracking-[0.19em] text-muted sm:block">
+            <span className="mono-label mt-1 hidden text-caption tracking-[0.19em] text-muted sm:block">
               Ramro Sewa · Sajilo Jeevan
             </span>
           </span>
@@ -125,22 +127,23 @@ export async function PortalHeader({  role,
         <PortalNav items={LINKS[role]} label={roleLabel} />
 
         <div className="flex shrink-0 items-center gap-1">
-          <details className="group relative">
-            <summary
-              className="relative flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-pill text-ink-2 transition-colors duration-[var(--motion-fast)] hover:bg-surface-2 hover:text-ink [&::-webkit-details-marker]:hidden"
-              aria-label={
-                unread > 0
+          <PortalDropdown
+            id="portal-notifications"
+            triggerLabel={unread > 0
                   ? `${t.portal.notifications}, ${fill(t.alerts.unread, { count: unread })}`
-                  : t.portal.notifications
-              }
-            >
-              <BellIcon />
-              {unread > 0 ? (
-                <span className="absolute top-1.5 right-1.5 grid min-w-4 place-items-center rounded-pill bg-brick-500 px-1 text-[10px] leading-4 font-semibold text-white">
-                  {unread > 9 ? "9+" : unread}
-                </span>
-              ) : null}
-            </summary>
+                  : t.portal.notifications}
+            triggerClassName="relative flex min-h-11 min-w-11 items-center justify-center rounded-pill text-ink-2 transition-colors duration-[var(--motion-fast)] hover:bg-surface-2 hover:text-ink"
+            trigger={
+              <>
+                <BellIcon />
+                {unread > 0 ? (
+                  <span className="absolute top-1.5 right-1.5 grid min-w-4 place-items-center rounded-pill bg-brick-500 px-1 text-caption leading-4 font-semibold text-white">
+                    {unread > 9 ? "9+" : unread}
+                  </span>
+                ) : null}
+              </>
+            }
+          >
             <div className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-card border border-line bg-surface shadow-[0_24px_56px_-28px_rgba(20,28,23,0.35)]">
               <div className="flex items-center justify-between border-b border-line px-4 py-3">
                 <p className="mono-label text-muted">{t.portal.notifications}</p>
@@ -155,7 +158,7 @@ export async function PortalHeader({  role,
                   {latest.map((notification) => (
                     <li key={notification.id}>
                       <Link
-                        href={notification.href as never}
+                        href={safeInternalPath(notification.href, "/alerts") as never}
                         className="flex min-h-11 flex-col gap-0.5 px-4 py-3 hover:bg-surface-2/70"
                       >
                         <span className="text-body-sm font-semibold text-ink">{notification.title}</span>
@@ -166,16 +169,22 @@ export async function PortalHeader({  role,
                 </ul>
               )}
             </div>
-          </details>
+          </PortalDropdown>
 
-          <details className="group relative hidden md:block">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-pill border border-line bg-surface/70 py-1 pr-2.5 pl-1 text-[13px] font-semibold text-ink transition-colors duration-[var(--motion-fast)] hover:border-line-strong hover:bg-surface [&::-webkit-details-marker]:hidden">
-              <span className="grid size-8 place-items-center rounded-full bg-brand-900 text-[13px] font-semibold text-brick-300">
-                {initial}
-              </span>
-              <span className="max-w-24 truncate">{name?.trim() || t.nav.accountShort}</span>
-              <Chevron />
-            </summary>
+          <PortalDropdown
+            id="portal-account"
+            triggerLabel={t.nav.accountShort}
+            triggerClassName="hidden min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-line bg-surface/70 py-1 pr-2.5 pl-1 text-body-sm font-semibold text-ink transition-colors duration-[var(--motion-fast)] hover:border-line-strong hover:bg-surface md:flex"
+            trigger={
+              <>
+                <span className="grid size-8 place-items-center rounded-full bg-brand-900 text-body-sm font-semibold text-brick-300">
+                  {initial}
+                </span>
+                <span className="max-w-24 truncate">{name?.trim() || t.nav.accountShort}</span>
+                <Chevron />
+              </>
+            }
+          >
             <div className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-card border border-line bg-surface py-1.5 shadow-[0_24px_56px_-28px_rgba(20,28,23,0.35)]">
               <p className="mono-label truncate px-4 pt-2 pb-2.5 text-muted">
                 {roleLabel}
@@ -186,7 +195,7 @@ export async function PortalHeader({  role,
                 <Link
                   key={item.href}
                   href={item.href as never}
-                  className="flex min-h-11 items-center px-4 text-[13.5px] font-medium text-ink transition-colors hover:bg-surface-2/70"
+                  className="flex min-h-11 items-center px-4 text-body-sm font-medium text-ink transition-colors hover:bg-surface-2/70"
                 >
                   {item.label}
                 </Link>
@@ -199,12 +208,12 @@ export async function PortalHeader({  role,
                 <SignOutButton />
               </div>
             </div>
-          </details>
+          </PortalDropdown>
 
           <Link
             href={accountHref as never}
             aria-label={t.nav.accountShort}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-brand-900 text-[13px] font-semibold text-brick-300 md:hidden"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-brand-900 text-body-sm font-semibold text-brick-300 md:hidden"
           >
             {initial}
           </Link>

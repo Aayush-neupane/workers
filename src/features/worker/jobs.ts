@@ -98,6 +98,13 @@ function nextActionFor(status: BookingStatus): WorkerJobView["nextAction"] {
   }
 }
 
+function canDoActiveWork(profile: {
+  verificationState: string;
+  isActive: boolean;
+}): boolean {
+  return profile.verificationState === "VERIFIED" && profile.isActive;
+}
+
 export async function listWorkerJobs(userId: string): Promise<{
   profile: Awaited<ReturnType<typeof getWorkerProfile>>;
   offers: WorkerJobView[];
@@ -111,21 +118,32 @@ export async function listWorkerJobs(userId: string): Promise<{
     return { profile: null, offers: [], today: [], upcoming: [], history: [] };
   }
 
-  const offers = await prisma.bookingOffer.findMany({
-    where: {
-      workerId: profile.id,
-      status: "OFFERED",
-      expiresAt: { gt: new Date() },
-      booking: { status: "AWAITING_WORKER" },
-    },
-    orderBy: { expiresAt: "asc" },
-    select: { id: true, expiresAt: true, booking: { select: eventSelect } },
-  });
+  const canWork = canDoActiveWork(profile);
 
-  const jobs = await prisma.booking.findMany({
+  const offers = canWork
+    ? await prisma.bookingOffer.findMany({
+        where: {
+          workerId: profile.id,
+          status: "OFFERED",
+          expiresAt: { gt: new Date() },
+          booking: { status: "AWAITING_WORKER" },
+        },
+        orderBy: { expiresAt: "asc" },
+        select: { id: true, expiresAt: true, booking: { select: eventSelect } },
+      })
+    : [];
+
+  // Active work is queried apart from history so the history cap can never
+  // push an open job out of the queue.
+  const activeJobs = await prisma.booking.findMany({
+    where: { workerId: profile.id, status: { in: ACTIVE_JOB_STATUSES } },
+    orderBy: { slotStart: "asc" },
+    select: eventSelect,
+  });
+  const historyJobs = await prisma.booking.findMany({
     where: {
       workerId: profile.id,
-      status: { in: [...ACTIVE_JOB_STATUSES, "COMPLETED", "CANCELLED", "NO_SHOW"] },
+      status: { in: ["COMPLETED", "CANCELLED", "NO_SHOW"] },
     },
     orderBy: { slotStart: "desc" },
     take: 60,
@@ -135,20 +153,13 @@ export async function listWorkerJobs(userId: string): Promise<{
   const todayKey = nepalDateKey(new Date());
   const today: WorkerJobView[] = [];
   const upcoming: WorkerJobView[] = [];
-  const history: WorkerJobView[] = [];
 
-  for (const job of jobs) {
-    const view = toJobView(job);
-    if (ACTIVE_JOB_STATUSES.includes(job.status)) {
-      if (nepalDateKey(job.slotStart) === todayKey) today.push(view);
-      else upcoming.push(view);
-    } else {
-      history.push(view);
-    }
+  for (const job of activeJobs) {
+    const view = toJobView(job, { canAct: canWork });
+    // Past-slot active jobs are overdue, shown with today's queue.
+    if (nepalDateKey(job.slotStart) <= todayKey) today.push(view);
+    else upcoming.push(view);
   }
-
-  today.sort((left, right) => left.slotStart.localeCompare(right.slotStart));
-  upcoming.sort((left, right) => left.slotStart.localeCompare(right.slotStart));
 
   return {
     profile,
@@ -156,6 +167,7 @@ export async function listWorkerJobs(userId: string): Promise<{
       ...toJobView(offer.booking),
       status: "AWAITING_WORKER" as BookingStatus,
       addressText: null,
+      customerNote: null,
       customerPhone: null,
       offerExpiresAt: offer.expiresAt.toISOString(),
       offerId: offer.id,
@@ -163,7 +175,7 @@ export async function listWorkerJobs(userId: string): Promise<{
     })),
     today,
     upcoming,
-    history,
+    history: historyJobs.map((job) => toJobView(job)),
   };
 }
 
@@ -191,13 +203,19 @@ function toJobView(job: {
     status: "REQUESTED" | "APPROVED" | "DECLINED";
     createdAt: Date;
   }[];
-}): WorkerJobView {
-  // Loyalty discounts are platform-funded; commission follows the net price.
-  const commissionPaisa = commissionOf(
-    Math.max(0, job.estimatePaisa - job.discountPaisa),
-    job.commissionBps,
-  );
-  const accepted = job.status !== "AWAITING_WORKER";
+}, options?: { canAct?: boolean }): WorkerJobView {
+  // Loyalty discounts are platform-funded; commission follows the net price,
+  // matching the ledger gross written at completion.
+  const netPaisa = Math.max(0, job.estimatePaisa - job.discountPaisa);
+  const commissionPaisa = commissionOf(netPaisa, job.commissionBps);
+  // Address and customer note stay visible through completion, then are
+  // retained no longer: cancelled / no-show jobs show neither.
+  const detailsRevealed =
+    job.status === "CONFIRMED" ||
+    job.status === "EN_ROUTE" ||
+    job.status === "IN_PROGRESS" ||
+    job.status === "AWAITING_CONFIRMATION" ||
+    job.status === "COMPLETED";
 
   return {
     id: job.id,
@@ -208,20 +226,20 @@ function toJobView(job: {
     serviceName: job.service.name,
     serviceSlug: job.service.slug,
     ward: job.ward,
-    addressText: accepted ? job.addressText : null,
+    addressText: detailsRevealed ? job.addressText : null,
     // The phone is revealed only once the pro is on the way.
     customerPhone:
       job.status === "EN_ROUTE" || job.status === "IN_PROGRESS" || job.status === "AWAITING_CONFIRMATION"
         ? job.customer.phone
         : null,
-    customerNote: accepted ? job.customerNote : null,
+    customerNote: detailsRevealed ? job.customerNote : null,
     company: job.company,
     estimatePaisa: job.estimatePaisa,
     commissionPaisa,
-    payoutPaisa: job.estimatePaisa - commissionPaisa,
+    payoutPaisa: netPaisa - commissionPaisa,
     offerExpiresAt: null,
     offerId: null,
-    nextAction: nextActionFor(job.status),
+    nextAction: options?.canAct === false ? null : nextActionFor(job.status),
     canRequestReview: canReviewBooking({
       status: job.status,
       completedAt: job.completedAt,
@@ -247,11 +265,20 @@ export async function getWorkerJob(userId: string, bookingId: string): Promise<W
     select: eventSelect,
   });
 
-  if (job) return toJobView(job);
+  const canWork = canDoActiveWork(profile);
+  if (job) return toJobView(job, { canAct: canWork });
+
+  if (!canWork) return null;
 
   // A job the pro has been offered but not accepted yet.
   const offer = await prisma.bookingOffer.findFirst({
-    where: { bookingId, workerId: profile.id, status: "OFFERED" },
+    where: {
+      bookingId,
+      workerId: profile.id,
+      status: "OFFERED",
+      expiresAt: { gt: new Date() },
+      booking: { status: "AWAITING_WORKER" },
+    },
     select: { id: true, expiresAt: true, booking: { select: eventSelect } },
   });
   if (!offer) return null;
@@ -260,6 +287,7 @@ export async function getWorkerJob(userId: string, bookingId: string): Promise<W
     ...toJobView(offer.booking),
     status: "AWAITING_WORKER",
     addressText: null,
+    customerNote: null,
     customerPhone: null,
     offerExpiresAt: offer.expiresAt.toISOString(),
     offerId: offer.id,

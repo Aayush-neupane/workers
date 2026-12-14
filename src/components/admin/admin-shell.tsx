@@ -40,11 +40,11 @@ export function AdminShell({
         <div className="border-b border-line px-5 py-4">
           <Link
             href="/admin"
-            className="inline-flex min-h-11 items-center gap-2 font-display text-[19px] font-semibold tracking-tight text-ink"
+            className="inline-flex min-h-11 items-center gap-2 font-display text-heading font-semibold tracking-tight text-ink"
           >
             <span
               aria-hidden="true"
-              className="font-devanagari grid size-8 place-items-center rounded-[9px] bg-brand-900 text-[16px] font-semibold text-brick-300"
+              className="font-devanagari grid size-8 place-items-center rounded-[9px] bg-brand-900 text-body font-semibold text-brick-300"
             >
               स
             </span>
@@ -59,7 +59,7 @@ export function AdminShell({
               if (groupItems.length === 0) return null;
               return (
                 <div key={group} className="border-t border-line/70 pt-3 first:border-0 first:pt-0">
-                  <p className="mb-1 px-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted">{t.admin.navGroups[group]}</p>
+                  <p className="mb-1 px-3 font-mono text-caption font-medium uppercase tracking-[0.14em] text-muted">{t.admin.navGroups[group]}</p>
                   <ul className="flex flex-col gap-1">
                     {groupItems.map((item) => {
                       const active = isActive(pathname, item.href);
@@ -86,12 +86,16 @@ export function AdminShell({
           </div>
         </nav>
         <div className="border-t border-line p-3">
-          <a
-            href="/api/v1/preview?enter=1&next=/"
-            className="flex min-h-11 items-center rounded-control px-3 text-body-sm text-ink-2 underline underline-offset-4"
-          >
-            {t.admin.viewSite}
-          </a>
+          <form method="POST" action="/api/v1/preview">
+            <input type="hidden" name="enter" value="1" />
+            <input type="hidden" name="next" value="/" />
+            <button
+              type="submit"
+              className="flex min-h-11 w-full items-center rounded-control px-3 text-body-sm text-ink-2 underline underline-offset-4"
+            >
+              {t.admin.viewSite}
+            </button>
+          </form>
           {dev ? (
             <a
               href="/dev"
@@ -106,10 +110,10 @@ export function AdminShell({
       <div className="min-w-0">
         <header className="border-b border-line bg-surface pt-[env(safe-area-inset-top)] lg:hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-3">
-            <Link href="/admin" className="flex min-h-11 items-center gap-2 font-display text-[19px] font-semibold text-ink">
+            <Link href="/admin" className="flex min-h-11 items-center gap-2 font-display text-heading font-semibold text-ink">
               <span
                 aria-hidden="true"
-                className="font-devanagari grid size-8 place-items-center rounded-[9px] bg-brand-900 text-[16px] font-semibold text-brick-300"
+                className="font-devanagari grid size-8 place-items-center rounded-[9px] bg-brand-900 text-body font-semibold text-brick-300"
               >
                 स
               </span>
@@ -132,7 +136,7 @@ export function AdminShell({
                   if (groupItems.length === 0) return null;
                   return (
                     <div key={group}>
-                      <p className="mb-1 px-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
+                      <p className="mb-1 px-3 font-mono text-caption font-medium uppercase tracking-[0.14em] text-muted">
                         {t.admin.navGroups[group]}
                       </p>
                       <ul className="grid grid-cols-2 gap-1">

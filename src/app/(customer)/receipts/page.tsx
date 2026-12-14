@@ -14,6 +14,7 @@ import { redirect } from "next/navigation";
 export const metadata: Metadata = {
   title: "Receipts",
   description: "Your completed jobs with prices, discounts and payment status.",
+  robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";
 

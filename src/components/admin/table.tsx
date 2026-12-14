@@ -14,7 +14,7 @@ export function Th({ children, right = false }: { children: ReactNode; right?: b
   return (
     <th
       scope="col"
-      className={`border-b border-line bg-surface-2/70 px-4 py-3 font-mono text-[10px] font-medium tracking-[0.08em] text-muted uppercase ${
+      className={`border-b border-line bg-surface-2/70 px-4 py-3 font-mono text-caption font-medium tracking-[0.08em] text-muted uppercase ${
         right ? "text-right" : ""
       }`}
     >

@@ -26,29 +26,40 @@ export async function sendBroadcast(input: {
     select: { id: true },
   });
 
-  if (recipients.length === 0) return { recipients: 0 };
+  const broadcastId = crypto.randomUUID();
+  const metadata = {
+    audience: input.audience,
+    title: input.title,
+    body: input.body.slice(0, 200),
+    href: input.href,
+  };
 
+  // Zero recipients still audits: the send happened, it just reached nobody.
   const result = await prisma.$transaction(async (tx) => {
-    const created = await tx.notification.createMany({
-      data: recipients.map((user) => ({
-        userId: user.id,
-        type: "broadcast",
-        title: input.title,
-        body: input.body,
-        href: input.href,
-      })),
-    });
+    let count = 0;
+    for (let i = 0; i < recipients.length; i += 500) {
+      const created = await tx.notification.createMany({
+        data: recipients.slice(i, i + 500).map((user) => ({
+          userId: user.id,
+          type: "broadcast",
+          title: input.title,
+          body: input.body,
+          href: input.href,
+        })),
+      });
+      count += created.count;
+    }
     await writeAudit(tx, {
       actorUserId: input.actorUserId,
       action: "BROADCAST_SEND",
       entityType: "broadcast",
-      entityId: "notification",
-      metadata: { audience: input.audience, recipients: created.count },
+      entityId: broadcastId,
+      metadata: { ...metadata, recipients: count },
     });
-    return created;
+    return count;
   });
 
-  return { recipients: result.count };
+  return { recipients: result };
 }
 
 export async function broadcastCounts(): Promise<{

@@ -21,13 +21,26 @@ export const TERMINAL_STATUSES: BookingStatus[] = [
   "EXPIRED",
 ];
 
+/**
+ * DISPUTED semantics (deliberate): a completed booking under dispute is
+ * neither ACTIVE (no work flows through it) nor TERMINAL-listed separately —
+ * it stays out of both lists. COMPLETED remains in TERMINAL_STATUSES so SSE
+ * streams close on completion (see api bookings/[id]/events route); a dispute
+ * reopens office handling via page loads and DISPUTED -> COMPLETED/CANCELLED,
+ * not via the live stream. Removing COMPLETED from TERMINAL would keep every
+ * completed booking's SSE stream open until its max-duration cap.
+ */
+
 /** Allowed edges. Anything absent is rejected. */
 const TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   AWAITING_WORKER: ["CONFIRMED", "CANCELLED", "EXPIRED"],
   CONFIRMED: ["EN_ROUTE", "CANCELLED", "NO_SHOW"],
   EN_ROUTE: ["IN_PROGRESS", "CANCELLED", "NO_SHOW"],
   IN_PROGRESS: ["AWAITING_CONFIRMATION", "CANCELLED", "NO_SHOW"],
-  AWAITING_CONFIRMATION: ["COMPLETED", "CANCELLED"],
+  // Office may mark a finished-but-unconfirmed job NO_SHOW (customer never
+  // showed the code / job voided) with the same ledger reversal as cancel;
+  // the admin handler in features/admin must mirror that reversal.
+  AWAITING_CONFIRMATION: ["COMPLETED", "CANCELLED", "NO_SHOW"],
   COMPLETED: ["DISPUTED"],
   DISPUTED: ["COMPLETED", "CANCELLED"],
   CANCELLED: [],

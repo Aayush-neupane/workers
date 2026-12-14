@@ -1,6 +1,6 @@
 import "server-only";
 import { getPrisma } from "@/lib/db";
-import { nepalDateKey } from "@/lib/time";
+import { nepalDateKey, nepalInstant } from "@/lib/time";
 
 export type WeekDay = {
   date: string;
@@ -9,7 +9,7 @@ export type WeekDay = {
   jobs: { id: string; slotStart: string; slotEnd: string; serviceName: string; ward: number }[];
 };
 
-/** Next 7 days of assigned jobs, read-only. Uses Nepal calendar days. */
+/** Today (Nepal midnight) plus the next 6 days of assigned jobs, read-only. */
 export async function listWorkerWeek(
   userId: string,
   lang: "en" | "ne" = "en",
@@ -21,7 +21,7 @@ export async function listWorkerWeek(
   });
   if (!profile) return [];
 
-  const start = new Date();
+  const start = nepalInstant(nepalDateKey(new Date()), 0);
   const end = new Date(start.getTime() + 7 * 24 * 60 * 60_000);
   const rows = await prisma.booking.findMany({
     where: {
@@ -53,13 +53,13 @@ export async function listWorkerWeek(
     byDay.set(key, list);
   }
 
+  const todayKey = nepalDateKey(start);
   return Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(start.getTime() + index * 24 * 60 * 60_000);
-    const key = nepalDateKey(day);
+    const key = nepalDateKey(new Date(start.getTime() + index * 24 * 60 * 60_000));
     return {
       date: key,
-      isToday: index === 0,
-      weekday: day.toLocaleDateString(lang === "ne" ? "ne-NP" : "en-GB", {
+      isToday: key === todayKey,
+      weekday: nepalInstant(key, 12 * 60).toLocaleDateString(lang === "ne" ? "ne-NP" : "en-GB", {
         weekday: "long",
         day: "numeric",
         month: "short",

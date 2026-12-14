@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useDict } from "@/i18n/client";
 import { getJson } from "@/lib/client-api";
 
@@ -31,12 +31,17 @@ export function PreferredProPicker({
 }) {
   const t = useDict();
   const [options, setOptions] = useState<ProOption[] | null>(initialPro ? [initialPro] : null);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     let cancelled = false;
     void getJson<{ favorites: Favorite[] }>("/api/v1/favorites")
       .then((result) => {
-        if (cancelled || !result.ok) return;
+        if (cancelled) return;
+        if (!result.ok) {
+          setFailed(true);
+          return;
+        }
         const saved = result.data.favorites
           .filter(
             (favorite) =>
@@ -54,13 +59,36 @@ export function PreferredProPicker({
             : saved,
         );
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
     return () => {
       cancelled = true;
     };
   }, [serviceSlug, initialPro]);
 
-  if (!options || options.length === 0) return null;
+  useEffect(() => load(), [load]);
+
+  if ((!options || options.length === 0) && !failed) return null;
+  if (failed && !options?.length) {
+    return (
+      <div className="flex flex-col gap-2">
+        <p role="alert" className="text-body-sm text-danger">{t.auth.errorGeneric}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            void load();
+          }}
+          className="min-h-11 self-start text-body-sm font-medium text-brand-700 underline underline-offset-4"
+        >
+          {"Retry"}
+        </button>
+      </div>
+    );
+  }
+
+  if (!options) return null;
 
   return (
     <fieldset className="flex flex-col gap-2">

@@ -23,6 +23,17 @@ export const acceptQuoteSchema = z.object({
   proposalId: z.string().uuid(),
 });
 
+/**
+ * Conservative PII scrub for descriptions shown to workers before hire:
+ * hides emails and digit runs of 7+ (phone-shaped) with [hidden]. Words
+ * like "ward"/"tole" alone are left alone to avoid mangling job prose.
+ */
+export function scrubPII(text: string): string {
+  return text
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[hidden]")
+    .replace(/\+?\d[\d\s-]{5,}\d/g, (m) => (m.replace(/\D/g, "").length >= 7 ? "[hidden]" : m));
+}
+
 export type CreateQuoteInput = z.infer<typeof createQuoteSchema>;
 export type QuoteProposalInput = z.infer<typeof quoteProposalSchema>;
 export type QuoteDecisionInput = z.infer<typeof quoteDecisionSchema>;

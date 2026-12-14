@@ -29,9 +29,17 @@ export function PushOptIn({ publicKey }: { publicKey: string }) {
 
   useEffect(() => {
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
-    void currentSubscription().then((subscription) => {
-      setSubscribed(Boolean(subscription));
-    });
+    let cancelled = false;
+    void currentSubscription()
+      .then((subscription) => {
+        if (!cancelled) setSubscribed(Boolean(subscription));
+      })
+      .catch(() => {
+        if (!cancelled) setSubscribed(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function subscribe() {
@@ -73,10 +81,16 @@ export function PushOptIn({ publicKey }: { publicKey: string }) {
     setMessage(null);
     try {
       const subscription = await currentSubscription();
-      await deleteJson("/api/v1/push/subscribe");
+      const result = await deleteJson("/api/v1/push/subscribe");
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
       if (subscription) await subscription.unsubscribe();
       setSubscribed(false);
       setMessage(t.alerts.pushStopped);
+    } catch {
+      setMessage(t.alerts.pushUnsupported);
     } finally {
       setBusy(false);
     }

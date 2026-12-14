@@ -72,7 +72,7 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
       <div className="container-marketing section-pad flex flex-col gap-6 md:gap-8">
         <Reveal>
           <div className="flex flex-col gap-2">
-            <h2 className="max-w-[18ch] text-[34px] leading-[1.06] font-semibold tracking-[-0.04em] text-ink md:text-[48px]">
+            <h2 className="max-w-[18ch] text-display-xl leading-[1.06] font-semibold tracking-[-0.04em] text-ink md:text-display-xl">
               {t.home.categoryTitleLead}{" "}
               <span className="text-brick-600">{t.home.categoryTitleAccent}</span>
             </h2>
@@ -100,12 +100,12 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
                   id={`category-tab-${category.slug}`}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveSlug(category.slug)}
-                  className={`press relative flex min-h-[76px] min-w-0 flex-1 flex-col items-center justify-center gap-2 px-2 pb-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-[var(--motion-fast)] md:px-3 md:text-[13px] ${
+                  className={`press relative flex min-h-20 min-w-0 flex-1 flex-col items-center justify-center gap-2 px-2 pb-3 text-caption font-medium transition-colors duration-[var(--motion-fast)] md:px-3 md:text-body-sm ${
                     selected ? "text-brick-600" : "text-ink-2 hover:text-ink"
                   }`}
                 >
                   <CategoryIcon slug={category.slug} />
-                  {category.name}
+                  <span className="line-clamp-2 text-center leading-tight">{category.name}</span>
                   <span
                     aria-hidden="true"
                     className={`absolute inset-x-2 bottom-0 h-[3px] rounded-t-full ${
@@ -145,13 +145,13 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
                   className="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/20 to-transparent"
                 />
                 <div className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-4 text-white">
-                  <p className="text-[11px] font-semibold tracking-[0.08em] text-white/65 uppercase">
+                  <p className="text-caption font-semibold tracking-[0.08em] text-white/65 uppercase">
                     {service.categoryName}
                   </p>
-                  <p className="text-[16px] leading-[1.25] font-semibold md:text-[17px]">
+                  <p className="text-body leading-[1.25] font-semibold md:text-heading">
                     {service.name}
                   </p>
-                  <p className="text-[13px] font-medium text-brick-300">{service.price}</p>
+                  <p className="text-body-sm font-medium text-brick-300">{service.price}</p>
                 </div>
               </div>
             </Link>
@@ -177,7 +177,7 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
                   <path d="M4 12h15m0 0-5-5m5 5-5 5" />
                 </svg>
               </span>
-              <span className="mt-3 text-[16px] leading-[1.3] font-semibold text-ink">
+              <span className="mt-3 text-body leading-[1.3] font-semibold text-ink">
                 {t.home.searchAction}
               </span>
             </Link>
@@ -194,11 +194,11 @@ export function CategoryShowcase({ categories }: { categories: ShowcaseCategory[
             >
               <CategoryIcon slug={active.slug} />
             </span>
-            <span className="relative text-[11px] font-semibold tracking-[0.08em] text-brick-300 uppercase">
+            <span className="relative text-caption font-semibold tracking-[0.08em] text-brick-300 uppercase">
               {active.name}
             </span>
             <span className="relative flex items-end justify-between gap-3">
-              <span className="text-[17px] leading-[1.3] font-semibold text-white">
+              <span className="text-heading leading-[1.3] font-semibold text-white">
                 {fill(t.home.exploreAll, { category: active.name })}
               </span>
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-brick-300 transition-transform duration-200 group-hover:translate-x-0.5">

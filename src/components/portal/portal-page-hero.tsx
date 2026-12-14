@@ -26,7 +26,7 @@ export function PortalPageHero({
           {eyebrow}
         </p>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-          <h1 className="max-w-[22ch] font-display text-[32px] leading-[1.04] font-semibold tracking-[-0.04em] text-ink md:text-[44px]">
+          <h1 className="max-w-[22ch] font-display text-display-xl leading-[1.04] font-semibold tracking-[-0.04em] text-ink md:text-display-xl">
             {title}
           </h1>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

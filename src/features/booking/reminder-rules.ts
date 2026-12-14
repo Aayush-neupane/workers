@@ -6,10 +6,18 @@ export const REMINDER_KINDS = [
   { kind: "2h", hours: 2 },
 ] as const;
 
-/** Send time for a reminder, or null when the slot is too close. */
+/**
+ * Send time for a reminder, or null when the slot is too close.
+ * Behaviour: when the scheduled send time has already slipped inside the
+ * lead window but the slot itself is still more than the lead away, send
+ * immediately (max(slot-hours, now)) so a short-lead booking still gets its
+ * 2h reminder instead of never reaching it.
+ */
 export function reminderSendAt(slotStart: Date, hoursBefore: number, now = Date.now()): Date | null {
-  const at = slotStart.getTime() - hoursBefore * 3_600_000;
-  return at > now + REMINDER_MIN_LEAD_MS ? new Date(at) : null;
+  const slotMs = slotStart.getTime();
+  if (slotMs - now <= REMINDER_MIN_LEAD_MS) return null;
+  const at = slotMs - hoursBefore * 3_600_000;
+  return new Date(Math.max(at, now));
 }
 
 /** The slot is part of the key, so a rescheduled booking can send new reminders. */

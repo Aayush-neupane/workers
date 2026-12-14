@@ -65,8 +65,9 @@ export type Membership = {
   role: "OWNER" | "MEMBER";
 };
 
-export async function listCompanies(): Promise<CompanyListRow[]> {
+export async function listCompanies(limit = 200): Promise<CompanyListRow[]> {
   const rows = await getPrisma().company.findMany({
+    take: Math.min(Math.max(Math.trunc(limit) || 1, 1), 500),
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
     select: {
       id: true,
@@ -150,6 +151,7 @@ export async function getCompany(id: string): Promise<CompanyDetail | null> {
     prisma.companyInvoice.findMany({
       where: { companyId: id },
       orderBy: { createdAt: "desc" },
+      take: 100,
       select: {
         id: true,
         invoiceNo: true,
@@ -164,16 +166,29 @@ export async function getCompany(id: string): Promise<CompanyDetail | null> {
   ]);
   if (!row) return null;
 
-  const completedPaisa = bookings
-    .filter((booking) => booking.status === "COMPLETED")
-    .reduce(
-      (sum, booking) =>
-        sum + (booking.finalPaisa ?? Math.max(0, booking.estimatePaisa - booking.discountPaisa)),
+  // Totals aggregate over ALL completed bookings/invoices in the DB; the
+  // 50-row booking list above is only the recent slice for display.
+  const [completedAgg, nullFinalCompleted, invoicedAgg] = await Promise.all([
+    prisma.booking.aggregate({
+      where: { companyId: id, status: "COMPLETED", finalPaisa: { not: null } },
+      _sum: { finalPaisa: true },
+    }),
+    prisma.booking.findMany({
+      where: { companyId: id, status: "COMPLETED", finalPaisa: null },
+      select: { estimatePaisa: true, discountPaisa: true },
+    }),
+    prisma.companyInvoice.aggregate({
+      where: { companyId: id, status: { not: "VOID" } },
+      _sum: { totalPaisa: true },
+    }),
+  ]);
+  const completedPaisa =
+    (completedAgg._sum.finalPaisa ?? 0) +
+    nullFinalCompleted.reduce(
+      (sum, booking) => sum + Math.max(0, booking.estimatePaisa - booking.discountPaisa),
       0,
     );
-  const invoicedPaisa = invoices
-    .filter((invoice) => invoice.status !== "VOID")
-    .reduce((sum, invoice) => sum + invoice.totalPaisa, 0);
+  const invoicedPaisa = invoicedAgg._sum.totalPaisa ?? 0;
 
   return {
     id: row.id,
@@ -252,12 +267,60 @@ export async function updateCompany(input: {
   payload: CompanyUpdateInput;
 }): Promise<void> {
   await getPrisma().$transaction(async (tx) => {
+    const existing = await tx.company.findUnique({
+      where: { id: input.companyId },
+      select: { id: true, billingMode: true, paymentTermDays: true, isActive: true },
+    });
+    if (!existing) throw new AppError("NOT_FOUND", "That company does not exist.", 404);
+
+    // Re-billing an open account would strand its receivable/open commission.
+    if (
+      input.payload.billingMode !== undefined &&
+      input.payload.billingMode !== existing.billingMode
+    ) {
+      const [openLedger, unpaidInvoices, unbilled] = await Promise.all([
+        tx.commissionLedger.count({
+          where: { isSettled: false, booking: { companyId: input.companyId } },
+        }),
+        tx.companyInvoice.count({
+          where: { companyId: input.companyId, status: { in: ["DRAFT", "SENT"] } },
+        }),
+        tx.booking.count({
+          where: {
+            companyId: input.companyId,
+            status: "COMPLETED",
+            invoiceLines: { none: {} },
+          },
+        }),
+      ]);
+      if (openLedger + unpaidInvoices + unbilled > 0) {
+        throw new AppError(
+          "CONFLICT",
+          "This company has open billing. Settle it before changing how it is billed.",
+          409,
+        );
+      }
+    }
+
+    const payload = input.payload;
     await tx.company.update({
       where: { id: input.companyId },
       data: {
-        ...input.payload,
-        panVat: input.payload.panVat === "" ? null : input.payload.panVat,
-        contactEmail: input.payload.contactEmail === "" ? null : input.payload.contactEmail,
+        ...(payload.name !== undefined ? { name: payload.name } : {}),
+        ...(payload.panVat !== undefined
+          ? { panVat: payload.panVat === "" ? null : payload.panVat }
+          : {}),
+        ...(payload.contactName !== undefined ? { contactName: payload.contactName } : {}),
+        ...(payload.contactPhone !== undefined ? { contactPhone: payload.contactPhone } : {}),
+        ...(payload.contactEmail !== undefined
+          ? { contactEmail: payload.contactEmail === "" ? null : payload.contactEmail }
+          : {}),
+        ...(payload.addressText !== undefined ? { addressText: payload.addressText } : {}),
+        ...(payload.billingMode !== undefined ? { billingMode: payload.billingMode } : {}),
+        ...(payload.paymentTermDays !== undefined
+          ? { paymentTermDays: payload.paymentTermDays }
+          : {}),
+        ...(payload.isActive !== undefined ? { isActive: payload.isActive } : {}),
       },
     });
     await writeAudit(tx, {
@@ -265,7 +328,19 @@ export async function updateCompany(input: {
       action: "COMPANY_UPDATE",
       entityType: "company",
       entityId: input.companyId,
-      metadata: { fields: Object.keys(input.payload) },
+      metadata: {
+        fields: Object.keys(payload),
+        from: {
+          billingMode: existing.billingMode,
+          paymentTermDays: existing.paymentTermDays,
+          isActive: existing.isActive,
+        },
+        to: {
+          billingMode: payload.billingMode ?? existing.billingMode,
+          paymentTermDays: payload.paymentTermDays ?? existing.paymentTermDays,
+          isActive: payload.isActive ?? existing.isActive,
+        },
+      },
     });
   });
 }
@@ -293,6 +368,26 @@ export async function addCompanyMember(input: {
   }
 
   await prisma.$transaction(async (tx) => {
+    const company = await tx.company.findUnique({
+      where: { id: input.companyId },
+      select: { id: true },
+    });
+    if (!company) throw new AppError("NOT_FOUND", "That company does not exist.", 404);
+
+    // The last OWNER cannot be demoted away.
+    const existingMember = await tx.companyMember.findUnique({
+      where: { companyId_userId: { companyId: input.companyId, userId: user.id } },
+      select: { role: true },
+    });
+    if (existingMember?.role === "OWNER" && input.payload.role !== "OWNER") {
+      const owners = await tx.companyMember.count({
+        where: { companyId: input.companyId, role: "OWNER" },
+      });
+      if (owners <= 1) {
+        throw new AppError("CONFLICT", "The company needs at least one owner.", 409);
+      }
+    }
+
     await tx.companyMember.upsert({
       where: { companyId_userId: { companyId: input.companyId, userId: user.id } },
       update: { role: input.payload.role },
@@ -320,9 +415,23 @@ export async function removeCompanyMember(input: {
   actorUserId: string;
 }): Promise<void> {
   await getPrisma().$transaction(async (tx) => {
-    await tx.companyMember.deleteMany({
+    const member = await tx.companyMember.findUnique({
+      where: { companyId_userId: { companyId: input.companyId, userId: input.userId } },
+      select: { role: true },
+    });
+    if (!member) return;
+    if (member.role === "OWNER") {
+      const owners = await tx.companyMember.count({
+        where: { companyId: input.companyId, role: "OWNER" },
+      });
+      if (owners <= 1) {
+        throw new AppError("CONFLICT", "The company needs at least one owner.", 409);
+      }
+    }
+    const removed = await tx.companyMember.deleteMany({
       where: { companyId: input.companyId, userId: input.userId },
     });
+    if (removed.count === 0) return;
     await writeAudit(tx, {
       actorUserId: input.actorUserId,
       action: "COMPANY_MEMBER_REMOVE",
@@ -431,12 +540,25 @@ export async function generateCompanyInvoice(input: {
       });
     } catch (error) {
       const target = (error as { meta?: { target?: string[] } }).meta?.target ?? [];
+      // invoiceNo: a concurrent generate took the number. bookingId: a
+      // concurrent invoice took one of these bookings — retrying re-queries
+      // the still-unbilled remainder.
       if (
         (error as { code?: string }).code === "P2002" &&
-        target.includes("invoiceNo") &&
-        attempt < 4
+        attempt < 4 &&
+        (target.includes("invoiceNo") || target.includes("bookingId"))
       ) {
         continue;
+      }
+      if (
+        (error as { code?: string }).code === "P2002" &&
+        target.includes("bookingId")
+      ) {
+        throw new AppError(
+          "CONFLICT",
+          "One of those jobs was just billed on another invoice. Try again.",
+          409,
+        );
       }
       throw error;
     }
@@ -494,6 +616,15 @@ export async function setCompanyInvoiceStatus(input: {
         : { status: "VOID" as const };
 
   await prisma.$transaction(async (tx) => {
+    // CAS on the status read above: a pay and a void racing each other
+    // cannot both win — the loser's count is 0 and the tx rolls back.
+    const updated = await tx.companyInvoice.updateMany({
+      where: { id: invoice.id, status: invoice.status },
+      data,
+    });
+    if (updated.count !== 1) {
+      throw new AppError("CONFLICT", "That invoice just changed. Refresh and try again.", 409);
+    }
     if (input.action === "pay") {
       // One Payment row per booking line: the invoice is the receivable, the
       // rows keep per-job settlement traceable without a schema change.
@@ -510,7 +641,6 @@ export async function setCompanyInvoiceStatus(input: {
         skipDuplicates: true,
       });
     }
-    await tx.companyInvoice.update({ where: { id: invoice.id }, data });
     await writeAudit(tx, {
       actorUserId: input.actorUserId,
       action: "COMPANY_INVOICE_STATUS",

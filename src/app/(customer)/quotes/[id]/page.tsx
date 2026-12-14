@@ -9,7 +9,7 @@ import { getActor } from "@/features/auth/session";
 import { getCustomerQuote } from "@/features/quotes/quotes";
 import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
-import { formatDateTime, formatSlotRange } from "@/lib/time";
+import { formatSlotRange } from "@/lib/time";
 
 export const metadata: Metadata = {
   title: "Your quote",
@@ -30,7 +30,7 @@ export default async function QuoteDetailPage({ params }: { params: Params }) {
 
   return (
     <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
-      <Link href="/bookings" className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
+      <Link href="/bookings" className="inline-flex min-h-11 items-center text-body-sm text-ink-2 underline underline-offset-4">
         {t.bookings.heading}
       </Link>
 
@@ -44,7 +44,7 @@ export default async function QuoteDetailPage({ params }: { params: Params }) {
 
       <Card className="flex flex-col gap-2">
         <h2 className="font-display text-heading text-ink">{t.quotes.requestTitle}</h2>
-        <p className="text-body-sm text-ink-2">{quote.description}</p>
+        <p className="break-words text-body-sm text-ink-2">{quote.description}</p>
         <p className="text-body-sm text-ink-2">
           {formatSlotRange(new Date(quote.slotStart), new Date(quote.slotEnd))}
         </p>
@@ -75,22 +75,26 @@ export default async function QuoteDetailPage({ params }: { params: Params }) {
                     </span>
                   </div>
                   {proposal.scope ? (
-                    <p className="text-body-sm text-ink-2">
+                    <p className="break-words text-body-sm text-ink-2">
                       <span className="font-medium text-ink">{t.quotes.scopeLabel}: </span>
                       {proposal.scope}
                     </p>
                   ) : null}
                   {proposal.availability ? (
-                    <p className="text-body-sm text-ink-2">
+                    <p className="break-words text-body-sm text-ink-2">
                       <span className="font-medium text-ink">{t.quotes.availabilityLabel}: </span>
                       {proposal.availability}
                     </p>
                   ) : null}
-                  <p className="text-caption text-muted">
-                    {formatDateTime(new Date(quote.slotStart))} · {t.quotes.proposalApproved}
-                  </p>
-                  {quote.status !== "ACCEPTED" ? (
-                    <AcceptQuote quoteId={quote.id} proposalId={proposal.id} />
+                  <p className="text-caption text-muted">{t.quotes.proposalApproved}</p>
+                  {quote.status === "OPEN" || quote.status === "QUOTED" ? (
+                    <AcceptQuote
+                      quoteId={quote.id}
+                      proposalId={proposal.id}
+                      pricePaisa={proposal.pricePaisa}
+                      scope={proposal.scope}
+                      slotLabel={formatSlotRange(new Date(quote.slotStart), new Date(quote.slotEnd))}
+                    />
                   ) : proposal.status === "ACCEPTED" ? (
                     <Badge tone="success">{t.quotes.accepted}</Badge>
                   ) : null}
@@ -102,7 +106,7 @@ export default async function QuoteDetailPage({ params }: { params: Params }) {
       </section>
 
       {quote.bookingId ? (
-        <Link href={`/bookings/${quote.bookingId}`} className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
+        <Link href={`/bookings/${quote.bookingId}`} className="inline-flex min-h-11 items-center text-body-sm text-ink-2 underline underline-offset-4">
           {t.quotes.viewBooking}
         </Link>
       ) : null}

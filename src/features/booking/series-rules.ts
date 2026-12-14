@@ -14,6 +14,15 @@ export function nepalWeekdayMinute(date: Date): { weekday: number; startMinute: 
   };
 }
 
+export const SERIES_INTERVAL_WEEKS = [1, 2, 4] as const;
+
+/** Weekly repeats only support 1, 2 or 4 week intervals. */
+export function assertSeriesInterval(intervalWeeks: number): void {
+  if (!(SERIES_INTERVAL_WEEKS as readonly number[]).includes(intervalWeeks)) {
+    throw new Error(`intervalWeeks must be one of 1, 2, 4; received ${intervalWeeks}.`);
+  }
+}
+
 /** Next occurrence strictly after `from`, repeating every `intervalWeeks`. */
 export function nextWeeklySlot(
   from: Date,
@@ -21,6 +30,7 @@ export function nextWeeklySlot(
   startMinute: number,
   intervalWeeks = 1,
 ): Date {
+  assertSeriesInterval(intervalWeeks);
   const fromShifted = from.getTime() + NEPAL_OFFSET_MINUTES * 60_000;
   const fromDay = new Date(fromShifted);
   fromDay.setUTCHours(0, 0, 0, 0);

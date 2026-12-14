@@ -17,11 +17,6 @@ import { formatNpr } from "@/lib/money";
 export const metadata: Metadata = { title: "Pros", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-function stateLabel(state: string): string {
-  const text = state.replaceAll("_", " ").toLowerCase();
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 export default async function AdminWorkersPage() {
   const t = await dict();
   const actor = await pageActor("workers.view");
@@ -32,6 +27,7 @@ export default async function AdminWorkersPage() {
     can(actor.roles, "workers.invite") ? listCategories() : Promise.resolve([]),
   ]);
 
+  const canFinance = can(actor.roles, "finance.view");
   const tierLabel: Record<ProTier, string> = {
     new: t.admin.tierNew,
     rising: t.admin.tierRising,
@@ -55,7 +51,7 @@ export default async function AdminWorkersPage() {
                 <Th>{t.admin.tableServices}</Th>
                 <Th>{t.admin.tableState}</Th>
                 <Th>{t.admin.tableJobs}</Th>
-                <Th right>{t.admin.tableDue}</Th>
+                {canFinance ? <Th right>{t.admin.tableDue}</Th> : null}
               </tr>
             </thead>
             <tbody>
@@ -73,8 +69,9 @@ export default async function AdminWorkersPage() {
                   <Td>{worker.services.join(", ") || "—"}</Td>
                   <Td>
                     <Badge tone={worker.state === "VERIFIED" ? "success" : worker.state === "SUSPENDED" ? "accent" : "neutral"}>
-                      {stateLabel(worker.state)}
-                      {worker.isActive ? "" : " · inactive"}
+                      {t.worker.stateLabels[worker.state as keyof typeof t.worker.stateLabels] ??
+                        worker.state}
+                      {worker.isActive ? "" : ` · ${t.admin.workerInactive}`}
                     </Badge>
                   </Td>
                   <Td mono>
@@ -83,9 +80,11 @@ export default async function AdminWorkersPage() {
                       {tierLabel[tierFor(worker.completedJobs)]}
                     </span>
                   </Td>
-                  <Td mono right>
-                    {formatNpr(worker.openCommissionPaisa)}
-                  </Td>
+                  {canFinance ? (
+                    <Td mono right>
+                      {formatNpr(worker.openCommissionPaisa)}
+                    </Td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
@@ -101,16 +100,23 @@ export default async function AdminWorkersPage() {
                   <span className="flex items-start justify-between gap-3">
                     <span className="font-display text-heading text-ink">{worker.name}</span>
                     <Badge tone={worker.state === "VERIFIED" ? "success" : worker.state === "SUSPENDED" ? "accent" : "neutral"}>
-                      {stateLabel(worker.state)}
+                      {t.worker.stateLabels[worker.state as keyof typeof t.worker.stateLabels] ??
+                        worker.state}
                     </Badge>
                   </span>
                   <span className="text-body-sm text-ink-2">{worker.phone}</span>
                   <span className="text-caption text-muted">{worker.services.join(", ") || "—"}</span>
                   <span className="flex items-center justify-between gap-2 text-caption text-muted">
                     <span>
-                      {worker.completedJobs} jobs · {tierLabel[tierFor(worker.completedJobs)]}
+                      {worker.completedJobs} {t.quotes.jobsLabel} ·{" "}
+                      {tierLabel[tierFor(worker.completedJobs)]}
                     </span>
-                    <span>{formatNpr(worker.openCommissionPaisa)} due</span>
+                    {canFinance ? (
+                      <span>
+                        {formatNpr(worker.openCommissionPaisa)}{" "}
+                        {t.admin.tableDue.toLowerCase()}
+                      </span>
+                    ) : null}
                   </span>
                 </Link>
               </li>

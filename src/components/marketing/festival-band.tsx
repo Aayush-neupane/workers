@@ -26,12 +26,12 @@ export function FestivalBand({ t, now = new Date() }: { t: Dict; now?: Date }) {
               : t.home.festivals.nowOn}
           </p>
           <h2 className="font-display text-heading font-semibold">{copy.title}</h2>
-          <p className="max-w-[60ch] text-[14px] text-white/75">{copy.body}</p>
+          <p className="max-w-[60ch] text-body-sm text-white/75">{copy.body}</p>
         </div>
         <Link
           href="/bundles"
           prefetch={false}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-pill bg-brick-100 px-5 text-[15px] font-semibold text-brand-700"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-pill bg-brick-100 px-5 text-body-sm font-semibold text-brand-700"
         >
           {t.home.festivals.cta}
         </Link>

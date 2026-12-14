@@ -82,7 +82,10 @@ export function BookingFlow({
   const [created, setCreated] = useState<CreatedResponse | null>(null);
 
   // A stable key per attempt: a double tap replays instead of double booking.
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  // Rotates when the core payload fingerprint changes and after success.
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const idempotencyFingerprint = useRef<string | null>(null);
+  const beaconSlotRef = useRef<string | null>(null);
   const slotRequest = useRef(0);
 
   async function changeDate(day: string) {
@@ -123,8 +126,11 @@ export function BookingFlow({
   const canContinue = step === 1 || (step === 2 && Boolean(selectedSlot) && Boolean(selectedAddress));
 
   // Abandoned-checkout beacon: slot picked but not booked. Silent by design.
+  // Deduped by slotStart value so re-renders do not re-fire it.
   useEffect(() => {
     if (!selectedSlot) return;
+    if (beaconSlotRef.current === selectedSlot.start) return;
+    beaconSlotRef.current = selectedSlot.start;
     void fetch("/api/v1/booking-drafts", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -137,10 +143,28 @@ export function BookingFlow({
     setPending(true);
     setError(null);
 
+    const fingerprint = JSON.stringify({
+      serviceSlug: service.slug,
+      addressId: selectedAddress.id,
+      slotStart: selectedSlot.start,
+      urgency: sameDay ? "SAME_DAY" : "STANDARD",
+      companyId: companyId || "",
+      note: note.trim(),
+      useRewards,
+      couponCode: coupon.trim().toUpperCase(),
+      requestedWorkerId: preferredWorkerId ?? "",
+    });
+    let key = idempotencyKey;
+    if (idempotencyFingerprint.current !== fingerprint) {
+      key = crypto.randomUUID();
+      idempotencyFingerprint.current = fingerprint;
+      setIdempotencyKey(key);
+    }
+
     try {
       const response = await fetch("/api/v1/bookings", {
         method: "POST",
-        headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+        headers: { "content-type": "application/json", "idempotency-key": key },
         body: JSON.stringify({
           serviceSlug: service.slug,
           addressId: selectedAddress.id,
@@ -164,6 +188,8 @@ export function BookingFlow({
       }
 
       setCreated((payload as { data: CreatedResponse }).data);
+      setIdempotencyKey(crypto.randomUUID());
+      idempotencyFingerprint.current = null;
     } catch {
       setError(t.auth.errorGeneric);
     } finally {
@@ -207,7 +233,7 @@ export function BookingFlow({
           const active = step === number;
           const done = step > number;
           return (
-            <li key={label} className="flex flex-1 items-center gap-2">
+            <li key={label} aria-current={active ? "step" : undefined} className="flex flex-1 items-center gap-2">
               <span
                 aria-hidden="true"
                 className={`flex size-7 shrink-0 items-center justify-center rounded-full border text-caption font-semibold ${
@@ -456,7 +482,7 @@ export function BookingFlow({
                 <select
                   value={companyId}
                   onChange={(event) => setCompanyId(event.target.value)}
-                  className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+                  className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
                 >
                   <option value="">{t.booking.companyNone}</option>
                   {companies.map((company) => (
@@ -484,7 +510,7 @@ export function BookingFlow({
                 }
                 maxLength={12}
                 placeholder={t.booking.couponPlaceholder}
-                className="min-h-11 rounded-control border border-control-line bg-surface px-3 font-mono text-[16px] tracking-[0.1em] text-ink"
+                className="min-h-11 rounded-control border border-control-line bg-surface px-3 font-mono text-body tracking-[0.1em] text-ink"
               />
               <span className="text-caption text-muted">{t.booking.couponHint}</span>
             </label>
@@ -497,7 +523,7 @@ export function BookingFlow({
                 maxLength={300}
                 rows={3}
                 placeholder={t.booking.notePlaceholder}
-                className="rounded-control border border-control-line bg-surface p-3 text-body-sm text-ink"
+                className="rounded-control border border-control-line bg-surface p-3 text-body text-ink"
               />
             </label>
 
@@ -515,9 +541,9 @@ export function BookingFlow({
       {/* Room to scroll the last field clear of the pinned checkout bar. */}
       <div aria-hidden="true" className="h-16" />
 
-      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-30 flex items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-raised">
+      <div className="sticky bottom-[calc(var(--layout-bottom-nav-height)+env(safe-area-inset-bottom)+0.75rem)] z-30 flex items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-raised md:bottom-[calc(env(safe-area-inset-bottom)+0.75rem)]">
         <div className="flex flex-col">
-          <span className="text-caption text-muted">{t.booking.totalLabel}</span>
+          <span className="text-caption text-muted">{t.booking.totalLabel} (estimate)</span>
           <span className="font-mono tabular text-body font-semibold text-ink">
             {formatNpr(totalPaisa)}
           </span>

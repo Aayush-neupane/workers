@@ -25,16 +25,16 @@ export function ServiceCard({ service, priority = false }: { service: CatalogSer
         />
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4 md:p-5">
-        <p className="text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
+        <p className="text-caption font-semibold tracking-[0.08em] text-muted uppercase">
           {service.category.name}
         </p>
-        <h3 className="text-[17px] leading-[1.3] font-semibold text-ink underline-offset-4 group-hover:underline md:text-[18px]">
+        <h3 className="text-heading leading-[1.3] font-semibold text-ink underline-offset-4 group-hover:underline md:text-heading">
           {service.name}
         </h3>
-        <p className="line-clamp-2 text-[14px] leading-[20px] text-ink-2">{service.summary}</p>
+        <p className="line-clamp-2 text-body-sm leading-[20px] text-ink-2">{service.summary}</p>
         <div className="mt-auto flex flex-wrap items-baseline justify-between gap-2 pt-2">
           <Price paisa={service.basePricePaisa} pricingModel={service.pricingModel} />
-          <span className="text-[12px] text-muted">
+          <span className="text-caption text-muted">
             {formatDuration(service.durationMinutes)}
           </span>
         </div>

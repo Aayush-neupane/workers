@@ -8,9 +8,9 @@ export interface SmsDriver {
 }
 
 /**
- * Development/staging driver. The OTP is written to the server log so a
- * developer can sign in; this never runs in production, and responses never
- * contain the code.
+ * Development/staging driver. This never runs in production, and the body
+ * (which carries the OTP) is never logged — event, masked recipient and
+ * length only.
  */
 export class ConsoleSmsDriver implements SmsDriver {
   async send(message: SmsMessage): Promise<void> {
@@ -23,9 +23,16 @@ export class ConsoleSmsDriver implements SmsDriver {
     }
     const masked = `${message.to.slice(0, 3)}****${message.to.slice(-2)}`;
     process.stdout.write(
-      `${JSON.stringify({ level: "info", event: "sms.console", to: masked, body: message.body })}\n`,
+      `${JSON.stringify({ level: "info", event: "sms.console", to: masked, length: message.body.length })}\n`,
     );
   }
+}
+
+const SPARROW_MAX_ATTEMPTS = 3;
+const SPARROW_BACKOFF_MS = [250, 750] as const;
+
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status >= 500;
 }
 
 /** Sparrow SMS (Nepal). Credentials come from the environment only. */
@@ -40,23 +47,43 @@ export class SparrowSmsDriver implements SmsDriver {
 
   async send(message: SmsMessage): Promise<void> {
     let lastStatus = 0;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const response = await fetch("https://api.sparrowsms.com/v2/sms/", {
-        method: "POST",
-        signal: AbortSignal.timeout(10_000),
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          token: this.token,
-          from: this.senderId,
-          to: message.to,
-          text: message.body,
-        }),
-      });
+    for (let attempt = 0; attempt < SPARROW_MAX_ATTEMPTS; attempt += 1) {
+      let response: Response;
+      try {
+        response = await fetch("https://api.sparrowsms.com/v2/sms/", {
+          method: "POST",
+          signal: AbortSignal.timeout(10_000),
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            token: this.token,
+            from: this.senderId,
+            to: message.to,
+            text: message.body,
+          }),
+        });
+      } catch {
+        // Network / timeout: retryable provider error, details not leaked.
+        lastStatus = 0;
+        if (attempt < SPARROW_MAX_ATTEMPTS - 1) {
+          await new Promise((resolve) => setTimeout(resolve, SPARROW_BACKOFF_MS[attempt]));
+          continue;
+        }
+        break;
+      }
 
+      await response.body?.cancel().catch(() => undefined);
       if (response.ok) return;
       lastStatus = response.status;
+      if (!isRetryableStatus(response.status)) break;
+      if (attempt < SPARROW_MAX_ATTEMPTS - 1) {
+        await new Promise((resolve) => setTimeout(resolve, SPARROW_BACKOFF_MS[attempt]));
+      }
     }
-    throw new AppError("INTERNAL", `Sparrow SMS failed with status ${lastStatus}`, 503);
+    throw new AppError(
+      "INTERNAL",
+      lastStatus ? `Sparrow SMS failed with status ${lastStatus}` : "Sparrow SMS failed",
+      503,
+    );
   }
 }
 

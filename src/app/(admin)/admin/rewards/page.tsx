@@ -14,7 +14,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Card className="flex min-w-0 flex-col gap-1 p-4">
       <span className="mono-label text-muted">{label}</span>
-      <span className="font-display text-[26px] leading-none font-semibold tabular text-ink">{value}</span>
+      <span className="font-display text-title leading-none font-semibold tabular text-ink">{value}</span>
     </Card>
   );
 }
@@ -25,6 +25,11 @@ export default async function AdminRewardsPage() {
   if (!actor) return <AdminForbidden title={t.admin.rewardsTitle} />;
 
   const data = await getRewardsOverview();
+  const kindLabels: Record<string, string> = {
+    EARN: t.admin.rewardsEarned,
+    REDEEM: t.admin.rewardsRedeemed,
+    BONUS: t.admin.rewardsBonus,
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -64,7 +69,8 @@ export default async function AdminRewardsPage() {
           ) : (
             <ol className="flex list-decimal flex-col gap-1 pl-5">
               {data.topReferrers.map((row) => (
-                <li key={row.name} className="py-1 text-body-sm text-ink">
+                // No stable id on this row yet (feature glue: add referralCodeId).
+                <li key={`${row.name}-${row.rewarded}-${row.uses}`} className="py-1 text-body-sm text-ink">
                   {row.name} · {row.rewarded}/{row.uses} {t.admin.rewardsRewarded.toLowerCase()}
                 </li>
               ))}
@@ -83,7 +89,8 @@ export default async function AdminRewardsPage() {
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate text-body-sm text-ink">{row.userName}</span>
                     <span className="text-caption text-muted">
-                      {row.kind.toLowerCase()} · {row.reason || "—"}
+                      {kindLabels[row.kind] ?? row.kind}{" "}
+                      · {row.reason || "—"}
                     </span>
                   </span>
                   <span className="flex flex-col items-end">

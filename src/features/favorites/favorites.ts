@@ -1,6 +1,9 @@
 import "server-only";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { isSelfFavorite } from "@/contracts/favorites";
+
+export { isSelfFavorite };
 
 export type FavoritePro = {
   workerId: string;
@@ -19,28 +22,35 @@ export async function toggleFavorite(input: {
 }): Promise<{ saved: boolean }> {
   const prisma = getPrisma();
 
-  // Removal must work even when the pro was suspended or left.
-  const existing = await prisma.favorite.findUnique({
-    where: { customerId_workerId: { customerId: input.customerId, workerId: input.workerId } },
-    select: { id: true },
-  });
-  if (existing) {
-    await prisma.favorite.delete({ where: { id: existing.id } });
-    return { saved: false };
-  }
+  return prisma.$transaction(async (tx) => {
+    // Removal must work even when the pro was suspended or left.
+    const removed = await tx.favorite.deleteMany({
+      where: { customerId: input.customerId, workerId: input.workerId },
+    });
+    if (removed.count === 1) return { saved: false };
 
-  const worker = await prisma.workerProfile.findUnique({
-    where: { id: input.workerId },
-    select: { id: true, isActive: true, verificationState: true },
-  });
-  if (!worker || !worker.isActive || worker.verificationState !== "VERIFIED") {
-    throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
-  }
+    const worker = await tx.workerProfile.findUnique({
+      where: { id: input.workerId },
+      select: { id: true, isActive: true, verificationState: true, userId: true },
+    });
+    if (!worker || !worker.isActive || worker.verificationState !== "VERIFIED") {
+      throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
+    }
+    if (isSelfFavorite(input.customerId, worker.userId)) {
+      throw new AppError("VALIDATION", "You cannot favorite yourself.", 422);
+    }
 
-  await prisma.favorite.create({
-    data: { customerId: input.customerId, workerId: input.workerId },
+    try {
+      await tx.favorite.create({
+        data: { customerId: input.customerId, workerId: input.workerId },
+      });
+    } catch (error) {
+      // Racing toggle created the row first: resulting state is saved.
+      if ((error as { code?: string }).code === "P2002") return { saved: true };
+      throw error;
+    }
+    return { saved: true };
   });
-  return { saved: true };
 }
 
 /** A pro from a rebook link, only if they are active and offer the service. */

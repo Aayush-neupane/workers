@@ -12,7 +12,13 @@ function rupees(paisa: number): number {
   return paisa / 100;
 }
 
-export function localBusinessJsonLd(origin: string) {
+/** "Rs 500 – Rs 6,500" from actual catalog min/max paisa; null when unknown. */
+export function priceRangeLabel(minPaisa: number, maxPaisa: number): string | null {
+  if (!Number.isFinite(minPaisa) || !Number.isFinite(maxPaisa) || maxPaisa < minPaisa) return null;
+  return `Rs ${rupees(minPaisa).toLocaleString("en-IN")} – Rs ${rupees(maxPaisa).toLocaleString("en-IN")}`;
+}
+
+export function localBusinessJsonLd(origin: string, priceRange?: string | null) {
   return {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
@@ -21,7 +27,7 @@ export function localBusinessJsonLd(origin: string) {
     description: brand.shortDescription,
     url: origin,
     telephone: `+977${brand.supportPhone}`,
-    priceRange: "Rs 500 – Rs 6,500",
+    ...(priceRange ? { priceRange } : {}),
     address: {
       "@type": "PostalAddress",
       addressLocality: "Damak",
@@ -51,13 +57,18 @@ export function serviceJsonLd(
     url,
     provider: { "@id": `${origin}/#business` },
     areaServed: { "@type": "City", name: "Damak" },
-    offers: {
-      "@type": "Offer",
-      price: rupees(service.basePricePaisa),
-      priceCurrency: "NPR",
-      availability: "https://schema.org/InStock",
-      url,
-    },
+    // An Offer price is only truthful for FIXED pricing; other models are "from"/quoted.
+    ...(service.pricingModel === "FIXED"
+      ? {
+          offers: {
+            "@type": "Offer",
+            price: rupees(service.basePricePaisa),
+            priceCurrency: "NPR",
+            availability: "https://schema.org/InStock",
+            url,
+          },
+        }
+      : {}),
     ...(rating && rating.count > 0 && rating.average !== null
       ? {
           aggregateRating: {

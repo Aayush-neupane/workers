@@ -10,7 +10,7 @@ import { pageActor } from "@/features/admin/guard";
 import { listAdminCatalog } from "@/features/admin/catalog";
 import { can } from "@/features/admin/permissions";
 import { dict } from "@/i18n/server";
-import { formatNpr } from "@/lib/money";
+import { formatDuration, priceLabel, type PriceModel } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Catalog", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -50,7 +50,7 @@ export default async function AdminCatalogPage() {
                 </div>
                 <p className="text-body-sm text-ink-2">{category.summary}</p>
                 <p className="text-caption text-muted">
-                  {category.services} services
+{category.services} {t.admin.services.toLowerCase()}
                   {category.commissionBps !== null ? ` · ${category.commissionBps / 100}%` : ""}
                 </p>
                 {canEdit ? (
@@ -110,7 +110,10 @@ export default async function AdminCatalogPage() {
                 </div>
                 <p className="text-body-sm text-ink-2">{service.summary}</p>
                 <p className="text-caption text-muted">
-                  {service.categoryName} · {formatNpr(service.basePricePaisa)} · {service.durationMinutes} min
+{service.categoryName} · {priceLabel(service.pricingModel as PriceModel, service.basePricePaisa)}
+                  {service.durationMinutes > 0
+                    ? ` · ${formatDuration(service.durationMinutes)}`
+                    : ""}
                 </p>
                 {canEdit ? (
                   <details>

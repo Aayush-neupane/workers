@@ -17,7 +17,7 @@ export function PortalNav({ items, label }: { items: readonly PortalNavItem[]; l
             key={item.href}
             href={item.href as never}
             aria-current={active ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center rounded-control px-3 text-[13.5px] font-medium transition-colors duration-[var(--motion-fast)] ${
+            className={`inline-flex min-h-11 items-center rounded-control px-3 text-body-sm font-medium transition-colors duration-[var(--motion-fast)] ${
               active
                 ? "bg-surface-2 text-ink"
                 : "text-ink-2 hover:bg-surface-2/70 hover:text-ink"

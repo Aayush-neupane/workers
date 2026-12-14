@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getActor } from "@/features/auth/session";
+import { getWorkerOnboarding } from "@/features/worker/onboarding";
 import { listWorkerWeek } from "@/features/worker/week";
 import { dict, locale } from "@/i18n/server";
 import { formatSlotRange } from "@/lib/time";
@@ -16,6 +17,16 @@ export default async function WorkerWeekPage() {
   const lang = await locale();
   const actor = await getActor();
   if (!actor) redirect("/signin?next=/worker/week");
+
+  const profile = await getWorkerOnboarding(actor.userId);
+  if (!profile) {
+    return (
+      <div className="container-page flex max-w-[46rem] flex-col gap-5 py-10">
+        <h1 className="font-display text-display-lg text-ink">{t.worker.weekTitle}</h1>
+        <EmptyState title={t.worker.weekTitle} body={t.worker.notWorker} />
+      </div>
+    );
+  }
 
   const days = await listWorkerWeek(actor.userId, lang);
 
@@ -37,6 +48,7 @@ export default async function WorkerWeekPage() {
                   {day.isToday ? t.worker.today : day.weekday}
                   <span className="ml-2 font-mono text-caption font-normal text-muted">
                     {day.jobs.length}
+                    <span className="sr-only"> {t.quotes.jobsLabel}</span>
                   </span>
                 </h2>
                 {day.jobs.length === 0 ? (

@@ -4,6 +4,7 @@ import { ServiceWorkerDevCleanup } from "@/components/app/service-worker-dev-cle
 import { brand } from "@/config/brand";
 import { LocaleProvider } from "@/i18n/client";
 import { dict, locale } from "@/i18n/server";
+import { appOrigin } from "@/lib/api";
 import "./globals.css";
 
 // Body and UI.
@@ -48,10 +49,8 @@ const jetbrains = JetBrains_Mono({
   variable: "--font-jetbrains",
 });
 
-const appOrigin = process.env.APP_ORIGIN ?? "http://localhost:3001";
-
 export const metadata: Metadata = {
-  metadataBase: new URL(appOrigin),
+  metadataBase: new URL(appOrigin()),
   title: {
     default: `${brand.name} — ${brand.tagline}`,
     template: `%s — ${brand.name}`,
@@ -97,7 +96,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           href="#main"
           className="fixed -top-20 left-3 z-[100] inline-flex min-h-11 min-w-44 items-center justify-center rounded-pill bg-brand-700 px-5 text-body-sm font-semibold text-white focus:top-3"
         >
-          Skip to content
+          {dictionary.errors.skipToContent}
         </a>
         <LocaleProvider value={dictionary}>{children}</LocaleProvider>
         <ServiceWorkerDevCleanup />

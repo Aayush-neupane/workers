@@ -25,13 +25,18 @@ export async function POST(request: Request, { params }: Params) {
     });
 
     if (parsed.data.action === "en_route") {
-      await notifyEnRoute({
-        customerId: result.customerId,
-        customerPhone: result.customerPhone,
-        bookingId: result.bookingId,
-        bookingNo: result.bookingNo,
-        workerName: result.workerName,
-      });
+      // The status change is committed; notify failure must not mask it.
+      try {
+        await notifyEnRoute({
+          customerId: result.customerId,
+          customerPhone: result.customerPhone,
+          bookingId: result.bookingId,
+          bookingNo: result.bookingNo,
+          workerName: result.workerName,
+        });
+      } catch {
+        // Post-commit notify failures are non-fatal.
+      }
     }
 
     return ok({ updated: true, action: parsed.data.action });

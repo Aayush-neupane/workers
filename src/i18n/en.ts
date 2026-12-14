@@ -260,7 +260,6 @@ export const en = {
     afterBody:
       "The office reads the request and assigns a verified pro. The tracking page updates as the job moves.",
     statuses: [
-      { title: "Requested", body: "You get a booking number. The completion code stays hidden until the job is done." },
       { title: "Confirmed", body: "A verified pro is assigned to your slot." },
       { title: "On the way", body: "The pro heads to your address. The page updates without a refresh." },
       { title: "In progress", body: "Work has started. The price does not change without your agreement." },
@@ -376,6 +375,7 @@ export const en = {
     title: "Services and prices",
     intro:
       "Every job has a fixed labour price and a two-hour window. Pick a service, see the total, then choose a time.",
+    categoryInCity: "{name} in {city}",
     trust: ["Labour price shown", "Verified pros", "Cash after the work"],
     popularTitle: "Popular in Damak",
     popularEyebrow: "Most booked",
@@ -409,6 +409,7 @@ export const en = {
     reviewsVerified: "Verified customer",
   },
   booking: {
+    liveJob: "Live job",
     pageTitle: "Book a service",
     stepperLabel: "Booking steps",
     stepService: "Service",
@@ -601,7 +602,6 @@ export const en = {
       NOTE: "Note added",
     },
     status: {
-      requested: "Request sent",
       awaitingWorker: "Finding your pro",
       confirmed: "Confirmed",
       enRoute: "On the way",
@@ -618,6 +618,8 @@ export const en = {
     rewardsDiscount: "Rewards discount",
   },
   bookings: {
+    supportCardBody:
+      "Need a hand with a booking, address or payment? The office replies from here.",
     heading: "Your bookings",
     empty: "No bookings yet. Start with a service above.",
     signIn: "Sign in to see your bookings.",
@@ -927,6 +929,10 @@ export const en = {
     inProgressStat: "In progress",
     disputesStat: "Disputes",
     commissionDueStat: "Commission due",
+    showingLatest: "Showing latest {count}",
+    commissionEstimate: "estimate",
+    workerInactive: "Inactive",
+    paidViaLabel: "Payout reference (paid via)",
     openTicketsStat: "Open tickets",
     pendingVerifications: "Pros to verify",
     pendingReviews: "Reviews to approve",
@@ -1194,7 +1200,7 @@ export const en = {
     flagPush: "Push notifications",
     flagOfflineNote: "Online payments are not wired yet; keep this off until M6.",
     mfaTitle: "Two-factor authentication",
-    mfaBody: "Protect the office console with an authenticator app. Add the secret to Google Authenticator, Authy or 1Password, then confirm one code.",
+    mfaBody: "Protect the office console with an authenticator app. Add the secret to an authenticator app (e.g. Google Authenticator, Authy), then confirm one code.",
     mfaEnabled: "Enabled",
     mfaOff: "Not set up",
     mfaEnabledNote: "Your account asks for a 6-digit code at every office sign-in.",
@@ -1441,6 +1447,7 @@ export const en = {
     phoneLabel: "Phone",
     nameLabel: "Name",
     detailsTitle: "Your details",
+    detailsHint: "Your name appears on every booking and receipt.",
     nameEmpty: "Add your name",
     addressesTitle: "Saved addresses",
     addressesEmpty: "No saved addresses yet. Add one for faster booking.",
@@ -1467,28 +1474,11 @@ export const en = {
   },
   auth: {
     location: "Damak · Jhapa",
-    signInTitle: "Sign in to Sajilo DMK",
-    signInIntro: "One tap with Google. No password to remember.",
-    googleButton: "Continue with Google",
-    googleNote: "We only use your name and verified email to find your account.",
-    googleOffNotice: "Google sign-in is being connected. Use the phone option below for now.",
-    googleBack: "Back to sign-in options",
-    googleUsePhone: "Use the phone option instead",
+    signInTitle: "Sign up with your mobile number",
+    signInIntro:
+      "Enter your number and we'll text you a code. Returning? The same code signs you in — your bookings follow your number.",
     mfaTitle: "One more step",
     mfaIntro: "Enter the 6-digit code from your authenticator app to finish signing in.",
-    googleCompleteTitle: "Almost done",
-    googleCompleteIntro: "Add the mobile number you book with. Your bookings and rewards follow the number.",
-    googlePhoneHint: "10-digit Nepali mobile, the same one your bookings use.",
-    googleFinish: "Finish sign in",
-    googleHaveAccount: "Already have a phone account?",
-    googleErrors: {
-      off: "Google sign-in is not set up yet. Use the phone option.",
-      csrf: "That sign-in attempt expired. Start again.",
-      cancelled: "Google sign-in was cancelled. Try again when ready.",
-      missing: "Google did not return a sign-in. Try again.",
-      failed: "Google did not accept the sign-in. Try again.",
-      suspended: "That account is suspended. Contact the office.",
-    },
     phoneLabel: "Mobile number",
     phonePlaceholder: "98XXXXXXXX",
     phoneInvalid: "Enter a 10-digit Nepali mobile number.",
@@ -1733,9 +1723,9 @@ export const en = {
         body: "Lights and a full clean before the festival.",
         totalLabel: "Pack total",
         items: [
-          { label: "New light point wiring", slug: "light-point-wiring", pricePaisa: 120000 },
-          { label: "2BHK deep clean", slug: "two-bhk-deep-clean", pricePaisa: 450000 },
-          { label: "Bathroom deep clean", slug: "bathroom-deep-clean", pricePaisa: 150000 },
+          { label: "New light point wiring", slug: "light-point-wiring" },
+          { label: "2BHK deep clean", slug: "two-bhk-deep-clean" },
+          { label: "Bathroom deep clean", slug: "bathroom-deep-clean" },
         ],
       },
       {
@@ -1743,9 +1733,9 @@ export const en = {
         body: "Clean, secure and freshly painted before you unpack.",
         totalLabel: "Pack total",
         items: [
-          { label: "Kitchen deep clean", slug: "kitchen-deep-clean", pricePaisa: 220000 },
-          { label: "Door lock replacement", slug: "door-lock-replacement", pricePaisa: 90000 },
-          { label: "One room repaint", slug: "one-room-repaint", pricePaisa: 650000 },
+          { label: "Kitchen deep clean", slug: "kitchen-deep-clean" },
+          { label: "Door lock replacement", slug: "door-lock-replacement" },
+          { label: "One room repaint", slug: "one-room-repaint" },
         ],
       },
       {
@@ -1753,9 +1743,9 @@ export const en = {
         body: "Drips, flushes and wiring sorted in one round.",
         totalLabel: "Pack total",
         items: [
-          { label: "Tap and mixer repair", slug: "tap-and-mixer-repair", pricePaisa: 50000 },
-          { label: "Toilet flush repair", slug: "toilet-flush-repair", pricePaisa: 70000 },
-          { label: "Washing machine repair", slug: "washing-machine-repair", pricePaisa: 100000 },
+          { label: "Tap and mixer repair", slug: "tap-and-mixer-repair" },
+          { label: "Toilet flush repair", slug: "toilet-flush-repair" },
+          { label: "Washing machine repair", slug: "washing-machine-repair" },
         ],
       },
     ],
@@ -1802,8 +1792,31 @@ export const en = {
     howBody: "Pick a service and a two-hour window. We offer the job to verified pros who cover your ward. The pro arrives, does the work, and you share the 6-digit code only when you are satisfied.",
     areaTitle: "Where we work",
     areaBody: "Damak, Jhapa — wards 1 to 10. We are adding more wards as verified pros join.",
+    factCity: "City",
+    factWards: "Wards",
+    factPros: "Pros",
+    prosInviteOnly: "Invite only",
+    factPrices: "Prices",
+    pricesFixedNpr: "Fixed in NPR",
+    areaBodyTemplate: "{city}, Jhapa — wards {wards}. We are adding more wards as verified pros join.",
+    servingLabel: "Serving",
+    servingWards: "{city} wards {wards}",
+    servingHint: "A ward and a landmark are enough for the pro to find you.",
     contactTitle: "Contact",
     contactBody: "Sajilo DMK is a DMK Group product. Call 9800000000 or use the support form in the app.",
+  },
+  errors: {
+    skipToContent: "Skip to content",
+    errorEyebrow: "Something broke",
+    errorTitle: "We could not load that page.",
+    errorBody: "Try again. If it keeps happening, the office can take the booking by phone.",
+    retry: "Try again",
+    goHome: "Go to home",
+    reference: "Reference",
+    notFoundTitle: "This page took the day off.",
+    notFoundBody: "That address does not exist. Search for the job you need, or start from the catalog.",
+    browseServices: "Browse services",
+    getHelp: "Get help",
   },
   legal: {
     draftNotice: "Draft for review. This page is not final legal advice and will be replaced before launch.",
@@ -1892,5 +1905,10 @@ export const en = {
 } as const;
 
 export function fill(template: string, values: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_match, key: string) => String(values[key] ?? ""));
+  return template.replace(/\{(\w+)\}/g, (_match, key: string) => {
+    if (process.env.NODE_ENV === "development" && values[key] === undefined) {
+      console.warn(`fill(): missing value for {${key}} in "${template}"`);
+    }
+    return String(values[key] ?? "");
+  });
 }

@@ -53,7 +53,7 @@ export function ProfileForm({ name, email }: { name: string; email: string | nul
             value={values.name}
             onChange={(event) => setValues((current) => ({ ...current, name: event.target.value }))}
             autoComplete="name"
-            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </div>
 
@@ -64,10 +64,12 @@ export function ProfileForm({ name, email }: { name: string; email: string | nul
           <input
             id={`${prefix}-email`}
             type="email"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${prefix}-email-error` : undefined}
             value={values.email}
             onChange={(event) => setValues((current) => ({ ...current, email: event.target.value }))}
             autoComplete="email"
-            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 w-full rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </div>
       </div>
@@ -86,7 +88,7 @@ export function ProfileForm({ name, email }: { name: string; email: string | nul
       </div>
 
       {error ? (
-        <p role="alert" className="text-body-sm text-danger">
+        <p id={`${prefix}-email-error`} role="alert" className="text-body-sm text-danger">
           {error}
         </p>
       ) : null}

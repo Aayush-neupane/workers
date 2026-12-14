@@ -26,6 +26,13 @@ export type ServiceFormValue = {
   isActive: boolean;
 };
 
+function parseStrictInt(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^-?\d+$/.test(trimmed)) return null;
+  const n = Number(trimmed);
+  return Number.isSafeInteger(n) ? n : null;
+}
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PRICING_MODELS = ["FIXED", "STARTING", "HOURLY", "INSPECTION_QUOTE", "CUSTOM_QUOTE"] as const;
 
 export function ServiceForm({
@@ -73,6 +80,16 @@ export function ServiceForm({
     setBusy(true);
     setError(null);
 
+    if (basePricePaisa <= 0) {
+      setError(t.admin.basePrice);
+      return;
+    }
+    const durationValue = parseStrictInt(duration);
+    const sortOrderValue = parseStrictInt(sortOrder);
+    if (durationValue === null || durationValue <= 0 || sortOrderValue === null) {
+      setError("Check the fields and try again.");
+      return;
+    }
     const payload = {
       categoryId,
       name: name.trim(),
@@ -81,26 +98,48 @@ export function ServiceForm({
       description: description.trim(),
       pricingModel,
       basePricePaisa,
-      durationMinutes: Number(duration),
+      durationMinutes: durationValue,
       inclusions: lines(inclusions),
       exclusions: lines(exclusions),
       requiredItems: lines(requiredItems),
-      sortOrder: Number(sortOrder),
+      sortOrder: sortOrderValue,
       isActive,
     };
 
-    const result = service
-      ? await patchJson<{ updated: boolean }>(`/api/v1/admin/catalog/services/${service.id}`, payload)
-      : await postJson<{ id: string }>("/api/v1/admin/catalog/services", { ...payload, slug: slug.trim() });
-
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = service
+        ? await patchJson<{ updated: boolean }>(`/api/v1/admin/catalog/services/${service.id}`, payload)
+        : await postJson<{ id: string }>("/api/v1/admin/catalog/services", { ...payload, slug: slug.trim() });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      router.push("/admin/catalog");
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
     }
-    router.push("/admin/catalog");
-    router.refresh();
   }
+
+  const durationValue = parseStrictInt(duration);
+  const sortOrderValue = parseStrictInt(sortOrder);
+  let priceOk = false;
+  try {
+    priceOk = parseRupeesToPaisa(basePrice) > 0;
+  } catch {
+    priceOk = false;
+  }
+  const formValid =
+    name.trim().length >= 2 &&
+    summary.trim().length >= 2 &&
+    Boolean(categoryId) &&
+    priceOk &&
+    durationValue !== null &&
+    durationValue > 0 &&
+    sortOrderValue !== null &&
+    (service !== undefined || SLUG_RE.test(slug.trim()));
 
   return (
     <Card className="flex max-w-[42rem] flex-col gap-3">
@@ -110,7 +149,7 @@ export function ServiceForm({
           <input
             value={slug}
             onChange={(event) => setSlug(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
       ) : (
@@ -122,7 +161,7 @@ export function ServiceForm({
         <select
           value={categoryId}
           onChange={(event) => setCategoryId(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         >
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
@@ -138,7 +177,7 @@ export function ServiceForm({
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -146,7 +185,7 @@ export function ServiceForm({
           <input
             value={nameNe}
             onChange={(event) => setNameNe(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
       </div>
@@ -156,7 +195,7 @@ export function ServiceForm({
         <input
           value={summary}
           onChange={(event) => setSummary(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
 
@@ -166,7 +205,7 @@ export function ServiceForm({
           value={description}
           rows={4}
           onChange={(event) => setDescription(event.target.value)}
-          className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
+          className="rounded-control border border-control-line bg-surface px-3 py-2 text-body text-ink"
         />
       </label>
 
@@ -176,7 +215,7 @@ export function ServiceForm({
           <select
             value={pricingModel}
             onChange={(event) => setPricingModel(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           >
             {PRICING_MODELS.map((model) => (
               <option key={model} value={model}>
@@ -191,7 +230,7 @@ export function ServiceForm({
             value={basePrice}
             inputMode="decimal"
             onChange={(event) => setBasePrice(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -200,7 +239,7 @@ export function ServiceForm({
             value={duration}
             inputMode="numeric"
             onChange={(event) => setDuration(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -209,7 +248,7 @@ export function ServiceForm({
             value={sortOrder}
             inputMode="numeric"
             onChange={(event) => setSortOrder(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
       </div>
@@ -220,7 +259,7 @@ export function ServiceForm({
           value={inclusions}
           rows={3}
           onChange={(event) => setInclusions(event.target.value)}
-          className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
+          className="rounded-control border border-control-line bg-surface px-3 py-2 text-body text-ink"
         />
       </label>
       <label className="flex flex-col gap-1">
@@ -229,7 +268,7 @@ export function ServiceForm({
           value={exclusions}
           rows={3}
           onChange={(event) => setExclusions(event.target.value)}
-          className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
+          className="rounded-control border border-control-line bg-surface px-3 py-2 text-body text-ink"
         />
       </label>
       <label className="flex flex-col gap-1">
@@ -238,7 +277,7 @@ export function ServiceForm({
           value={requiredItems}
           rows={3}
           onChange={(event) => setRequiredItems(event.target.value)}
-          className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
+          className="rounded-control border border-control-line bg-surface px-3 py-2 text-body text-ink"
         />
       </label>
 
@@ -258,7 +297,7 @@ export function ServiceForm({
         </p>
       ) : null}
 
-      <Button size="sm" disabled={busy || name.trim().length < 2 || summary.trim().length < 2} onClick={() => void submit()}>
+      <Button size="sm" disabled={busy || !formValid} onClick={() => void submit()}>
         {busy ? t.admin.saving : t.admin.save}
       </Button>
     </Card>

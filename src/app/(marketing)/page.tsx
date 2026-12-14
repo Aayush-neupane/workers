@@ -21,6 +21,7 @@ import { getPublicReviewSummary } from "@/features/reviews/reviews";
 import { fill } from "@/i18n/en";
 import { dict } from "@/i18n/server";
 import { priceLabel } from "@/lib/money";
+import { appOrigin } from "@/lib/api";
 
 export const revalidate = 300;
 
@@ -39,7 +40,7 @@ export default async function HomePage() {
   ]);
   const wards = settings.wards;
 
-  const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
+  const origin = appOrigin();
   const heroService =
     services.find((service) => service.pricingModel === "FIXED") ?? services[0] ?? null;
   const rating = reviews.average;
@@ -121,10 +122,10 @@ export default async function HomePage() {
         <div className="hero-stage relative md:flex md:items-center">
           <div className="container-marketing py-7 md:py-20">
             <div className="stagger flex max-w-[590px] flex-col gap-5">
-              <h1 className="text-[36px] leading-[1.06] font-semibold tracking-[-0.045em] text-ink md:text-[52px] md:leading-[1.02] md:text-white">
+              <h1 className="display-xl font-semibold text-ink md:text-white">
                 {t.home.headline}
               </h1>
-              <p className="max-w-[46ch] text-[16px] leading-[25px] text-ink-2 md:text-[17px] md:leading-[27px] md:text-white/85">
+              <p className="max-w-[46ch] text-body text-ink-2 md:text-white/85">
                 {t.home.subhead}
               </p>
 
@@ -133,13 +134,15 @@ export default async function HomePage() {
               <dl className="flex flex-wrap gap-x-8 gap-y-3 md:gap-x-10">
                 {rating !== null && reviewCount > 0 ? (
                   <div className="flex flex-col-reverse gap-0.5">
-                    <dt className="text-[12px] text-muted md:text-white/65">
+                    <dt className="text-caption text-muted md:text-white/65">
                       {fill(t.home.ratingFrom, { count: reviewCount })}
                     </dt>
-                    <dd className="text-[22px] leading-[26px] font-semibold text-ink md:text-white">
-                      {rating.toFixed(1)}{" "}
-                      <span aria-hidden="true" className="text-gold">
-                        ★
+                    <dd className="text-title font-semibold text-ink md:text-white">
+                      <span role="img" aria-label={`${rating.toFixed(1)} / 5`}>
+                        {rating.toFixed(1)}{" "}
+                        <span aria-hidden="true" className="text-gold">
+                          ★
+                        </span>
                       </span>
                     </dd>
                   </div>
@@ -187,7 +190,7 @@ export default async function HomePage() {
       <section className="section-lazy border-b border-line bg-paper">
         <div className="container-marketing section-pad grid gap-8 md:grid-cols-[0.95fr_1.05fr] md:items-center md:gap-14">
           <Reveal variant="image">
-            <div className="rounded-[1.6rem] border border-line bg-surface-2/65 p-1.5">
+            <div className="rounded-sheet border border-line bg-surface-2/65 p-1.5">
               <div className="photo-frame relative aspect-[4/5] overflow-hidden bg-surface-2">
                 <Image
                   src={photos.forPros}
@@ -196,7 +199,7 @@ export default async function HomePage() {
                   sizes="(max-width: 767px) 100vw, 460px"
                   className="object-cover"
                 />
-                <span className="absolute top-4 left-4 inline-flex min-h-9 items-center gap-1.5 rounded-pill bg-surface/95 px-3 text-[12px] font-semibold text-ink shadow-sm">
+                <span className="absolute top-4 left-4 inline-flex min-h-9 items-center gap-1.5 rounded-pill bg-surface/95 px-3 text-caption font-semibold text-ink shadow-sm">
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
@@ -209,7 +212,7 @@ export default async function HomePage() {
                   >
                     <path d="m5 12 4 4 10-10" />
                   </svg>
-                  Document-checked
+                  {t.home.trust[1]}
                 </span>
               </div>
             </div>
@@ -217,7 +220,7 @@ export default async function HomePage() {
 
           <div className="flex flex-col gap-5">
             <Reveal>
-              <h2 className="max-w-[18ch] text-[34px] leading-[1.06] font-semibold tracking-[-0.04em] text-ink md:text-[48px]">
+              <h2 className="max-w-[18ch] display-xl font-semibold text-ink">
                 {t.home.proofsTitle}
               </h2>
               <p className="mt-2 max-w-[50ch] text-body text-ink-2">{t.home.proofsIntro}</p>
@@ -231,8 +234,8 @@ export default async function HomePage() {
                       <ProofIcon index={index} />
                     </span>
                     <span className="flex flex-col gap-0.5">
-                      <span className="text-[15px] font-semibold text-ink">{proof.title}</span>
-                      <span className="text-[13px] leading-[20px] text-ink-2">{proof.body}</span>
+                      <span className="text-body font-semibold text-ink">{proof.title}</span>
+                      <span className="text-body-sm text-ink-2">{proof.body}</span>
                     </span>
                   </li>
                 ))}
@@ -243,7 +246,7 @@ export default async function HomePage() {
               <Link
                 href="/how-it-works"
                 prefetch={false}
-                className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[14px] font-semibold text-brick-600 underline underline-offset-4"
+                className="inline-flex min-h-11 w-fit items-center gap-1.5 text-body-sm font-semibold text-brick-600 underline underline-offset-4"
               >
                 {t.home.bookInstead.how}
                 <svg
@@ -269,12 +272,12 @@ export default async function HomePage() {
           <div className="container-marketing section-pad flex flex-col gap-6">
             <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
               <div>
-                <h2 className="text-[34px] leading-[1.06] font-semibold tracking-[-0.04em] text-ink md:text-[48px]">
+                <h2 className="display-xl font-semibold text-ink">
                   {t.home.reviewsTitle}
                 </h2>
                 <p className="mt-2 text-body text-ink-2">{t.home.reviewsBody}</p>
               </div>
-              <Rating value={rating} count={reviewCount} />
+              <span role="img" aria-label={rating !== null && reviewCount > 0 ? `${rating.toFixed(1)} / 5` : t.service.reviewsEmpty}><Rating value={rating} count={reviewCount} /></span>
             </div>
 
             <ul className="grid gap-4 md:grid-cols-3">
@@ -283,18 +286,18 @@ export default async function HomePage() {
                   key={`${review.serviceSlug}-${review.createdAt}`}
                   className="flex flex-col gap-3 rounded-sheet border border-line bg-surface p-5"
                 >
-                  <span aria-hidden="true" className="text-[34px] leading-none text-brick-300">
+                  <span aria-hidden="true" className="text-display-xl leading-none text-brick-300">
                     “
                   </span>
-                  <p className="text-[15px] leading-[24px] text-ink-2">{review.text}</p>
+                  <p className="text-body text-ink-2">{review.text}</p>
                   <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3">
                     <Link
-                      href={`/services/${review.serviceSlug}` as never}
-                      className="text-[12px] font-semibold text-ink underline underline-offset-4"
+                      href={`/services/${review.serviceSlug}`}
+                      className="inline-flex min-h-11 items-center text-caption font-semibold text-ink underline underline-offset-4"
                     >
                       {review.serviceName}
                     </Link>
-                    <span className="text-[12px] text-gold" aria-label={`${review.rating} out of 5`}>
+                    <span role="img" className="text-caption text-gold" aria-label={`${review.rating} out of 5`}>
                       {"★".repeat(review.rating)}
                     </span>
                   </div>
@@ -308,12 +311,12 @@ export default async function HomePage() {
       <section className="section-lazy border-b border-line bg-paper">
         <div className="container-marketing section-pad grid gap-8 md:grid-cols-[1.05fr_0.95fr] md:items-center md:gap-14">
           <div className="flex flex-col gap-4">
-            <h2 className="max-w-[16ch] text-[34px] leading-[1.06] font-semibold tracking-[-0.04em] text-ink md:text-[48px]">
+            <h2 className="max-w-[16ch] display-xl font-semibold text-ink">
               {t.home.officeTitle}
             </h2>
             <p className="max-w-[50ch] text-body text-ink-2">{t.home.officeBody}</p>
 
-            <div className="flex flex-wrap gap-x-6 gap-y-3 text-[14px] text-ink-2">
+            <div className="flex flex-wrap gap-x-6 gap-y-3 text-body-sm text-ink-2">
               <a
                 href={`tel:+977${brand.supportPhone}`}
                 className="inline-flex min-h-11 items-center gap-2 font-semibold text-ink underline underline-offset-4"
@@ -354,19 +357,19 @@ export default async function HomePage() {
               {wards.map((ward) => (
                 <li
                   key={ward}
-                  className="flex h-9 min-w-11 items-center justify-center rounded-card border border-line bg-surface px-2 font-mono text-[12px] text-ink-2"
+                  className="flex h-9 min-w-11 items-center justify-center rounded-card border border-line bg-surface px-2 font-mono text-caption text-ink-2"
                 >
                   {String(ward).padStart(2, "0")}
                   <span className="sr-only"> Ward {ward}</span>
                 </li>
               ))}
             </ul>
-            <p className="text-[12px] text-muted">{t.home.areaNote}</p>
+            <p className="text-caption text-muted">{t.home.areaNote}</p>
 
             <Link
               href="/contact"
               prefetch={false}
-              className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[14px] font-semibold text-brick-600 underline underline-offset-4"
+              className="inline-flex min-h-11 w-fit items-center gap-1.5 text-body-sm font-semibold text-brick-600 underline underline-offset-4"
             >
               {t.home.officeLink}
               <svg
@@ -385,7 +388,7 @@ export default async function HomePage() {
           </div>
 
           <Reveal variant="image">
-            <div className="rounded-[1.6rem] border border-line bg-surface-2/65 p-1.5">
+            <div className="rounded-sheet border border-line bg-surface-2/65 p-1.5">
               <div className="photo-frame relative aspect-[4/3] overflow-hidden bg-surface-2 md:aspect-[4/5]">
                 <Image
                   src={photos.about}
@@ -423,9 +426,9 @@ function Stat({
 }) {
   return (
     <div className="flex flex-col-reverse gap-0.5">
-      <dt className={`text-[12px] text-muted ${light ? "md:text-white/65" : ""}`}>{label}</dt>
+      <dt className={`text-caption text-muted ${light ? "md:text-white/65" : ""}`}>{label}</dt>
       <dd
-        className={`font-mono text-[22px] leading-[26px] font-medium text-ink ${
+        className={`font-mono text-title font-medium text-ink ${
           light ? "md:text-white" : ""
         }`}
       >

@@ -3,7 +3,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { getEnv } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import type { PaymentWebhookInput } from "@/contracts/payments";
-import { parsePaymentWebhook, verifyWebhookSignature } from "./webhook";
+import { parsePaymentWebhook, signCheckoutParams, verifyWebhookSignature } from "./webhook";
 
 export type InitiatedPayment = {
   providerRef: string;
@@ -16,6 +16,8 @@ export interface PaymentDriver {
     bookingNo: string;
     method: "ESEWA" | "KHALTI";
     amountPaisa: number;
+    /** Server-generated ref already persisted on the payment row. */
+    providerRef?: string;
   }): Promise<InitiatedPayment>;
   verifyWebhook(rawBody: string, signature: string | null): PaymentWebhookInput;
 }
@@ -39,15 +41,21 @@ class HmacPaymentDriver implements PaymentDriver {
     bookingNo: string;
     method: "ESEWA" | "KHALTI";
     amountPaisa: number;
+    providerRef?: string;
   }): Promise<InitiatedPayment> {
-    const providerRef = `sd_${randomUUID()}`;
+    const providerRef = input.providerRef ?? `sd_${randomUUID()}`;
     if (!this.checkoutUrl) return { providerRef, redirectUrl: null };
 
+    const params = {
+      reference: providerRef,
+      amountPaisa: String(input.amountPaisa),
+      booking: input.bookingNo,
+      method: input.method,
+    };
     const url = new URL(this.checkoutUrl);
-    url.searchParams.set("reference", providerRef);
-    url.searchParams.set("amountPaisa", String(input.amountPaisa));
-    url.searchParams.set("booking", input.bookingNo);
-    url.searchParams.set("method", input.method);
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+    // Signed so checkout params cannot be tampered with in the browser.
+    url.searchParams.set("signature", signCheckoutParams(params, this.secret));
     return { providerRef, redirectUrl: url.toString() };
   }
 

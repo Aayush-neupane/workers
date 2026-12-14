@@ -15,6 +15,10 @@ export async function POST(request: Request) {
     if (!limited.allowed) {
       return fail(429, "RATE_LIMITED", "Too many office actions. Try again in a minute.");
     }
+    const key = request.headers.get("idempotency-key")?.trim() ?? "";
+    if (key && (key.length < 8 || key.length > 128)) {
+      return fail(400, "VALIDATION", "Send a valid Idempotency-Key header.");
+    }
     const parsed = adjustmentSchema.safeParse(await readJson(request));
     if (!parsed.success) {
       return fail(422, "VALIDATION", "Check the adjustment.", parsed.error.flatten().fieldErrors);
@@ -24,6 +28,8 @@ export async function POST(request: Request) {
       amountPaisa: parsed.data.amountPaisa,
       reason: parsed.data.reason,
       actorUserId: actor.userId,
+      idempotencyKey: key || undefined,
+      actorRoles: actor.roles,
     });
     return ok(result, { status: 201 });
   } catch (error) {

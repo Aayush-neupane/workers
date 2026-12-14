@@ -13,11 +13,11 @@ export async function LegalDocument({
   return (
     <div className="container-page flex max-w-[720px] flex-col gap-8 py-12 md:py-16">
       <header className="flex flex-col gap-3">
-        <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
+        <h1 className="text-display-xl leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-display-xl">
           {title}
         </h1>
-        <p className="text-[15px] leading-[24px] text-ink-2">{intro}</p>
-        <p className="rounded-card border border-brick-300 bg-brick-100 p-3 text-[13px] leading-[20px] text-ink">
+        <p className="text-body-sm leading-[24px] text-ink-2">{intro}</p>
+        <p className="rounded-card border border-brick-300 bg-brick-100 p-3 text-body-sm leading-[20px] text-ink">
           {t.legal.draftNotice}
         </p>
       </header>
@@ -28,8 +28,8 @@ export async function LegalDocument({
             key={section.heading}
             className="flex flex-col gap-2 border-t border-line py-6 first:border-t-0 first:pt-0"
           >
-            <h2 className="text-[19px] leading-[26px] font-semibold text-ink">{section.heading}</h2>
-            <p className="whitespace-pre-line text-[15px] leading-[24px] text-ink-2">
+            <h2 className="text-heading leading-[26px] font-semibold text-ink">{section.heading}</h2>
+            <p className="whitespace-pre-line text-body-sm leading-[24px] text-ink-2">
               {section.body}
             </p>
           </section>

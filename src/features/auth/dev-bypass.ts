@@ -9,6 +9,9 @@ import { getEnv } from "@/lib/env";
  * open the switcher there. The page and route answer 404 while it is off.
  */
 export function devLoginEnabled(): boolean {
+  // Hard gate independent of env parsing: never in production, even if a
+  // stray DEV_LOGIN=1 lands there.
+  if (process.env.NODE_ENV === "production") return false;
   if (getEnv().DEV_LOGIN !== "1") return false;
 
   try {

@@ -185,8 +185,11 @@ export async function returnRedeemedPoints(
 }
 
 /** Defensive reversal of EARN/BONUS rows for a cancelled or voided booking.
- * Safe no-op when nothing was earned or a reversal already exists: the ledger
- * allows a single REVERSE row per user and booking. */
+ * BLOCKED (schema): RewardKind has a single REVERSE value and the unique
+ * (userId, refBookingId, kind) allows one REVERSE row, so a redeem reversal
+ * and an earn reversal collide. Interim: fold the earn reversal into the
+ * existing REVERSE row instead of skipping it. Schema spec: add
+ * REVERSE_REDEEM/REVERSE_EARN kinds (see reversalKindFor in rules.ts). */
 export async function reverseEarnBonus(
   tx: Tx,
   input: { userId: string; bookingId: string },
@@ -202,11 +205,23 @@ export async function reverseEarnBonus(
     }),
     tx.rewardLedger.findUnique({
       where: { userId_refBookingId_kind: { userId: input.userId, refBookingId: input.bookingId, kind: "REVERSE" } },
-      select: { id: true },
+      select: { id: true, points: true, reason: true },
     }),
   ]);
   const earned = (earn?.points ?? 0) + (bonus?.points ?? 0);
-  if (earned <= 0 || existing) return;
+  if (earned <= 0) return;
+  if (existing) {
+    if (!existing.reason.includes("points reversed")) {
+      await tx.rewardLedger.update({
+        where: { id: existing.id },
+        data: {
+          points: existing.points - earned,
+          reason: `${existing.reason}; points reversed`,
+        },
+      });
+    }
+    return;
+  }
 
   await tx.rewardLedger.create({
     data: {
@@ -225,7 +240,9 @@ function codeFromName(name: string): string {
     .replace(/[^a-zA-Z]/g, "")
     .toUpperCase()
     .slice(0, 6) || "SAJILO";
-  return `${prefix}-${randomToken(4).replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6)}`;
+  // ≥8 random bytes of entropy: base64url of 8 bytes, stripped to alnum.
+  const random = randomToken(8).replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  return `${prefix}-${random.slice(0, 10)}`;
 }
 
 export async function ensureReferralCode(userId: string): Promise<string> {
@@ -296,29 +313,35 @@ export async function redeemReferralCode(input: {
   if (referral.ownerUserId === input.userId) {
     throw new AppError("VALIDATION", "You cannot use your own code.", 422);
   }
-  if (referral._count.uses >= referral.maxUses) {
-    throw new AppError("CONFLICT", "That referral code is used up.", 409);
-  }
 
-  const [user, completed] = await Promise.all([
-    prisma.user.findUnique({ where: { id: input.userId }, select: { phone: true } }),
-    prisma.booking.count({ where: { customerId: input.userId, status: "COMPLETED" } }),
-  ]);
+  const user = await prisma.user.findUnique({ where: { id: input.userId }, select: { phone: true } });
   if (!user) throw new AppError("NOT_FOUND", "That account does not exist.", 404);
   if (user.phone === referral.owner.phone) {
     throw new AppError("VALIDATION", "This code belongs to your own number.", 422);
   }
-  if (completed > 0) {
-    throw new AppError("CONFLICT", "Referral codes are for new customers only.", 409);
-  }
 
+  // maxUses + new-customer rechecked inside the tx under the code row lock,
+  // so parallel redeems cannot both take the last slot.
   try {
-    await prisma.referralUse.create({
-      data: {
-        referralCodeId: referral.id,
-        refereeUserId: input.userId,
-        bonusPoints: REFERRAL_BONUS_POINTS,
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM referral_codes WHERE id = ${referral.id} FOR UPDATE`;
+      const [uses, completed] = await Promise.all([
+        tx.referralUse.count({ where: { referralCodeId: referral.id } }),
+        tx.booking.count({ where: { customerId: input.userId, status: "COMPLETED" } }),
+      ]);
+      if (uses >= referral.maxUses) {
+        throw new AppError("CONFLICT", "That referral code is used up.", 409);
+      }
+      if (completed > 0) {
+        throw new AppError("CONFLICT", "Referral codes are for new customers only.", 409);
+      }
+      await tx.referralUse.create({
+        data: {
+          referralCodeId: referral.id,
+          refereeUserId: input.userId,
+          bonusPoints: REFERRAL_BONUS_POINTS,
+        },
+      });
     });
   } catch (error) {
     if ((error as { code?: string }).code === "P2002") {

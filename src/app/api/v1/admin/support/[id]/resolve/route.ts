@@ -18,8 +18,12 @@ export async function POST(request: Request, { params }: Params) {
       return fail(422, "VALIDATION", "Add a resolution note.", parsed.error.flatten().fieldErrors);
     }
 
-    await resolveTicket({ ticketId: id, actorUserId: actor.userId, note: parsed.data.note });
-    return ok({ resolved: true });
+    const result = await resolveTicket({
+      ticketId: id,
+      actorUserId: actor.userId,
+      note: parsed.data.note,
+    });
+    return ok({ resolved: true, alreadyResolved: result.alreadyResolved });
   } catch (error) {
     return handleRouteError(error, request);
   }

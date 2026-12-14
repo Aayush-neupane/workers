@@ -18,6 +18,7 @@ export async function POST(request: Request) {
       actorUserId: actor.userId,
       actorRoles: actor.roles,
       roles: parsed.data.roles,
+      reason: parsed.data.reason,
     });
     return ok({ updated: true });
   } catch (error) {

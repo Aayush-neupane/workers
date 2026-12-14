@@ -89,7 +89,7 @@ export function CompanyMembers({
             inputMode="tel"
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -97,7 +97,7 @@ export function CompanyMembers({
           <select
             value={role}
             onChange={(event) => setRole(event.target.value as "OWNER" | "MEMBER")}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           >
             <option value="MEMBER">MEMBER</option>
             <option value="OWNER">OWNER</option>

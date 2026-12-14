@@ -136,17 +136,20 @@ export async function replyToTicket(input: {
   attachmentKey?: string;
 }): Promise<void> {
   const result = await getPrisma().$transaction(async (tx) => {
-    const ticket = await tx.supportTicket.findUnique({
-      where: { id: input.ticketId },
-      select: {
-        id: true,
-        status: true,
-        customerId: true,
-        bookingId: true,
-        customer: { select: { phone: true } },
-      },
+    // Lock first so a concurrent resolve cannot flip the status mid-reply.
+    const locked = await tx.$queryRaw<
+      { id: string; status: SupportStatus; customerId: string; bookingId: string | null }[]
+    >`
+      SELECT id, status, "customerId", "bookingId" FROM support_tickets
+      WHERE id = ${input.ticketId} FOR UPDATE
+    `;
+    const lockedRow = locked[0];
+    if (!lockedRow) throw new AppError("NOT_FOUND", "That ticket does not exist.", 404);
+    const customer = await tx.user.findUnique({
+      where: { id: lockedRow.customerId },
+      select: { phone: true },
     });
-    if (!ticket) throw new AppError("NOT_FOUND", "That ticket does not exist.", 404);
+    const ticket = { ...lockedRow, customer: { phone: customer?.phone ?? "" } };
     if (
       input.attachmentKey &&
       !isSupportAttachmentKeyFor(input.attachmentKey, ticket.customerId, ticket.id)
@@ -198,19 +201,21 @@ export async function resolveTicket(input: {
   ticketId: string;
   actorUserId: string;
   note: string;
-}): Promise<void> {
-  await getPrisma().$transaction(async (tx) => {
+}): Promise<{ alreadyResolved: boolean }> {
+  return getPrisma().$transaction(async (tx) => {
     const ticket = await tx.supportTicket.findUnique({
       where: { id: input.ticketId },
       select: { id: true, status: true },
     });
     if (!ticket) throw new AppError("NOT_FOUND", "That ticket does not exist.", 404);
-    if (ticket.status === "RESOLVED") return;
 
-    await tx.supportTicket.update({
-      where: { id: ticket.id },
+    // Only the winner of a resolve race writes the audit row.
+    const updated = await tx.supportTicket.updateMany({
+      where: { id: ticket.id, status: { not: "RESOLVED" } },
       data: { status: "RESOLVED", resolvedAt: new Date() },
     });
+    if (updated.count !== 1) return { alreadyResolved: true };
+
     await writeAudit(tx, {
       actorUserId: input.actorUserId,
       action: "SUPPORT_RESOLVE",
@@ -218,5 +223,6 @@ export async function resolveTicket(input: {
       entityId: ticket.id,
       reason: input.note,
     });
+    return { alreadyResolved: false };
   });
 }

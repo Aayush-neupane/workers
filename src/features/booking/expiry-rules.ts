@@ -3,7 +3,7 @@
  * cannot be served and the slot is already lost. Expire it so it stops
  * blocking the day and the office queue.
  */
-export const EXPIRY_WINDOW_MINUTES = 120;
+export const EXPIRY_WINDOW_MINUTES = 30;
 
 export function shouldExpireBooking(
   booking: {

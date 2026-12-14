@@ -9,6 +9,7 @@ import { serviceQuerySchema } from "@/contracts/catalog";
 import { listCategories, searchServices } from "@/features/catalog/catalog";
 import { fill } from "@/i18n/en";
 import { dict } from "@/i18n/server";
+import { getAdminSettings } from "@/features/admin/settings";
 
 export const revalidate = 300;
 
@@ -27,9 +28,10 @@ export default async function ServicesPage({ searchParams }: { searchParams: Sea
   const query = parsed.success ? (parsed.data.q ?? "") : "";
   const categorySlug = parsed.success ? parsed.data.category : undefined;
 
-  const [categories, services] = await Promise.all([
+  const [categories, services, settings] = await Promise.all([
     listCategories(),
     searchServices({ query, categorySlug }),
+    getAdminSettings(),
   ]);
 
   const activeCategory = categories.find((category) => category.slug === categorySlug);
@@ -38,7 +40,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Sea
     <div className="flex flex-col">
       <section className="border-b border-line bg-brick-100/60">
         <div className="container-page flex flex-col gap-4 py-8 md:py-12">
-          <nav aria-label="Breadcrumb" className="text-[13px] text-ink-2">
+          <nav aria-label="Breadcrumb" className="text-body-sm text-ink-2">
             <ol className="flex flex-wrap items-center gap-2">
               <li>
                 <Link href="/" className="inline-flex min-h-11 items-center px-2 -mx-2 underline underline-offset-4">
@@ -46,17 +48,19 @@ export default async function ServicesPage({ searchParams }: { searchParams: Sea
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
-              <li aria-current="page">{t.breadcrumb.services}</li>
+              <li aria-current="page" className="inline-flex min-h-11 items-center">{t.breadcrumb.services}</li>
             </ol>
           </nav>
           <div className="flex flex-col gap-2">
-            <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
-              {activeCategory ? `${activeCategory.name} in Damak` : t.catalog.title}
+            <h1 className="display-xl font-semibold text-ink">
+              {activeCategory
+                ? fill(t.catalog.categoryInCity, { name: activeCategory.name, city: settings.city.name })
+                : t.catalog.title}
             </h1>
             <p className="max-w-[52ch] text-body text-ink-2">
               {activeCategory ? activeCategory.summary : t.catalog.intro}
             </p>
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[12px] text-muted">
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-caption text-muted">
               {t.catalog.trust.map((item) => (
                 <li key={item} className="inline-flex items-center gap-1.5">
                   <svg

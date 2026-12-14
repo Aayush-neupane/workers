@@ -53,7 +53,7 @@ export function AssistantChat() {
         </div>
       ) : null}
 
-      <ol className="flex flex-col gap-3" aria-live="polite">
+      <ol className="flex flex-col gap-3">
         {turns.map((turn, index) => (
           <li
             key={`${turn.role}-${index}`}
@@ -71,7 +71,7 @@ export function AssistantChat() {
                   <Link
                     key={link.to}
                     href={link.to as never}
-                    className="min-h-9 rounded-control border border-line bg-surface px-2.5 py-1.5 text-caption font-medium text-ink underline"
+                    className="inline-flex min-h-11 items-center rounded-control border border-line bg-surface px-2.5 py-1.5 text-caption font-medium text-ink underline"
                   >
                     {link.label}
                   </Link>
@@ -81,6 +81,10 @@ export function AssistantChat() {
           </li>
         ))}
       </ol>
+
+      <div aria-live="polite" className="sr-only">
+        {[...turns].reverse().find((turn) => turn.role === "assistant")?.text ?? ""}
+      </div>
 
       <form
         className="flex items-end gap-2"

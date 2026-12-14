@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,21 +25,42 @@ export function BookingOfficeActions({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [armed, setArmed] = useState<Action | null>(null);
+  const armTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(armTimer.current), []);
+
+  function armOrRun(action: Action) {
+    if (armed !== action) {
+      setArmed(action);
+      window.clearTimeout(armTimer.current);
+      armTimer.current = window.setTimeout(() => setArmed(null), 5_000);
+      return;
+    }
+    setArmed(null);
+    window.clearTimeout(armTimer.current);
+    void run(action);
+  }
 
   async function run(action: Action) {
     setBusy(action);
     setError(null);
-    const result = await postJson<{ cancelled?: boolean; completed?: boolean }>(
-      `/api/v1/admin/bookings/${bookingId}/${action}`,
-      { reason: reason.trim() },
-    );
-    setBusy(null);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ cancelled?: boolean; completed?: boolean }>(
+        `/api/v1/admin/bookings/${bookingId}/${action}`,
+        { reason: reason.trim() },
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setReason("");
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(null);
     }
-    setReason("");
-    router.refresh();
   }
 
   return (
@@ -53,7 +74,7 @@ export function BookingOfficeActions({
           onChange={(event) => setReason(event.target.value)}
           rows={3}
           maxLength={300}
-          className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
+          className="rounded-control border border-control-line bg-surface px-3 py-2 text-body text-ink"
         />
       </label>
 
@@ -69,9 +90,9 @@ export function BookingOfficeActions({
             variant="danger"
             size="sm"
             disabled={busy !== null || reason.trim().length < 5}
-            onClick={() => void run("cancel")}
+            onClick={() => armOrRun("cancel")}
           >
-            {t.admin.cancelAction}
+            {armed === "cancel" ? `${t.admin.cancelAction} — Tap again to confirm` : t.admin.cancelAction}
           </Button>
           <p className="text-caption text-muted">{t.admin.cancelHint}</p>
         </div>
@@ -83,9 +104,9 @@ export function BookingOfficeActions({
             variant="secondary"
             size="sm"
             disabled={busy !== null || reason.trim().length < 5}
-            onClick={() => void run("no-show")}
+            onClick={() => armOrRun("no-show")}
           >
-            {t.admin.noShowAction}
+            {armed === "no-show" ? `${t.admin.noShowAction} — Tap again to confirm` : t.admin.noShowAction}
           </Button>
           <p className="text-caption text-muted">{t.admin.noShowHint}</p>
         </div>
@@ -96,9 +117,9 @@ export function BookingOfficeActions({
           <Button
             size="sm"
             disabled={busy !== null || reason.trim().length < 5}
-            onClick={() => void run("override-complete")}
+            onClick={() => armOrRun("override-complete")}
           >
-            {t.admin.overrideAction}
+            {armed === "override-complete" ? `${t.admin.overrideAction} — Tap again to confirm` : t.admin.overrideAction}
           </Button>
           <p className="text-caption text-muted">{t.admin.overrideHint}</p>
         </div>

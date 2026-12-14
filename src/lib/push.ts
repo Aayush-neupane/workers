@@ -60,46 +60,75 @@ export function vapidPublicKey(): string | null {
   return getEnv().VAPID_PUBLIC_KEY ?? null;
 }
 
+let configErrorLogged = false;
+
 /** Best-effort push. Failures never break the domain action that triggered them. */
 export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
-  if (!pushIsConfigured()) return;
-
-  const subscriptions = await getPrisma().pushSubscription.findMany({
-    where: { userId, revokedAt: null },
-    select: { id: true, endpoint: true, p256dh: true, auth: true },
-  });
-
-  for (const subscription of subscriptions) {
-    if (!isAllowedPushEndpoint(subscription.endpoint)) {
-      logger.warn("push.endpoint_rejected", { subscriptionId: subscription.id });
-      continue;
-    }
+  try {
+    let configured = false;
     try {
-      const authorization = vapidAuthorization(subscription.endpoint);
-      if (!authorization) continue;
-
-      const response = await fetch(subscription.endpoint, {
-        method: "POST",
-        signal: AbortSignal.timeout(10_000),
-        headers: {
-          TTL: "3600",
-          "Content-Encoding": "aes128gcm",
-          "Content-Type": "application/octet-stream",
-          Authorization: authorization,
-        },
-        body: new Uint8Array(encryptPushPayload(JSON.stringify(payload), subscription)),
-      });
-
-      if (response.status === 404 || response.status === 410) {
-        await getPrisma().pushSubscription.update({
-          where: { id: subscription.id },
-          data: { revokedAt: new Date() },
-        });
-      } else if (!response.ok) {
-        logger.warn("push.failed", { status: response.status });
+      configured = pushIsConfigured();
+    } catch (error) {
+      if (!configErrorLogged) {
+        configErrorLogged = true;
+        logger.warn("push.not_configured", { error });
       }
-    } catch {
-      logger.warn("push.failed", { status: 0 });
+      return;
     }
+    if (!configured) {
+      if (!configErrorLogged) {
+        configErrorLogged = true;
+        logger.warn("push.not_configured", {});
+      }
+      return;
+    }
+
+    const subscriptions = await getPrisma().pushSubscription.findMany({
+      where: { userId, revokedAt: null },
+      select: { id: true, endpoint: true, p256dh: true, auth: true },
+      take: 10,
+    });
+
+    const sendOne = async (subscription: (typeof subscriptions)[number]) => {
+      if (!isAllowedPushEndpoint(subscription.endpoint)) {
+        logger.warn("push.endpoint_rejected", { subscriptionId: subscription.id });
+        return;
+      }
+      try {
+        const authorization = vapidAuthorization(subscription.endpoint);
+        if (!authorization) return;
+
+        const response = await fetch(subscription.endpoint, {
+          method: "POST",
+          signal: AbortSignal.timeout(10_000),
+          headers: {
+            TTL: "3600",
+            "Content-Encoding": "aes128gcm",
+            "Content-Type": "application/octet-stream",
+            Authorization: authorization,
+          },
+          body: new Uint8Array(encryptPushPayload(JSON.stringify(payload), subscription)),
+        });
+        await response.body?.cancel().catch(() => undefined);
+
+        if (response.status === 404 || response.status === 410) {
+          await getPrisma().pushSubscription.update({
+            where: { id: subscription.id },
+            data: { revokedAt: new Date() },
+          });
+        } else if (!response.ok) {
+          logger.warn("push.failed", { status: response.status });
+        }
+      } catch (error) {
+        logger.warn("push.failed", { status: 0, error });
+      }
+    };
+
+    // Bounded fan-out: at most 3 sends in flight.
+    for (let i = 0; i < subscriptions.length; i += 3) {
+      await Promise.all(subscriptions.slice(i, i + 3).map(sendOne));
+    }
+  } catch (error) {
+    logger.warn("push.failed", { status: 0, error });
   }
 }

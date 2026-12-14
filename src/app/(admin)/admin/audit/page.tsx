@@ -26,6 +26,9 @@ export default async function AdminAuditPage() {
         <EmptyState title={t.admin.auditTitle} body={t.admin.auditEmpty} />
       ) : (
         <>
+          <p className="text-caption text-muted">
+            {t.admin.showingLatest.replace("{count}", String(entries.length))}
+          </p>
           <Table label={t.admin.auditTitle}>
             <thead>
               <tr>

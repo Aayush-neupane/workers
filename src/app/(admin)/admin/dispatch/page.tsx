@@ -5,7 +5,7 @@ import { AssignWorkerForm } from "@/components/admin/assign-worker-form";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { pageActor } from "@/features/admin/guard";
-import { listUnassigned } from "@/features/booking/dispatch";
+import { listUnassignedBookings } from "@/features/booking/dispatch";
 import { getPrisma } from "@/lib/db";
 import { dict } from "@/i18n/server";
 import { formatDateTime, formatSlotRange } from "@/lib/time";
@@ -19,7 +19,7 @@ export default async function DispatchPage() {
   const actor = await pageActor("bookings.assign");
   if (!actor) return <AdminForbidden title={t.admin.dispatchTitle} />;
 
-  const bookings = await listUnassigned();
+  const bookings = await listUnassignedBookings();
 
   // One query for every verified pro and their services, filtered per booking.
   const workers = await getPrisma().workerProfile.findMany({
@@ -54,8 +54,8 @@ export default async function DispatchPage() {
                     <p className="mono-label">{booking.bookingNo}</p>
                     <h2 className="font-display text-heading text-ink">{booking.service.name}</h2>
                     <p className="text-body-sm text-ink-2">
-                      {formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))} · Ward{" "}
-                      {booking.ward}
+{formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))} ·{" "}
+                      {t.booking.wardLabel} {booking.ward}
                     </p>
                     <p className="text-body-sm text-ink-2">
                       {booking.customer.name || t.worker.customerLabel} · {booking.customer.phone}

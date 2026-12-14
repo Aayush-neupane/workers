@@ -48,7 +48,8 @@ export default async function WorkerAvailabilityPage() {
     );
   }
 
-  const locked = ["UNDER_REVIEW", "VERIFIED", "SUSPENDED"].includes(profile.state);
+  // Verified pros can still edit availability; only review/suspended lock it.
+  const locked = ["UNDER_REVIEW", "SUSPENDED"].includes(profile.state);
 
   return (
     <div className="flex flex-col">

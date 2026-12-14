@@ -3,7 +3,9 @@ export function defaultWorkerLocale(
   pathname: string,
   cookie: string | undefined,
 ): "ne" | null {
-  if (cookie === "en" || cookie === "ne") return null;
+  // Self-contained (no dict import) so unit tests can load this leaf file.
+  const chosen = cookie?.trim().toLowerCase().split(/[-_]/)[0];
+  if (chosen === "en" || chosen === "ne") return null;
   if (pathname === "/worker" || pathname.startsWith("/worker/")) return "ne";
   return null;
 }

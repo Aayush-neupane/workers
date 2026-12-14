@@ -9,9 +9,13 @@ import { postJson } from "@/lib/client-api";
 export function SupportTicketActions({
   ticketId,
   resolved,
+  canReply = true,
+  canResolve = true,
 }: {
   ticketId: string;
   resolved: boolean;
+  canReply?: boolean;
+  canResolve?: boolean;
 }) {
   const t = useDict();
   const router = useRouter();
@@ -32,12 +36,17 @@ export function SupportTicketActions({
       setError(ticket.message);
       return null;
     }
-    const response = await fetch(ticket.data.uploadUrl, {
-      method: "PUT",
-      headers: { "content-type": file.type },
-      body: file,
-    });
-    if (!response.ok) {
+    try {
+      const response = await fetch(ticket.data.uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": file.type },
+        body: file,
+      });
+      if (!response.ok) {
+        setError(t.support.attachFailed);
+        return null;
+      }
+    } catch {
       setError(t.support.attachFailed);
       return null;
     }
@@ -47,43 +56,51 @@ export function SupportTicketActions({
   async function sendReply() {
     setBusy("reply");
     setError(null);
-    const attachmentKey = await upload();
-    if (file && !attachmentKey) {
+    try {
+      const attachmentKey = await upload();
+      if (file && !attachmentKey) return;
+      const result = await postJson<{ replied: boolean }>(`/api/v1/admin/support/${ticketId}/reply`, {
+        body: reply.trim(),
+        ...(attachmentKey ? { attachmentKey } : {}),
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setReply("");
+      setFile(null);
+      setFileKey((value) => value + 1);
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
       setBusy(null);
-      return;
     }
-    const result = await postJson<{ replied: boolean }>(`/api/v1/admin/support/${ticketId}/reply`, {
-      body: reply.trim(),
-      ...(attachmentKey ? { attachmentKey } : {}),
-    });
-    setBusy(null);
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-    setReply("");
-    setFile(null);
-    setFileKey((value) => value + 1);
-    router.refresh();
   }
 
   async function resolve() {
     setBusy("resolve");
     setError(null);
-    const result = await postJson<{ resolved: boolean }>(`/api/v1/admin/support/${ticketId}/resolve`, {
-      note: note.trim(),
-    });
-    setBusy(null);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ resolved: boolean }>(`/api/v1/admin/support/${ticketId}/resolve`, {
+        note: note.trim(),
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setNote("");
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(null);
     }
-    setNote("");
-    router.refresh();
   }
 
   return (
     <div className="flex flex-col gap-4">
+      {canReply ? (
       <div className="flex flex-col gap-2">
         <label className="flex flex-col gap-1">
           <span className="text-caption text-muted">{t.admin.ticketReply}</span>
@@ -93,7 +110,7 @@ export function SupportTicketActions({
             maxLength={2000}
             placeholder={t.admin.ticketReplyPlaceholder}
             onChange={(event) => setReply(event.target.value)}
-            className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
+            className="rounded-control border border-control-line bg-surface px-3 py-2 text-body text-ink"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -110,10 +127,10 @@ export function SupportTicketActions({
         <div className="flex flex-wrap gap-2">
           {t.admin.cannedReplies.map((canned, index) => (
             <button
-              key={canned}
+              key={index}
               type="button"
               onClick={() => setReply(canned)}
-              aria-label={canned}
+              aria-label={`${t.admin.ticketReply} ${index + 1}`}
               className="min-h-11 rounded-control border border-line bg-surface-2 px-2.5 text-caption text-ink-2"
             >
               {`${t.admin.ticketReply} ${index + 1}`}
@@ -124,8 +141,9 @@ export function SupportTicketActions({
           {t.admin.ticketSend}
         </Button>
       </div>
+      ) : null}
 
-      {!resolved ? (
+      {canResolve && !resolved ? (
         <div className="flex flex-col gap-2 border-t border-line pt-4">
           <label className="flex flex-col gap-1">
             <span className="text-caption text-muted">{t.admin.ticketResolveNote}</span>
@@ -133,7 +151,7 @@ export function SupportTicketActions({
               value={note}
               maxLength={300}
               onChange={(event) => setNote(event.target.value)}
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
             />
           </label>
           <Button size="sm" variant="secondary" disabled={busy !== null || note.trim().length < 5} onClick={() => void resolve()}>

@@ -9,6 +9,7 @@ import { photos } from "@/config/photos";
 import { breadcrumbJsonLd, jsonLdHtml } from "@/features/catalog/json-ld";
 import { fill } from "@/i18n/en";
 import { dict } from "@/i18n/server";
+import { appOrigin } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Contact the office",
@@ -17,10 +18,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
 };
 
-const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
-
 export default async function ContactPage() {
   const t = await dict();
+  const origin = appOrigin();
   return (
     <div className="flex flex-col">
       <script

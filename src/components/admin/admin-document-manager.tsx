@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,46 +29,55 @@ export function AdminDocumentManager({
   const [kind, setKind] = useState<(typeof KINDS)[number]>("CITIZENSHIP");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const kindId = useId();
 
   async function upload(file: File) {
     setBusy(true);
     setError(null);
-    const ticket = await postJson<{ documentId: string; uploadUrl: string }>(
-      `/api/v1/admin/workers/${workerId}/documents`,
-      { kind, contentType: file.type, sizeBytes: file.size },
-    );
-    if (!ticket.ok) {
-      setBusy(false);
-      setError(ticket.message);
-      return;
-    }
-
-    const upload = await fetch(ticket.data.uploadUrl, {
-      method: "PUT",
-      headers: { "content-type": file.type },
-      body: file,
-    });
-    setBusy(false);
-    if (!upload.ok) {
+    try {
+      const ticket = await postJson<{ documentId: string; uploadUrl: string }>(
+        `/api/v1/admin/workers/${workerId}/documents`,
+        { kind, contentType: file.type, sizeBytes: file.size },
+      );
+      if (!ticket.ok) {
+        setError(ticket.message);
+        return;
+      }
+      const upload = await fetch(ticket.data.uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": file.type },
+        body: file,
+      });
+      if (!upload.ok) {
+        setError(t.admin.documentUploadFailed);
+        return;
+      }
+      router.refresh();
+    } catch {
       setError(t.admin.documentUploadFailed);
-      return;
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   async function review(documentId: string, decision: "approve" | "reject") {
     setBusy(true);
     setError(null);
-    const result = await postJson<{ reviewed: boolean }>(
-      `/api/v1/admin/workers/${workerId}/documents/${documentId}/review`,
-      { decision },
-    );
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ reviewed: boolean }>(
+        `/api/v1/admin/workers/${workerId}/documents/${documentId}/review`,
+        { decision },
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   return (
@@ -136,7 +145,9 @@ export function AdminDocumentManager({
         <div className="flex flex-col gap-2 border-t border-line pt-3">
           <h3 className="text-body-sm font-medium text-ink">{t.admin.documentUpload}</h3>
           <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor={kindId} className="sr-only">{t.admin.documentUpload}</label>
             <select
+              id={kindId}
               value={kind}
               onChange={(event) => setKind(event.target.value as (typeof KINDS)[number])}
               className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body-sm text-ink"
@@ -147,7 +158,7 @@ export function AdminDocumentManager({
                 </option>
               ))}
             </select>
-            <label className="inline-flex min-h-11 cursor-pointer items-center rounded-control border border-control-line bg-surface-2 px-4 text-body-sm font-medium text-ink">
+            <label className="inline-flex min-h-11 cursor-pointer items-center rounded-control border border-control-line bg-surface-2 px-4 text-body-sm font-medium text-ink focus-within:ring-2 focus-within:ring-brand-700 focus-within:ring-offset-1">
               {busy ? t.worker.uploading : t.admin.documentChoose}
               <input
                 type="file"

@@ -16,18 +16,16 @@ export type AdminCustomerRow = {
 export async function listAdminCustomers(query: string, limit = 50): Promise<AdminCustomerRow[]> {
   const prisma = getPrisma();
   const q = query.trim();
+  // Phone substrings need 4+ chars and names 2+; shorter queries do not filter.
+  const searchOr = [
+    ...(q.length >= 4 ? [{ phone: { contains: q } }] : []),
+    ...(q.length >= 2 ? [{ name: { contains: q, mode: "insensitive" as const } }] : []),
+  ];
   const rows = await prisma.user.findMany({
     where: {
       isActive: true,
       roles: { some: { role: "CUSTOMER" } },
-      ...(q
-        ? {
-            OR: [
-              { phone: { contains: q } },
-              { name: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
+      ...(searchOr.length > 0 ? { OR: searchOr } : {}),
     },
     orderBy: { createdAt: "desc" },
     take: Math.min(Math.max(limit, 1), 100),

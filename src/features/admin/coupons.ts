@@ -104,16 +104,21 @@ export async function deactivateCoupon(input: {
   couponId: string;
   reason: string;
   actorUserId: string;
-}): Promise<void> {
+}): Promise<{ alreadyInactive: boolean }> {
   const prisma = getPrisma();
-  await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
     const coupon = await tx.coupon.findUnique({
       where: { id: input.couponId },
       select: { id: true, active: true },
     });
     if (!coupon) throw new AppError("NOT_FOUND", "That coupon does not exist.", 404);
-    if (!coupon.active) return;
-    await tx.coupon.update({ where: { id: coupon.id }, data: { active: false } });
+
+    const updated = await tx.coupon.updateMany({
+      where: { id: coupon.id, active: true },
+      data: { active: false },
+    });
+    if (updated.count !== 1) return { alreadyInactive: true };
+
     await writeAudit(tx, {
       actorUserId: input.actorUserId,
       action: "COUPON_DEACTIVATE",
@@ -121,6 +126,7 @@ export async function deactivateCoupon(input: {
       entityId: coupon.id,
       reason: input.reason,
     });
+    return { alreadyInactive: false };
   });
 }
 

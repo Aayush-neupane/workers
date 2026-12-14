@@ -27,6 +27,19 @@ export async function POST(request: Request) {
 
     const result = await requestOtp({ phone, purpose: parsed.data.purpose, ip: clientIp(request) });
 
+    if (!result.ok && result.code === "SEND_FAILED") {
+      return NextResponse.json(
+        { error: { code: "SEND_FAILED", message: "Could not send the code. Try again shortly." } },
+        {
+          status: 503,
+          headers: {
+            "cache-control": "no-store",
+            "retry-after": String(Math.ceil(result.retryAfterMs / 1000)),
+          },
+        },
+      );
+    }
+
     if (!result.ok) {
       return NextResponse.json(
         { error: { code: "RATE_LIMITED", message: "Too many codes. Try again shortly." } },

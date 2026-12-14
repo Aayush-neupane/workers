@@ -12,15 +12,16 @@ import { dict } from "@/i18n/server";
 export const metadata: Metadata = { title: "Customers", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Search = Promise<{ q?: string }>;
+type Search = Promise<{ q?: string | string[] }>;
 
 export default async function AdminCustomersPage({ searchParams }: { searchParams: Search }) {
   const t = await dict();
   const actor = await pageActor("customers.view");
   if (!actor) return <AdminForbidden title={t.admin.customersTitle} />;
 
-  const { q } = await searchParams;
-  const customers = await listAdminCustomers(q ?? "");
+  const { q: qParam } = await searchParams;
+  const q = (Array.isArray(qParam) ? (qParam[0] ?? "") : (qParam ?? "")).slice(0, 100);
+  const customers = await listAdminCustomers(q);
 
   return (
     <div className="flex flex-col gap-6">
@@ -34,9 +35,9 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
           id="customer-search"
           type="search"
           name="q"
-          defaultValue={q ?? ""}
+          defaultValue={q}
           placeholder={t.admin.customersSearch}
-          className="min-h-11 min-w-0 flex-1 rounded-control border border-control-line bg-surface px-3 text-body-sm text-ink placeholder:text-muted"
+          className="min-h-11 min-w-0 flex-1 rounded-control border border-control-line bg-surface px-3 text-body text-ink placeholder:text-muted"
         />
         <button
           type="submit"
@@ -50,6 +51,9 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
         <EmptyState title={t.admin.customersTitle} body={t.admin.customersEmpty} />
       ) : (
         <>
+          <p className="text-caption text-muted">
+            {t.admin.showingLatest.replace("{count}", String(customers.length))}
+          </p>
           <Table label={t.admin.customersTitle}>
             <thead>
               <tr>
@@ -100,12 +104,15 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
                       {customer.name || customer.phone}
                     </span>
                     {customer.openTickets > 0 ? (
-                      <Badge tone="accent">{customer.openTickets} open</Badge>
+                      <Badge tone="accent">
+                        {customer.openTickets} {t.admin.filterOpen.toLowerCase()}
+                      </Badge>
                     ) : null}
                   </span>
                   <span className="font-mono text-body-sm text-ink-2">{customer.phone}</span>
                   <span className="text-caption text-muted">
-                    {customer.completed}/{customer.bookings} finished · {customer.points} pts
+{customer.completed}/{customer.bookings} {t.bookings.completedLabel} ·{" "}
+                    {t.bookings.pointsShort.replace("{count}", String(customer.points))}
                   </span>
                 </Link>
               </li>

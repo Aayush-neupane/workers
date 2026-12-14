@@ -8,6 +8,7 @@ import { brand } from "@/config/brand";
 import { photos } from "@/config/photos";
 import { breadcrumbJsonLd, jsonLdHtml } from "@/features/catalog/json-ld";
 import { dict } from "@/i18n/server";
+import { appOrigin } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "For pros",
@@ -16,10 +17,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/for-pros" },
 };
 
-const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
-
 export default async function ForProsPage() {
   const t = await dict();
+  const origin = appOrigin();
   return (
     <div className="flex flex-col">
       <script

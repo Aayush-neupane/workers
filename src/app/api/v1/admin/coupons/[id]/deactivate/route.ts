@@ -16,8 +16,12 @@ export async function POST(request: Request, { params }: Params) {
     if (!parsed.success) {
       return fail(422, "VALIDATION", "Give a reason.", parsed.error.flatten().fieldErrors);
     }
-    await deactivateCoupon({ couponId: id, reason: parsed.data.reason, actorUserId: actor.userId });
-    return ok({ deactivated: true });
+    const result = await deactivateCoupon({
+      couponId: id,
+      reason: parsed.data.reason,
+      actorUserId: actor.userId,
+    });
+    return ok({ deactivated: !result.alreadyInactive, alreadyInactive: result.alreadyInactive });
   } catch (error) {
     return handleRouteError(error, request);
   }

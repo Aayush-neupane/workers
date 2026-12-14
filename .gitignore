@@ -19,8 +19,6 @@ dist-ssr/
 
 # untracked by project decision (kept locally, not on GitHub)
 docs/
-tests/
-.env.example
 *.md
 
 # tests and tooling

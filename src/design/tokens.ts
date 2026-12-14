@@ -7,6 +7,9 @@
  * component.
  */
 
+const brand700Const = "#15613F" as const;
+const brick500Const = "#D99A2B" as const;
+
 export const tokens = {
   color: {
     paper: "#F7F4ED",
@@ -19,18 +22,18 @@ export const tokens = {
     lineStrong: "#CFC5B2",
     controlLine: "#B4A996",
     brand900: "#0B1F16",
-    brand700: "#15613F",
-    brick500: "#D99A2B",
+    brand700: brand700Const,
+    brick500: brick500Const,
     brick600: "#A8761A",
     brick300: "#F2C76A",
     brick100: "#FBEECB",
-    success: "#15613F",
+    success: brand700Const,
     success100: "#E3F0E5",
     danger: "#A3271F",
     danger100: "#FBE7E3",
     info: "#3F4A42",
     info100: "#EAE4D5",
-    gold: "#D99A2B",
+    gold: brick500Const,
     white: "#FFFFFF",
   },
   space: {

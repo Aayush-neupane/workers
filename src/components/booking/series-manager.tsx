@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -14,19 +14,45 @@ export function SeriesManager({ series }: { series: SeriesView[] }) {
   const t = useDict();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [armed, setArmed] = useState<string | null>(null);
+  const armTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(armTimer.current), []);
+
+  function armOrCancel(id: string) {
+    if (armed !== id) {
+      setArmed(id);
+      window.clearTimeout(armTimer.current);
+      armTimer.current = window.setTimeout(() => setArmed(null), 5_000);
+      return;
+    }
+    setArmed(null);
+    window.clearTimeout(armTimer.current);
+    void cancel(id);
+  }
 
   async function cancel(id: string) {
     setBusy(id);
-    const result = await postJson<{ cancelled: boolean }>(`/api/v1/series/${id}/cancel`, {});
-    setBusy(null);
-    if (result.ok) router.refresh();
+    setError(null);
+    try {
+      const result = await postJson<{ cancelled: boolean }>(`/api/v1/series/${id}/cancel`, {});
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(null);
+    }
   }
 
   if (series.length === 0) return null;
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-display text-[22px] font-semibold text-ink">{t.booking.repeatTitle}</h2>
+      <h2 className="font-display text-title font-semibold text-ink">{t.booking.repeatTitle}</h2>
       {series.every((row) => row.status !== "ACTIVE") ? (
         <EmptyState title={t.booking.repeatTitle} body={t.booking.repeatNone} />
       ) : (
@@ -37,7 +63,7 @@ export function SeriesManager({ series }: { series: SeriesView[] }) {
               <li key={row.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div className="flex min-w-0 flex-col">
-                    <p className="font-display text-[18px] font-semibold text-ink">{row.serviceName}</p>
+                    <p className="font-display text-heading font-semibold text-ink">{row.serviceName}</p>
                     <p className="text-body-sm text-ink-2">
                       {row.intervalWeeks === 1
                         ? `${t.booking.repeatEvery} ${row.weekday}`
@@ -60,9 +86,9 @@ export function SeriesManager({ series }: { series: SeriesView[] }) {
                       size="sm"
                       variant="secondary"
                       disabled={busy === row.id}
-                      onClick={() => void cancel(row.id)}
+                      onClick={() => armOrCancel(row.id)}
                     >
-                      {t.booking.repeatCancel}
+                      {armed === row.id ? `${t.booking.repeatCancel} — Tap again to confirm` : t.booking.repeatCancel}
                     </Button>
                   </div>
                 </Card>
@@ -70,6 +96,7 @@ export function SeriesManager({ series }: { series: SeriesView[] }) {
             ))}
         </ul>
       )}
+      {error ? <p role="alert" className="text-body-sm text-danger">{error}</p> : null}
     </section>
   );
 }

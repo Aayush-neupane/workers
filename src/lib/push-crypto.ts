@@ -7,11 +7,20 @@ const PUSH_HOSTS = [
   "web.push.apple.com",
 ];
 
+/** Payload did not fit the single aes128gcm record this writer emits. */
+export class PushPayloadTooLargeError extends Error {
+  constructor() {
+    super("Push payload exceeds one encrypted record (4096 bytes).");
+    this.name = "PushPayloadTooLargeError";
+  }
+}
+
 /** Only real push services; otherwise a saved endpoint is an SSRF target. */
 export function isAllowedPushEndpoint(endpoint: string): boolean {
   try {
     const url = new URL(endpoint);
     if (url.protocol !== "https:") return false;
+    if (url.port !== "" && url.port !== "443") return false;
     const host = url.hostname.toLowerCase();
     return (
       PUSH_HOSTS.includes(host) ||
@@ -35,6 +44,11 @@ export function encryptPushPayload(
   payload: string,
   subscription: { p256dh: string; auth: string },
 ): Buffer {
+  // One record holds 4096 bytes on the wire: payload + 1 padding byte + the
+  // 16-byte GCM tag must fit, or the single-record format breaks.
+  if (Buffer.byteLength(payload, "utf8") + 1 + 16 > 4096) {
+    throw new PushPayloadTooLargeError();
+  }
   const uaPublic = Buffer.from(subscription.p256dh, "base64url");
   const authSecret = Buffer.from(subscription.auth, "base64url");
 

@@ -21,16 +21,16 @@ export async function RewardsPanel({
     <>
       <div className="rounded-card bg-brand-900 p-5 text-white">
         <p className="mono-label text-brick-300">{t.portal.loyalty}</p>
-        <p className="mt-1 font-display text-[42px] leading-none font-semibold text-white">
+        <p className="mt-1 font-display text-display-xl leading-none font-semibold text-white">
           {balance}
-          <span className="ml-1 text-[18px] font-medium text-white/70">{t.rewards.points}</span>
+          <span className="ml-1 text-heading font-medium text-white/70">{t.rewards.points}</span>
         </p>
         <p className="mt-2 text-body-sm text-white/70">{t.rewards.earnNote}</p>
       </div>
 
       {referral ? (
         <Card className="flex flex-col gap-3 p-4">
-          <h3 className="font-display text-[18px] font-semibold text-ink">
+          <h3 className="font-display text-heading font-semibold text-ink">
             {t.rewards.referralTitle}
           </h3>
           <p className="text-body-sm text-ink-2">{t.rewards.referralIntro}</p>
@@ -39,7 +39,7 @@ export async function RewardsPanel({
             <ul className="flex flex-col divide-y divide-line">
               {referral.uses.map((use) => (
                 <li
-                  key={use.createdAt}
+                  key={`${use.refereeName}-${use.createdAt}-${use.rewarded ? "r" : "p"}`}
                   className="flex items-center justify-between gap-3 py-2 text-body-sm"
                 >
                   <span className="text-ink-2">{use.refereeName}</span>
@@ -54,7 +54,7 @@ export async function RewardsPanel({
       ) : null}
 
       <Card className="flex flex-col gap-2 p-4">
-        <h3 className="font-display text-[18px] font-semibold text-ink">
+        <h3 className="font-display text-heading font-semibold text-ink">
           {t.rewards.historyTitle}
         </h3>
         <p className="text-caption text-muted">{t.rewards.earnNote}</p>

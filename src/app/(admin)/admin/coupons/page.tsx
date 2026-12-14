@@ -10,10 +10,9 @@ export const metadata: Metadata = { title: "Coupons", robots: { index: false, fo
 export const dynamic = "force-dynamic";
 
 export default async function AdminCouponsPage() {
-  const actor = await pageActor("coupons.manage");
-  if (!actor) return <AdminForbidden title="Coupons" />;
-
   const t = await dict();
+  const actor = await pageActor("coupons.manage");
+  if (!actor) return <AdminForbidden title={t.admin.couponTitle} />;
   const coupons = await listCoupons();
 
   return (

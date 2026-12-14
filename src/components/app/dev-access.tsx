@@ -25,7 +25,7 @@ export async function DevAccess() {
             {t.dev.quickTitle}
           </h2>
         </div>
-        <span className="rounded-pill border border-line-strong bg-surface px-2.5 py-1 text-[11px] font-medium text-muted">
+        <span className="rounded-pill border border-line-strong bg-surface px-2.5 py-1 text-caption font-medium text-muted">
           Local only
         </span>
       </div>

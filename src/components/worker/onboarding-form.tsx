@@ -30,6 +30,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [showAccountNo, setShowAccountNo] = useState(false);
 
   const locked =
     profile.state === "UNDER_REVIEW" || profile.state === "VERIFIED" || profile.state === "SUSPENDED";
@@ -38,62 +39,71 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
     setBusy(true);
     setError(null);
     setSaved(false);
-
-    const result = await patchJson<{ updated: boolean }>("/api/v1/worker/profile", {
-      displayName: displayName.trim(),
-      payoutMethod,
-      payoutAccountName: accountName.trim(),
-      ...(accountNo.trim() ? { payoutAccountNo: accountNo.trim() } : {}),
-    });
-
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await patchJson<{ updated: boolean }>("/api/v1/worker/profile", {
+        displayName: displayName.trim(),
+        payoutMethod,
+        payoutAccountName: accountName.trim(),
+        ...(accountNo.trim() ? { payoutAccountNo: accountNo.trim() } : {}),
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setSaved(true);
+      setAccountNo("");
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
     }
-    setSaved(true);
-    setAccountNo("");
-    router.refresh();
   }
 
   async function upload(file: File) {
     setBusy(true);
     setError(null);
-
-    const ticket = await postJson<{ documentId: string; uploadUrl: string }>(
-      "/api/v1/worker/documents",
-      { kind, contentType: file.type, sizeBytes: file.size },
-    );
-    if (!ticket.ok) {
-      setBusy(false);
-      setError(ticket.message);
-      return;
-    }
-
-    const upload = await fetch(ticket.data.uploadUrl, {
-      method: "PUT",
-      headers: { "content-type": file.type },
-      body: file,
-    });
-
-    setBusy(false);
-    if (!upload.ok) {
+    try {
+      const ticket = await postJson<{ documentId: string; uploadUrl: string }>(
+        "/api/v1/worker/documents",
+        { kind, contentType: file.type, sizeBytes: file.size },
+      );
+      if (!ticket.ok) {
+        setError(ticket.message);
+        return;
+      }
+      const upload = await fetch(ticket.data.uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": file.type },
+        body: file,
+      });
+      if (!upload.ok) {
+        setError(t.worker.uploadFailed);
+        return;
+      }
+      router.refresh();
+    } catch {
       setError(t.worker.uploadFailed);
-      return;
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   async function submit() {
     setBusy(true);
     setError(null);
-    const result = await postJson<{ submitted: boolean }>("/api/v1/worker/verification/submit", {});
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ submitted: boolean }>("/api/v1/worker/verification/submit", {});
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   return (
@@ -144,7 +154,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
             maxLength={40}
             disabled={locked}
             onChange={(event) => setDisplayName(event.target.value)}
-            className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
 
@@ -155,7 +165,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
             value={payoutMethod}
             disabled={locked}
             onChange={(event) => setPayoutMethod(event.target.value)}
-            className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           >
             {PAYOUT_METHODS.map((method) => (
               <option key={method.value} value={method.value}>
@@ -170,7 +180,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
             value={accountName}
             disabled={locked}
             onChange={(event) => setAccountName(event.target.value)}
-            className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -179,13 +189,18 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
             {profile.payoutAccountNoMasked ? ` · ${profile.payoutAccountNoMasked}` : ""}
           </span>
           <input
+            type={showAccountNo ? "text" : "password"}
+            autoComplete="off"
             value={accountNo}
             inputMode="numeric"
             placeholder={profile.payoutAccountNoMasked ?? ""}
             disabled={locked}
             onChange={(event) => setAccountNo(event.target.value)}
-            className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
+          <button type="button" aria-pressed={showAccountNo} onClick={() => setShowAccountNo((v) => !v)} className="min-h-11 self-start text-body-sm text-ink-2 underline underline-offset-4">
+            {showAccountNo ? "Hide" : "Show"}
+          </button>
         </label>
 
         {error ? (
@@ -232,7 +247,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
             value={kind}
             disabled={locked}
             onChange={(event) => setKind(event.target.value as typeof kind)}
-            className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           >
             {DOCUMENT_KINDS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -242,7 +257,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
           </select>
         </label>
 
-        <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-control border border-dashed border-control-line px-4 text-body-sm text-ink-2">
+        <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-control border border-dashed border-control-line px-4 text-body-sm text-ink-2 focus-within:ring-2 focus-within:ring-brand-700 focus-within:ring-offset-1">
           {busy ? t.worker.uploading : t.worker.chooseFile}
           <input
             type="file"

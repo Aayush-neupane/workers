@@ -2,7 +2,11 @@ import "server-only";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { limiter } from "@/lib/rate-limit";
+import { createLogger } from "@/lib/logger";
 import { notifyUser } from "@/features/notifications/notifications";
+import { ACTIVE_STATUSES } from "./state";
+
+const logger = createLogger();
 
 export type BookingMessageView = {
   id: string;
@@ -26,6 +30,7 @@ async function authorize(bookingId: string, viewer: Viewer) {
       id: true,
       bookingNo: true,
       customerId: true,
+      status: true,
       worker: { select: { id: true, displayName: true, user: { select: { id: true } } } },
       customer: { select: { id: true, name: true } },
       service: { select: { name: true } },
@@ -47,12 +52,15 @@ export async function listMessages(bookingId: string, viewer: Viewer): Promise<B
   names.set(booking.customerId, booking.customer.name || "Customer");
   if (booking.worker) names.set(booking.worker.user.id, booking.worker.displayName);
 
-  const rows = await getPrisma().bookingMessage.findMany({
-    where: { bookingId },
-    orderBy: { createdAt: "asc" },
-    take: 100,
-    select: { id: true, body: true, senderId: true, createdAt: true, sender: { select: { name: true } } },
-  });
+  // Latest 100, then flipped back to chronological for display.
+  const rows = (
+    await getPrisma().bookingMessage.findMany({
+      where: { bookingId },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: { id: true, body: true, senderId: true, createdAt: true, sender: { select: { name: true } } },
+    })
+  ).reverse();
 
   const staffIds = rows.map((row) => row.senderId).filter((id) => !names.has(id));
   if (staffIds.length > 0) {
@@ -90,6 +98,10 @@ export async function postMessage(input: {
   }
 
   const { booking, workerUserId } = await authorize(input.bookingId, input.viewer);
+  // Posting is limited to live or disputed jobs; reads stay open always.
+  if (!ACTIVE_STATUSES.includes(booking.status) && booking.status !== "DISPUTED") {
+    throw new AppError("CONFLICT", "Messages are closed for this booking.", 409);
+  }
   const prisma = getPrisma();
 
   const message = await prisma.bookingMessage.create({
@@ -102,19 +114,23 @@ export async function postMessage(input: {
   if (workerUserId && workerUserId !== input.viewer.userId) recipients.add(workerUserId);
 
   for (const userId of recipients) {
-    const roles = await prisma.userRole.findMany({
-      where: { userId },
-      select: { role: true },
-    });
-    const isWorker = roles.some((row) => row.role === "WORKER");
-    await notifyUser({
-      userId,
-      type: "booking_message",
-      title: `New message about ${booking.bookingNo}`,
-      body: text.length > 120 ? `${text.slice(0, 120)}…` : text,
-      href: isWorker ? "/worker/jobs" : `/bookings/${booking.id}`,
-      bookingId: booking.id,
-    });
+    // Link target follows the recipient's relationship to this booking, not
+    // any global role they may also hold.
+    const href = userId === workerUserId ? "/worker/jobs" : `/bookings/${booking.id}`;
+    try {
+      await notifyUser({
+        userId,
+        type: "booking_message",
+        title: `New message about ${booking.bookingNo}`,
+        body: text.length > 120 ? `${text.slice(0, 120)}…` : text,
+        href,
+        bookingId: booking.id,
+      });
+    } catch (error) {
+      // The message is already stored; a failed ping must not 500 the post
+      // (a retry would duplicate the message).
+      logger.warn("message.notify_failed", { bookingId: booking.id, error });
+    }
   }
 
   return { id: message.id };

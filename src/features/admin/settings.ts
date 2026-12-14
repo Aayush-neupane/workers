@@ -112,7 +112,25 @@ export async function updateAdminSettings(
       entityType: "setting",
       entityId: "platform",
       reason: input.reason,
-      metadata: { fields: Object.keys(input).filter((key) => key !== "reason") },
+      metadata: {
+        fields: Object.keys(input).filter((key) => key !== "reason"),
+        from: {
+          commissionBps: current.commissionBps,
+          quoteThresholdPaisa: current.quoteThresholdPaisa,
+          featureFlags: current.featureFlags,
+          wards: current.wards,
+        },
+        to: {
+          ...(input.commissionBps !== undefined ? { commissionBps: input.commissionBps } : {}),
+          ...(input.quoteThresholdPaisa !== undefined
+            ? { quoteThresholdPaisa: input.quoteThresholdPaisa }
+            : {}),
+          ...(input.featureFlags !== undefined ? { featureFlags: input.featureFlags } : {}),
+          ...(input.coverage !== undefined
+            ? { wards: [...new Set(input.coverage.wards)].sort((a, b) => a - b) }
+            : {}),
+        },
+      },
     });
   });
 }

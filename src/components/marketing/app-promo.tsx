@@ -24,10 +24,10 @@ export async function AppPromo() {
               className="size-12 shrink-0 rounded-[14px] shadow-sm md:size-14"
             />
             <div className="flex flex-col gap-1.5">
-              <h2 className="max-w-[28ch] text-[24px] leading-[1.15] font-semibold tracking-[-0.03em] text-ink md:text-[30px]">
+              <h2 className="max-w-[28ch] text-title leading-[1.15] font-semibold tracking-[-0.03em] text-ink md:text-display-lg">
                 {t.home.app.title}
               </h2>
-              <p className="max-w-[52ch] text-[14px] leading-[22px] text-ink-2">
+              <p className="max-w-[52ch] text-body-sm leading-[22px] text-ink-2">
                 {t.home.app.body}
               </p>
             </div>
@@ -35,7 +35,7 @@ export async function AppPromo() {
 
           <div className="flex flex-col gap-2 md:items-end">
             <StoreBadges t={t} />
-            <p className="text-[12px] text-muted">
+            <p className="text-caption text-muted">
               {t.home.app.note}{" "}
               <Link href="/contact" className="font-medium text-brick-600 underline underline-offset-4">
                 {t.home.app.updates}

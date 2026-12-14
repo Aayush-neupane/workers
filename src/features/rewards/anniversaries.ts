@@ -16,11 +16,21 @@ export async function processAnniversaries(now = new Date()): Promise<{ sent: nu
   const prisma = getPrisma();
   let sent = 0;
 
+  // The 1-year window is pushed into the query and the batch is bounded.
+  // (True per-customer dedupe needs Notification.dedupeKey — schema agent.)
   const firsts = await prisma.booking.groupBy({
     by: ["customerId"],
-    where: { status: "COMPLETED", completedAt: { not: null } },
+    where: {
+      status: "COMPLETED",
+      completedAt: {
+        gte: new Date(now.getTime() - YEAR_MS - WINDOW_MS),
+        lte: new Date(now.getTime() - YEAR_MS + WINDOW_MS),
+      },
+    },
     _min: { completedAt: true },
     _count: { _all: true },
+    orderBy: { customerId: "asc" },
+    take: 500,
   });
 
   for (const row of firsts) {
@@ -46,6 +56,7 @@ export async function processAnniversaries(now = new Date()): Promise<{ sent: nu
         title: "One year with Sajilo DMK",
         body: `A year since your first finished job — ${row._count._all} jobs done. Thank you for trusting Damak pros.`,
         href: "/receipts",
+        dedupeKey: `anniversary:${row.customerId}:${now.getFullYear()}`,
       });
       sent += 1;
     } catch (error) {

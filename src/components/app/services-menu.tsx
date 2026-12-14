@@ -9,6 +9,7 @@ type Category = { slug: string; name: string };
 /** Thumbtack-style "Explore" menu: six categories under the Services link. */
 export function ServicesMenu({ categories }: { categories: Category[] }) {
   const [open, setOpen] = useState(false);
+  const [focusWithin, setFocusWithin] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -34,9 +35,15 @@ export function ServicesMenu({ categories }: { categories: Category[] }) {
       ref={menuRef}
       className="relative hidden md:block"
       onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      onMouseLeave={() => {
+        if (!focusWithin) setOpen(false);
+      }}
+      onFocus={() => setFocusWithin(true)}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
+        if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+          setFocusWithin(false);
+          setOpen(false);
+        }
       }}
     >
       <button
@@ -44,7 +51,7 @@ export function ServicesMenu({ categories }: { categories: Category[] }) {
         aria-expanded={open}
         aria-controls="services-menu"
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-[15px] font-medium text-ink-2 transition-colors duration-[var(--motion-fast)] hover:text-ink"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-body-sm font-medium text-ink-2 transition-colors duration-[var(--motion-fast)] hover:text-ink"
       >
         Services
         <svg
@@ -74,7 +81,7 @@ export function ServicesMenu({ categories }: { categories: Category[] }) {
                     href={`/services?category=${category.slug}` as never}
                     prefetch={false}
                     onClick={() => setOpen(false)}
-                    className="flex min-h-12 items-center gap-3 rounded-control px-3 text-[15px] font-medium text-ink transition-colors hover:bg-brick-100"
+                    className="flex min-h-12 items-center gap-3 rounded-control px-3 text-body-sm font-medium text-ink transition-colors hover:bg-brick-100"
                   >
                     <span className="flex size-9 items-center justify-center rounded-full bg-brick-100 text-brick-600">
                       <CategoryIcon slug={category.slug} />
@@ -89,7 +96,7 @@ export function ServicesMenu({ categories }: { categories: Category[] }) {
                 href="/services"
                 prefetch={false}
                 onClick={() => setOpen(false)}
-                className="flex min-h-11 items-center gap-1.5 px-3 text-[14px] font-medium text-brick-600"
+                className="flex min-h-11 items-center gap-1.5 px-3 text-body-sm font-medium text-brick-600"
               >
                 All services and prices
                 <svg

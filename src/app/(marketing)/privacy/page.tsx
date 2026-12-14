@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { LegalDocument } from "@/components/legal/legal-document";
 import { dict } from "@/i18n/server";
 
-export const metadata: Metadata = { title: "Privacy policy" };
+export const metadata: Metadata = {
+  title: "Privacy policy",
+  alternates: { canonical: "/privacy" },
+  openGraph: { url: "/privacy", title: "Privacy policy" },
+};
 
 export default async function PrivacyPage() {
   const t = await dict();

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
-import { formatNpr } from "@/lib/money";
+import { formatNpr, paisaToRupees, parseRupeesToPaisa } from "@/lib/money";
 import type { CouponView } from "@/features/admin/coupons";
 import { formatDateTime } from "@/lib/time";
 
@@ -19,23 +19,42 @@ export function CouponManager({ initial }: { initial: CouponView[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const maxUsesValue = /^\d+$/.test(maxUses.trim()) ? Number(maxUses.trim()) : null;
+  const maxUsesOk = maxUsesValue !== null && maxUsesValue >= 1 && maxUsesValue <= 10000;
+
   async function create() {
-    setBusy(true);
-    setError(null);
-    const result = await postJson<{ id: string }>("/api/v1/admin/coupons", {
-      code: code.trim(),
-      amountRupees: amount.trim(),
-      maxUses: Number(maxUses),
-      reason: "Festival coupon issued from the console",
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
+    let amountPaisa: number;
+    try {
+      amountPaisa = parseRupeesToPaisa(amount);
+    } catch (parseError) {
+      setError(parseError instanceof Error ? parseError.message : t.admin.couponAmount);
       return;
     }
-    setCode("");
-    setAmount("");
-    router.refresh();
+    if (amountPaisa <= 0 || !maxUsesOk) {
+      setError("Check the fields and try again.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await postJson<{ id: string }>("/api/v1/admin/coupons", {
+        code: code.trim(),
+        amountRupees: paisaToRupees(amountPaisa),
+        maxUses: maxUsesValue,
+        reason: "Festival coupon issued from the console",
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setCode("");
+      setAmount("");
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function deactivate(id: string) {
@@ -64,7 +83,7 @@ export function CouponManager({ initial }: { initial: CouponView[] }) {
               onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
               maxLength={12}
               placeholder="TIHAR200"
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 font-mono text-[16px] tracking-[0.1em] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 font-mono text-body tracking-[0.1em] text-ink"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -74,7 +93,7 @@ export function CouponManager({ initial }: { initial: CouponView[] }) {
               inputMode="decimal"
               onChange={(event) => setAmount(event.target.value)}
               placeholder="200"
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -83,7 +102,7 @@ export function CouponManager({ initial }: { initial: CouponView[] }) {
               value={maxUses}
               inputMode="numeric"
               onChange={(event) => setMaxUses(event.target.value.replace(/\D/g, ""))}
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
             />
           </label>
         </div>
@@ -93,7 +112,7 @@ export function CouponManager({ initial }: { initial: CouponView[] }) {
           </p>
         ) : null}
         <div>
-          <Button size="sm" disabled={busy || code.trim().length < 4 || amount.trim().length === 0} onClick={() => void create()}>
+          <Button size="sm" disabled={busy || code.trim().length < 4 || amount.trim().length === 0 || !maxUsesOk} onClick={() => void create()}>
             {t.admin.couponCreateAction}
           </Button>
         </div>

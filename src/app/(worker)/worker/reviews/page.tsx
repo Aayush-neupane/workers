@@ -44,7 +44,10 @@ export default async function WorkerReviewsPage() {
         title={t.worker.reviewsTitle}
         body={
           profile.ratingCount > 0 && profile.ratingAvg != null
-            ? `★ ${profile.ratingAvg.toFixed(1)} · ${profile.ratingCount} reviews`
+            ? `★ ${profile.ratingAvg.toFixed(1)} · ${t.worker.ratingCount.replace(
+                "{count}",
+                String(profile.ratingCount),
+              )}`
             : t.worker.reviewsEmpty
         }
       />
@@ -52,11 +55,15 @@ export default async function WorkerReviewsPage() {
         {reviews.length === 0 ? (
           <EmptyState title={t.worker.reviewsTitle} body={t.worker.reviewsEmpty} />
         ) : (
-          <ul className="flex flex-col gap-3">
+          <>
+            <p className="text-caption text-muted">
+              {t.admin.showingLatest.replace("{count}", String(reviews.length))}
+            </p>
+            <ul className="flex flex-col gap-3">
             {reviews.map((review) => (
               <li key={review.id}>
                 <Card className="flex flex-col gap-1">
-                  <p className="text-[22px] text-gold" aria-label={`${review.rating} / 5`}>
+                  <p role="img" className="text-title text-gold" aria-label={`${review.rating} / 5`}>
                     {"★".repeat(review.rating)}
                     <span className="text-line">{"★".repeat(5 - review.rating)}</span>
                   </p>
@@ -75,7 +82,11 @@ export default async function WorkerReviewsPage() {
                         >
                           <Image
                             src={photo.url}
-                            alt=""
+                            alt={
+                              review.text
+                                ? `${review.serviceName}: ${review.text}`
+                                : review.serviceName
+                            }
                             fill
                             sizes="30vw"
                             className="object-cover"
@@ -92,6 +103,7 @@ export default async function WorkerReviewsPage() {
               </li>
             ))}
           </ul>
+          </>
         )}
       </div>
     </div>

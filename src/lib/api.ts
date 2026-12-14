@@ -2,11 +2,48 @@ import { NextResponse } from "next/server";
 import { AppError, isAppError } from "@/lib/errors";
 import { createLogger } from "@/lib/logger";
 
-/** Parses a JSON body, turning malformed input into a 400 rather than a 500. */
-export async function readJson(request: Request): Promise<unknown> {
+export const MAX_JSON_BODY_BYTES = 1024 * 1024;
+
+/**
+ * Parses a JSON body, turning malformed input into a 400 rather than a 500.
+ * The body is streamed with a byte cap (default 1 MB): an oversized body
+ * is rejected with 413 before any parsing happens.
+ */
+export async function readJson(
+  request: Request,
+  maxBytes: number = MAX_JSON_BODY_BYTES,
+): Promise<unknown> {
+  const tooLarge = () => new AppError("VALIDATION", "Request body is too large.", 413);
   try {
-    return await request.json();
-  } catch {
+    let text: string;
+    if (request.body) {
+      const reader = request.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          throw tooLarge();
+        }
+        chunks.push(value);
+      }
+      const bytes = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      text = new TextDecoder().decode(bytes);
+    } else {
+      text = await request.text();
+      if (new TextEncoder().encode(text).byteLength > maxBytes) throw tooLarge();
+    }
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    if (error instanceof AppError) throw error;
     throw new AppError("VALIDATION", "Send a valid JSON body.", 400);
   }
 }
@@ -15,10 +52,17 @@ export function requestIdOf(request: Request): string | undefined {
   return request.headers.get("x-request-id") ?? undefined;
 }
 
-/** First hop of X-Forwarded-For; nginx sets it. Used only for hashed limits. */
+/**
+ * Last hop of X-Forwarded-For, falling back to x-real-ip. nginx appends the
+ * real client address last ($proxy_add_x_forwarded_for), so earlier hops
+ * are client-controlled and must not be trusted for hashed limits.
+ */
 export function clientIp(request: Request): string | null {
   const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() ?? null;
+  if (forwarded) {
+    const hops = forwarded.split(",").map((hop) => hop.trim()).filter(Boolean);
+    if (hops.length > 0) return hops[hops.length - 1] ?? null;
+  }
   return request.headers.get("x-real-ip");
 }
 
@@ -34,20 +78,22 @@ export function appOrigin(): string {
 }
 
 /**
- * CSRF defence for cookie-authenticated mutations: if the browser sends an
- * Origin, it must be ours. Requests without Origin (curl, server-to-server)
- * still need a valid session, and SameSite=Lax applies in browsers.
+ * CSRF defence for cookie-authenticated mutations: the browser's Origin
+ * must be our configured origin. The request Host / X-Forwarded-Host is
+ * never trusted as the expected origin. Requests without an Origin are
+ * allowed only with an Authorization bearer header (mobile / API clients,
+ * which are not ambient-cookie CSRF targets).
  */
 export function assertSameOrigin(request: Request): void {
   const origin = request.headers.get("origin");
-  if (!origin) return;
+  if (!origin) {
+    const authorization = request.headers.get("authorization") ?? "";
+    if (/^Bearer\s+\S+/i.test(authorization)) return;
+    throw new AppError("FORBIDDEN", "Cross-origin request rejected.", 403);
+  }
 
-  // Also accept the host the request actually arrived on. The dev server is
-  // reachable as both localhost and 127.0.0.1; a proxy may add another name.
-  const allowed = new Set([appOrigin(), new URL(appOrigin()).origin, new URL(request.url).origin]);
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (host) allowed.add(`${new URL(appOrigin()).protocol}//${host}`);
-  if (!allowed.has(origin)) {
+  const expected = new URL(appOrigin()).origin;
+  if (origin !== expected) {
     throw new AppError("FORBIDDEN", "Cross-origin request rejected.", 403);
   }
 }
@@ -74,12 +120,15 @@ export function fail(
   );
 }
 
-/** Translates domain errors; unknown errors become a generic 500. */
+/** Translates domain errors; unknown and 5xx errors become a generic 500. */
 export function handleRouteError(error: unknown, request?: Request) {
   const logger = createLogger(requestIdOf(request ?? new Request("http://localhost")));
 
   if (isAppError(error)) {
-    if (error.status >= 500) logger.error("route.failed", { code: error.code });
+    if (error.status >= 500) {
+      logger.error("route.failed", { code: error.code, error });
+      return fail(error.status, error.code, "Something went wrong. Please try again.");
+    }
     return fail(error.status, error.code, error.message, error.fieldErrors);
   }
 

@@ -4,25 +4,37 @@ import { Card } from "@/components/ui/card";
 import { photos } from "@/config/photos";
 import { getAdminSettings } from "@/features/admin/settings";
 import { dict } from "@/i18n/server";
+import { fill } from "@/i18n/en";
 
 export const metadata: Metadata = {
   title: "About Sajilo DMK",
   description: "Verified local pros, clear prices and customer-controlled completion in Damak.",
   alternates: { canonical: "/about" },
+  openGraph: { url: "/about", title: "About Sajilo DMK" },
 };
 
 export default async function AboutPage() {
   const [t, settings] = await Promise.all([dict(), getAdminSettings()]);
+  const sortedWards = [...settings.wards].sort((a, b) => a - b);
+  const contiguous =
+    sortedWards.length > 0 &&
+    sortedWards.every((ward, index) => index === 0 || ward === (sortedWards[index - 1] ?? -1) + 1);
+  const wardRange =
+    sortedWards.length === 0
+      ? "—"
+      : contiguous
+        ? `${sortedWards[0]}–${sortedWards[sortedWards.length - 1]}`
+        : sortedWards.join(", ");
   const facts = [
-    { label: "City", value: settings.city.name },
-    { label: "Wards", value: settings.wards.join(", ") },
-    { label: "Pros", value: "Invite only" },
-    { label: "Prices", value: "Fixed in NPR" },
+    { label: t.about.factCity, value: settings.city.name },
+    { label: t.about.factWards, value: wardRange },
+    { label: t.about.factPros, value: t.about.prosInviteOnly },
+    { label: t.about.factPrices, value: t.about.pricesFixedNpr },
   ];
   const sections = [
     { title: t.about.missionTitle, body: t.about.missionBody },
     { title: t.about.howTitle, body: t.about.howBody },
-    { title: t.about.areaTitle, body: t.about.areaBody },
+    { title: t.about.areaTitle, body: fill(t.about.areaBodyTemplate, { city: settings.city.name, wards: wardRange }) },
     { title: t.about.contactTitle, body: t.about.contactBody },
   ];
 
@@ -43,10 +55,10 @@ export default async function AboutPage() {
         <div className="flex flex-col gap-4">
           {sections.map((section) => (
             <Card key={section.title} className="reveal flex flex-col gap-2">
-              <h2 className="text-[20px] leading-[26px] font-semibold text-ink md:text-[22px]">
+              <h2 className="text-title font-semibold text-ink">
                 {section.title}
               </h2>
-              <p className="max-w-[60ch] text-[15px] leading-[24px] text-ink-2">
+              <p className="max-w-[60ch] text-body text-ink-2">
                 {section.body}
               </p>
             </Card>
@@ -55,21 +67,19 @@ export default async function AboutPage() {
 
         <aside className="flex flex-col gap-3">
           <div className="rounded-card bg-brick-100 p-6">
-            <p className="text-[11px] font-semibold tracking-[0.08em] text-brick-600 uppercase">
-              Serving
+            <p className="text-caption font-semibold tracking-[0.08em] text-brick-600 uppercase">
+              {t.about.servingLabel}
             </p>
-            <p className="mt-2 text-[30px] leading-[1.1] font-semibold tracking-[-0.03em] text-brand-700">
-              Damak wards 1–10
+            <p className="mt-2 text-display-lg font-semibold text-brand-700">
+              {fill(t.about.servingWards, { city: settings.city.name, wards: wardRange })}
             </p>
-            <p className="mt-2 text-[14px] leading-[21px] text-ink-2">
-              A ward and a landmark are enough for the pro to find you.
-            </p>
+            <p className="mt-2 text-body-sm text-ink-2">{t.about.servingHint}</p>
           </div>
           <dl className="divide-y divide-line rounded-card border border-line bg-surface">
             {facts.map((fact) => (
               <div key={fact.label} className="flex items-center justify-between gap-4 p-4">
-                <dt className="text-[13px] text-muted">{fact.label}</dt>
-                <dd className="text-[14px] font-medium text-ink">{fact.value}</dd>
+                <dt className="text-body-sm text-muted">{fact.label}</dt>
+                <dd className="text-body-sm font-medium text-ink">{fact.value}</dd>
               </div>
             ))}
           </dl>

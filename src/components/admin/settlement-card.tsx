@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useDict } from "@/i18n/client";
+import { fill } from "@/i18n/en";
 import { postJson } from "@/lib/client-api";
 import { formatNpr, paisaToRupees, parseRupeesToPaisa } from "@/lib/money";
 
@@ -23,9 +24,18 @@ export function SettlementCard({
   const router = useRouter();
   const [amount, setAmount] = useState(paisaToRupees(openPaisa));
   const [note, setNote] = useState("");
+  const [idemKey, setIdemKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+
+  const [prevOpen, setPrevOpen] = useState(openPaisa);
+  if (openPaisa !== prevOpen) {
+    setPrevOpen(openPaisa);
+    setAmount(paisaToRupees(openPaisa));
+    setDone(false);
+    setIdemKey(crypto.randomUUID());
+  }
 
   async function submit() {
     let amountPaisa: number;
@@ -36,20 +46,34 @@ export function SettlementCard({
       return;
     }
 
-    setBusy(true);
-    setError(null);
-    const result = await postJson<{ amountPaisa: number }>("/api/v1/admin/finance/settlements", {
-      workerId,
-      amountPaisa,
-      note: note.trim(),
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
+    if (amountPaisa <= 0 || amountPaisa > openPaisa) {
+      setError(fill(t.admin.refundRemaining, { amount: formatNpr(openPaisa) }));
       return;
     }
-    setDone(true);
-    router.refresh();
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await postJson<{ amountPaisa: number }>(
+        "/api/v1/admin/finance/settlements",
+        {
+          workerId,
+          amountPaisa,
+          note: note.trim(),
+        },
+        { "Idempotency-Key": idemKey },
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setDone(true);
+      setIdemKey(crypto.randomUUID());
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -73,8 +97,11 @@ export function SettlementCard({
             <input
               value={amount}
               inputMode="decimal"
-              onChange={(event) => setAmount(event.target.value)}
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+              onChange={(event) => {
+                setAmount(event.target.value);
+                setIdemKey(crypto.randomUUID());
+              }}
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -83,7 +110,7 @@ export function SettlementCard({
               value={note}
               maxLength={300}
               onChange={(event) => setNote(event.target.value)}
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
             />
           </label>
           {error ? (

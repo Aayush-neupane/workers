@@ -1,8 +1,7 @@
 import { consentSchema } from "@/contracts/auth";
 import { recordConsent } from "@/features/auth/profile";
-import { requireActor } from "@/features/auth/session";
+import { ipHashOf, requireActor } from "@/features/auth/session";
 import { assertSameOrigin, clientIp, fail, handleRouteError, ok, readJson } from "@/lib/api";
-import { sha256Hex } from "@/lib/crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +21,7 @@ export async function POST(request: Request) {
       kind: parsed.data.kind,
       version: parsed.data.version,
       granted: parsed.data.granted,
-      ipHash: ip ? sha256Hex(ip) : null,
+      ipHash: ipHashOf(ip),
     });
 
     return ok({ recorded: parsed.data.granted });

@@ -41,39 +41,57 @@ export function CompanyInvoices({
   const [end, setEnd] = useState(dateInput(now));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [voidReason, setVoidReason] = useState("");
+  const [voidReasons, setVoidReasons] = useState<Record<string, string>>({});
+
+  const startDate = new Date(`${start}T00:00:00+05:45`);
+  const endDate = new Date(`${end}T23:59:59+05:45`);
+  const datesOk =
+    !Number.isNaN(startDate.getTime()) &&
+    !Number.isNaN(endDate.getTime()) &&
+    startDate.getTime() <= endDate.getTime();
 
   async function generate() {
-    setBusy("generate");
-    setError(null);
-    const result = await postJson<{ invoiceId: string; invoiceNo: string }>(
-      `/api/v1/admin/companies/${companyId}/invoices`,
-      {
-        periodStart: new Date(`${start}T00:00:00+05:45`).toISOString(),
-        periodEnd: new Date(`${end}T23:59:59+05:45`).toISOString(),
-      },
-    );
-    setBusy(null);
-    if (!result.ok) {
-      setError(result.message);
+    if (!datesOk) {
+      setError("Check the fields and try again.");
       return;
     }
-    router.refresh();
+    setBusy("generate");
+    setError(null);
+    try {
+      const result = await postJson<{ invoiceId: string; invoiceNo: string }>(
+        `/api/v1/admin/companies/${companyId}/invoices`,
+        { periodStart: startDate.toISOString(), periodEnd: endDate.toISOString() },
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function setStatus(invoiceId: string, action: "send" | "pay" | "void", reason?: string) {
     setBusy(invoiceId);
     setError(null);
-    const result = await patchJson<{ updated: boolean }>(
-      `/api/v1/admin/companies/${companyId}/invoices`,
-      reason ? { invoiceId, action, reason } : { invoiceId, action },
-    );
-    setBusy(null);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await patchJson<{ updated: boolean }>(
+        `/api/v1/admin/companies/${companyId}/invoices`,
+        reason ? { invoiceId, action, reason } : { invoiceId, action },
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(null);
     }
-    router.refresh();
   }
 
   return (
@@ -87,7 +105,7 @@ export function CompanyInvoices({
               type="date"
               value={start}
               onChange={(event) => setStart(event.target.value)}
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -96,10 +114,11 @@ export function CompanyInvoices({
               type="date"
               value={end}
               onChange={(event) => setEnd(event.target.value)}
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
             />
           </label>
-          <Button size="sm" disabled={busy === "generate"} onClick={() => void generate()}>
+          {!datesOk ? <p role="alert" className="text-body-sm text-danger">Check the fields and try again.</p> : null}
+          <Button size="sm" disabled={busy === "generate" || !datesOk} onClick={() => void generate()}>
             {busy === "generate" ? t.admin.companyGenerating : t.admin.companyGenerate}
           </Button>
         </div>
@@ -119,7 +138,7 @@ export function CompanyInvoices({
                   <Badge tone={invoice.status === "PAID" ? "success" : "info"}>{invoice.status}</Badge>
                   <Link
                     href={`/admin/companies/${companyId}/invoices/${invoice.id}`}
-                    className="text-caption font-medium text-brand-700 underline underline-offset-4"
+                    className="inline-flex min-h-11 items-center text-caption font-medium text-brand-700 underline underline-offset-4"
                   >
                     {t.admin.companyInvoiceView}
                   </Link>
@@ -151,15 +170,17 @@ export function CompanyInvoices({
                   <input
                     aria-label="Void reason"
                     placeholder="Void reason"
-                    value={voidReason}
-                    onChange={(event) => setVoidReason(event.target.value)}
-                    className="min-h-11 w-32 rounded-control border border-control-line bg-surface px-2 text-[14px] text-ink"
+                    value={voidReasons[invoice.id] ?? ""}
+                    onChange={(event) =>
+                      setVoidReasons((current) => ({ ...current, [invoice.id]: event.target.value }))
+                    }
+                    className="min-h-11 w-32 rounded-control border border-control-line bg-surface px-2 text-body-sm text-ink"
                   />
                   <Button
                     size="sm"
                     variant="secondary"
                     disabled={busy === invoice.id}
-                    onClick={() => void setStatus(invoice.id, "void", voidReason || undefined)}
+                    onClick={() => void setStatus(invoice.id, "void", voidReasons[invoice.id] || undefined)}
                   >
                     {t.admin.companyInvoiceVoid}
                   </Button>

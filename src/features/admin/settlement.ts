@@ -24,6 +24,75 @@ export function effectiveCommissionPaisa(
   return Math.max(0, commissionPaisa + adjustmentPaisa);
 }
 
+/** Signed effective commission for reporting: over-clawed rows stay negative. */
+export function signedEffectiveCommissionPaisa(
+  commissionPaisa: number,
+  adjustmentPaisa: number,
+): number {
+  if (!Number.isSafeInteger(commissionPaisa) || !Number.isSafeInteger(adjustmentPaisa)) {
+    throw new AppError("VALIDATION", "Money amounts must be whole paisa.", 422);
+  }
+  return commissionPaisa + adjustmentPaisa;
+}
+
+/**
+ * Bounds for a manual adjustment against one ledger row. A negative move may
+ * never claw back more than the original commission; a positive move may not
+ * exceed the job gross, nor push effective commission above it.
+ */
+export function checkManualAdjustmentBounds(input: {
+  amountPaisa: number;
+  commissionPaisa: number;
+  grossPaisa: number;
+  existingAdjustmentPaisa: number;
+}): { effectiveBeforePaisa: number; effectiveAfterPaisa: number } {
+  const amounts = [
+    input.amountPaisa,
+    input.commissionPaisa,
+    input.grossPaisa,
+    input.existingAdjustmentPaisa,
+  ];
+  if (!amounts.every((value) => Number.isSafeInteger(value))) {
+    throw new AppError("VALIDATION", "Money amounts must be whole paisa.", 422);
+  }
+  if (input.amountPaisa === 0) {
+    throw new AppError("VALIDATION", "Give a non-zero adjustment amount.", 422);
+  }
+  if (input.grossPaisa < 0 || input.commissionPaisa < 0) {
+    throw new AppError("CONFLICT", "Ledger amounts are invalid.", 409);
+  }
+
+  const effectiveBeforePaisa = signedEffectiveCommissionPaisa(
+    input.commissionPaisa,
+    input.existingAdjustmentPaisa,
+  );
+  const effectiveAfterPaisa = effectiveBeforePaisa + input.amountPaisa;
+
+  if (input.amountPaisa < 0 && effectiveAfterPaisa < 0) {
+    throw new AppError(
+      "VALIDATION",
+      "Adjustments cannot claw back more than the original commission.",
+      422,
+      { amountPaisa: ["That reduces commission below zero."] },
+    );
+  }
+  if (input.amountPaisa > 0 && input.amountPaisa > input.grossPaisa) {
+    throw new AppError("VALIDATION", "An adjustment cannot exceed the job gross.", 422, {
+      amountPaisa: ["That is more than the job gross."],
+    });
+  }
+  if (effectiveAfterPaisa > input.grossPaisa) {
+    throw new AppError(
+      "VALIDATION",
+      "Effective commission cannot exceed the job gross.",
+      422,
+      { amountPaisa: ["That exceeds the job gross."] },
+    );
+  }
+
+  return { effectiveBeforePaisa, effectiveAfterPaisa };
+}
+
 /**
  * A monthly-company job is paid by the platform, not collected in cash. The
  * pro is owed the gross price minus the effective commission.

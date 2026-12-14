@@ -15,7 +15,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Card className="flex min-w-0 flex-col gap-1 p-4">
       <span className="mono-label text-muted">{label}</span>
-      <span className="font-display text-[26px] leading-none font-semibold text-ink">{value}</span>
+      <span className="font-display text-title leading-none font-semibold text-ink">{value}</span>
     </Card>
   );
 }
@@ -64,12 +64,12 @@ export default async function AdminReportsPage() {
             <table className="w-full min-w-[34rem] text-body-sm">
               <thead>
                 <tr className="text-left mono-label text-muted">
-                  <th className="py-2 pr-3">{t.admin.funnelService}</th>
-                  <th className="py-2 pr-3">{t.admin.funnelViews}</th>
-                  <th className="py-2 pr-3">{t.admin.funnelStarts}</th>
-                  <th className="py-2 pr-3">{t.admin.funnelBookings}</th>
-                  <th className="py-2 pr-3">{t.admin.funnelCompleted}</th>
-                  <th className="py-2">{t.admin.funnelConverted}</th>
+                  <th scope="col" className="py-2 pr-3">{t.admin.funnelService}</th>
+                  <th scope="col" className="py-2 pr-3">{t.admin.funnelViews}</th>
+                  <th scope="col" className="py-2 pr-3">{t.admin.funnelStarts}</th>
+                  <th scope="col" className="py-2 pr-3">{t.admin.funnelBookings}</th>
+                  <th scope="col" className="py-2 pr-3">{t.admin.funnelCompleted}</th>
+                  <th scope="col" className="py-2">{t.admin.funnelConverted}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">

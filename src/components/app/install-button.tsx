@@ -38,9 +38,17 @@ export function InstallButton() {
 
   async function install() {
     if (!prompt) return;
-    await prompt.prompt().catch(() => {});
-    setPrompt(null);
-    setDone(true);
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice.catch(() => null);
+      if (choice?.outcome === "accepted") {
+        setDone(true);
+      }
+    } catch {
+      // Prompt already consumed or unavailable; keep the button hidden.
+    } finally {
+      setPrompt(null);
+    }
   }
 
   return (

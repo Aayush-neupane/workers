@@ -1,10 +1,13 @@
 import "server-only";
-import { randomInt } from "node:crypto";
+import { createHmac, randomInt } from "node:crypto";
 import type { DocumentKind, DocumentStatus, VerificationState } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { writeAudit } from "@/lib/audit";
-import { sha256Hex } from "@/lib/crypto";
+import { writeAudit, type AuditAction } from "@/lib/audit";
+import { getEnv } from "@/lib/env";
+import { isValidPayoutAccountNo } from "@/contracts/worker";
+import { effectiveCommissionPaisa, payoutNetPaisa } from "@/features/admin/settlement";
+import { meetsSubmitGate, REQUIRED_DOCUMENT_KINDS } from "./submit-gate";
 import {
   ALLOWED_UPLOAD_TYPES,
   MAX_UPLOAD_BYTES,
@@ -16,6 +19,16 @@ import { isValidAvailabilityRow, type AvailabilityRow } from "./availability";
 
 export const INVITE_DAYS = 7;
 const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const MAX_DOCUMENTS_PER_KIND = 3;
+
+/** Invite codes are stored HMAC-SHA256 under AUTH_SECRET, never plain hashes. */
+function inviteCodeHash(code: string): string {
+  return createHmac("sha256", getEnv().AUTH_SECRET).update(code, "utf8").digest("hex");
+}
+
+const AUDIT_PROFILE_UPDATE: AuditAction = "WORKER_PROFILE_UPDATE";
+const AUDIT_SUBMIT_REVIEW: AuditAction = "WORKER_SUBMIT_REVIEW";
+const AUDIT_AVAILABILITY_UPDATE: AuditAction = "WORKER_AVAILABILITY_UPDATE";
 
 /** Short code the office reads out; only the hash is stored. */
 export function generateInviteCode(): string {
@@ -86,12 +99,17 @@ export async function createWorkerInvite(input: {
   const expiresAt = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60_000);
 
   await prisma.$transaction(async (tx) => {
+    // A fresh invite supersedes every unaccepted one for the same phone.
+    await tx.workerInvite.updateMany({
+      where: { phone: input.phone, acceptedAt: null },
+      data: { expiresAt: new Date() },
+    });
     const invite = await tx.workerInvite.create({
       data: {
         phone: input.phone,
         name: input.name,
         categoryId: category.id,
-        codeHash: sha256Hex(code),
+        codeHash: inviteCodeHash(code),
         expiresAt,
         createdByUserId: input.adminUserId,
       },
@@ -120,7 +138,7 @@ export async function acceptWorkerInvite(input: {
 
   await prisma.$transaction(async (tx) => {
     const invite = await tx.workerInvite.findUnique({
-      where: { codeHash: sha256Hex(input.code) },
+      where: { codeHash: inviteCodeHash(input.code) },
       select: {
         id: true,
         phone: true,
@@ -140,6 +158,14 @@ export async function acceptWorkerInvite(input: {
       throw new AppError("FORBIDDEN", "Sign in with the phone number this invite was sent to.", 403);
     }
 
+    const category = await tx.category.findUnique({
+      where: { id: invite.categoryId },
+      select: { isActive: true },
+    });
+    if (!category?.isActive) {
+      throw new AppError("CONFLICT", "That category is no longer offered. Ask the office.", 409);
+    }
+
     const services = await tx.service.findMany({
       where: { categoryId: invite.categoryId, isActive: true },
       select: { id: true },
@@ -150,8 +176,11 @@ export async function acceptWorkerInvite(input: {
 
     const existing = await tx.workerProfile.findUnique({
       where: { userId: input.userId },
-      select: { id: true },
+      select: { id: true, verificationState: true },
     });
+    if (existing?.verificationState === "SUSPENDED" || existing?.verificationState === "REJECTED") {
+      throw new AppError("CONFLICT", "This account needs to be rebound by the office.", 409);
+    }
 
     const profile =
       existing ??
@@ -170,16 +199,15 @@ export async function acceptWorkerInvite(input: {
       skipDuplicates: true,
     });
 
-    await tx.userRole.upsert({
-      where: { userId_role: { userId: input.userId, role: "WORKER" } },
-      update: {},
-      create: { userId: input.userId, role: "WORKER" },
-    });
-
-    await tx.workerInvite.update({
-      where: { id: invite.id },
+    // No WORKER role here: it is granted only when verification is approved.
+    // The conditional claim lets exactly one racing accept win.
+    const claimed = await tx.workerInvite.updateMany({
+      where: { id: invite.id, acceptedAt: null, expiresAt: { gt: new Date() } },
       data: { acceptedAt: new Date(), workerId: profile.id },
     });
+    if (claimed.count !== 1) {
+      throw new AppError("CONFLICT", "This invite was already used.", 409);
+    }
 
     await writeAudit(tx, {
       actorUserId: input.userId,
@@ -211,7 +239,7 @@ function toOnboardingView(
       note: string | null;
       contentType: string;
       sizeBytes: number;
-      uploadedAt: Date;
+      uploadedAt: Date | null;
       uploadedByUserId: string | null;
       verifiedByUserId: string | null;
       verifiedAt: Date | null;
@@ -225,10 +253,26 @@ function toOnboardingView(
   const canSubmit =
     (profile.verificationState === "AWAITING_DOCUMENTS" ||
       profile.verificationState === "REJECTED") &&
-    profile.documents.length > 0 &&
-    Boolean(profile.payoutAccountNo) &&
-    Boolean(profile.payoutMethod) &&
-    profile.availability.length > 0;
+    meetsSubmitGate({
+      documents: profile.documents,
+      payoutMethod: profile.payoutMethod,
+      payoutAccountName: profile.payoutAccountName,
+      payoutAccountNo: profile.payoutAccountNo,
+      availabilityCount: profile.availability.length,
+    });
+
+  // Signed URLs only for the latest few documents per kind, newest first
+  // (unconfirmed tickets with no uploadedAt sort last).
+  const newestFirst = [...profile.documents].sort(
+    (left, right) => (right.uploadedAt?.getTime() ?? -1) - (left.uploadedAt?.getTime() ?? -1),
+  );
+  const perKindCount = new Map<DocumentKind, number>();
+  const visibleDocuments = newestFirst.filter((document) => {
+    const count = perKindCount.get(document.kind) ?? 0;
+    if (count >= MAX_DOCUMENTS_PER_KIND) return false;
+    perKindCount.set(document.kind, count + 1);
+    return true;
+  });
 
   return {
     profileId: profile.id,
@@ -244,14 +288,14 @@ function toOnboardingView(
     payoutMethod: profile.payoutMethod,
     payoutAccountName: profile.payoutAccountName,
     payoutAccountNoMasked: maskAccount(profile.payoutAccountNo),
-    documents: profile.documents.map((doc) => ({
+    documents: visibleDocuments.map((doc) => ({
       id: doc.id,
       kind: doc.kind,
       status: doc.status,
       note: doc.note,
       contentType: doc.contentType,
       sizeBytes: doc.sizeBytes,
-      uploadedAt: doc.uploadedAt.toISOString(),
+      uploadedAt: doc.uploadedAt?.toISOString() ?? doc.verifiedAt?.toISOString() ?? "",
       uploadedByName: doc.uploadedByUserId ? staffNames.get(doc.uploadedByUserId) ?? null : null,
       verifiedByName: doc.verifiedByUserId ? staffNames.get(doc.verifiedByUserId) ?? null : null,
       verifiedAt: doc.verifiedAt?.toISOString() ?? null,
@@ -315,12 +359,16 @@ export async function getWorkerOnboarding(userId: string): Promise<WorkerOnboard
   return toOnboardingView(profile, await staffNameMap(staffIdsOf([profile])));
 }
 
-/** States where the pro must not edit profile, availability or documents. */
-const LOCKED_STATES: VerificationState[] = ["UNDER_REVIEW", "VERIFIED", "SUSPENDED"];
+/**
+ * States where the pro must not edit profile, availability or documents.
+ * VERIFIED pros may still edit payout/availability/name and replace
+ * documents (new uploads go through review; the profile stays VERIFIED).
+ */
+const LOCKED_STATES: VerificationState[] = ["UNDER_REVIEW", "SUSPENDED"];
 
 function assertEditable(state: VerificationState, what: string): void {
   if (LOCKED_STATES.includes(state)) {
-    throw new AppError("CONFLICT", `${what} is locked while your profile is under review.`, 409);
+    throw new AppError("CONFLICT", `${what} is locked right now.`, 409);
   }
 }
 
@@ -336,23 +384,52 @@ export async function updateWorkerProfile(input: {
   const prisma = getPrisma();
   const profile = await prisma.workerProfile.findUnique({
     where: { userId: input.userId },
-    select: { id: true, verificationState: true },
+    select: { id: true, verificationState: true, payoutMethod: true, payoutAccountNo: true },
   });
   if (!profile) throw new AppError("FORBIDDEN", "Only invited pros have a worker profile.", 403);
   assertEditable(profile.verificationState, "Profile details");
 
-  await prisma.workerProfile.update({
-    where: { id: profile.id },
-    data: {
-      ...(input.patch.displayName !== undefined ? { displayName: input.patch.displayName } : {}),
-      ...(input.patch.payoutMethod !== undefined ? { payoutMethod: input.patch.payoutMethod } : {}),
-      ...(input.patch.payoutAccountName !== undefined
-        ? { payoutAccountName: input.patch.payoutAccountName }
-        : {}),
-      ...(input.patch.payoutAccountNo !== undefined
-        ? { payoutAccountNo: input.patch.payoutAccountNo }
-        : {}),
-    },
+  // The request schema cannot see the stored method, so the effective
+  // method + account pair is format-checked here before anything is written.
+  const effectiveMethod = input.patch.payoutMethod ?? profile.payoutMethod;
+  const effectiveAccountNo = input.patch.payoutAccountNo ?? profile.payoutAccountNo;
+  if (
+    (input.patch.payoutAccountNo !== undefined || input.patch.payoutMethod !== undefined) &&
+    effectiveAccountNo &&
+    (!effectiveMethod || !isValidPayoutAccountNo(effectiveMethod, effectiveAccountNo))
+  ) {
+    throw new AppError("VALIDATION", "Check the payout account number for this method.", 422);
+  }
+
+  const changedFields = Object.keys(input.patch).filter(
+    (key) => input.patch[key as keyof typeof input.patch] !== undefined,
+  );
+
+  await prisma.$transaction(async (tx) => {
+    const updated = await tx.workerProfile.updateMany({
+      where: { id: profile.id, verificationState: { notIn: LOCKED_STATES } },
+      data: {
+        ...(input.patch.displayName !== undefined ? { displayName: input.patch.displayName } : {}),
+        ...(input.patch.payoutMethod !== undefined ? { payoutMethod: input.patch.payoutMethod } : {}),
+        ...(input.patch.payoutAccountName !== undefined
+          ? { payoutAccountName: input.patch.payoutAccountName }
+          : {}),
+        ...(input.patch.payoutAccountNo !== undefined
+          ? { payoutAccountNo: input.patch.payoutAccountNo }
+          : {}),
+      },
+    });
+    if (updated.count !== 1) {
+      throw new AppError("CONFLICT", "Profile details is locked right now.", 409);
+    }
+    // Field names only: payout values never enter the audit log.
+    await writeAudit(tx, {
+      actorUserId: input.userId,
+      action: AUDIT_PROFILE_UPDATE,
+      entityType: "worker",
+      entityId: profile.id,
+      metadata: { changedFields },
+    });
   });
 }
 
@@ -370,39 +447,61 @@ export async function requestDocumentUpload(input: {
     throw new AppError("VALIDATION", "Upload a JPEG, PNG, WebP or PDF file up to 5 MB.", 422);
   }
 
-  const profile = await prisma.workerProfile.findUnique({
-    where: { userId: input.userId },
-    select: { id: true, verificationState: true },
-  });
-  if (!profile) throw new AppError("FORBIDDEN", "Only invited pros can upload documents.", 403);
-  if (
-    profile.verificationState === "VERIFIED" ||
-    profile.verificationState === "UNDER_REVIEW" ||
-    profile.verificationState === "SUSPENDED"
-  ) {
-    throw new AppError("CONFLICT", "Documents are locked while your profile is being reviewed.", 409);
-  }
+  return prisma.$transaction(async (tx) => {
+    const profile = await tx.workerProfile.findUnique({
+      where: { userId: input.userId },
+      select: { id: true, verificationState: true },
+    });
+    if (!profile) throw new AppError("FORBIDDEN", "Only invited pros can upload documents.", 403);
+    // VERIFIED pros may replace a document; the new row stays PENDING for
+    // review while the profile remains VERIFIED.
+    assertEditable(profile.verificationState, "Documents");
 
-  const key = documentKey(profile.id, input.kind);
-  const ticket = createUploadTicket({ key, contentType: input.contentType, sizeBytes: input.sizeBytes });
+    const pendingCount = await tx.workerDocument.count({
+      where: { workerId: profile.id, kind: input.kind, status: "PENDING" },
+    });
+    if (pendingCount >= MAX_DOCUMENTS_PER_KIND) {
+      throw new AppError(
+        "CONFLICT",
+        "Too many uploads are waiting for review. Ask the office if a file is stuck.",
+        409,
+      );
+    }
 
-  const document = await prisma.workerDocument.create({
-    data: {
-      workerId: profile.id,
-      kind: input.kind,
-      storageKey: key,
+    const key = documentKey(profile.id, input.kind);
+    const ticket = createUploadTicket({
+      key,
       contentType: input.contentType,
       sizeBytes: input.sizeBytes,
-    },
-    select: { id: true },
-  });
+      actorId: input.userId,
+    });
 
-  const encodedKey = key.split("/").map(encodeURIComponent).join("/");
-  return {
-    documentId: document.id,
-    uploadUrl: `/api/v1/uploads/${encodedKey}?token=${encodeURIComponent(ticket.token)}`,
-    method: "PUT",
-  };
+    const document = await tx.workerDocument.create({
+      data: {
+        workerId: profile.id,
+        kind: input.kind,
+        storageKey: key,
+        contentType: input.contentType,
+        sizeBytes: input.sizeBytes,
+      },
+      select: { id: true },
+    });
+
+    await writeAudit(tx, {
+      actorUserId: input.userId,
+      action: "WORKER_DOCUMENT_UPLOAD",
+      entityType: "worker",
+      entityId: profile.id,
+      metadata: { documentId: document.id, kind: input.kind },
+    });
+
+    const encodedKey = key.split("/").map(encodeURIComponent).join("/");
+    return {
+      documentId: document.id,
+      uploadUrl: `/api/v1/uploads/${encodedKey}?token=${encodeURIComponent(ticket.token)}`,
+      method: "PUT" as const,
+    };
+  });
 }
 
 /** Office upload: recorded with the uploader so the pro page shows who added it. */
@@ -418,16 +517,37 @@ export async function adminRequestDocumentUpload(input: {
   }
 
   const prisma = getPrisma();
-  const profile = await prisma.workerProfile.findUnique({
-    where: { id: input.workerId },
-    select: { id: true },
-  });
-  if (!profile) throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
-
-  const key = documentKey(profile.id, input.kind);
-  const ticket = createUploadTicket({ key, contentType: input.contentType, sizeBytes: input.sizeBytes });
 
   const document = await prisma.$transaction(async (tx) => {
+    const profile = await tx.workerProfile.findUnique({
+      where: { id: input.workerId },
+      select: { id: true, verificationState: true },
+    });
+    if (!profile) throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
+    // BLOCKED(schema): no needsReReview flag exists, so office uploads stay
+    // locked for VERIFIED pros too (the self-service path allows VERIFIED).
+    if (
+      profile.verificationState === "VERIFIED" ||
+      profile.verificationState === "UNDER_REVIEW" ||
+      profile.verificationState === "SUSPENDED"
+    ) {
+      throw new AppError("CONFLICT", "Documents are locked for this profile right now.", 409);
+    }
+    const pendingCount = await tx.workerDocument.count({
+      where: { workerId: profile.id, kind: input.kind, status: "PENDING" },
+    });
+    if (pendingCount >= MAX_DOCUMENTS_PER_KIND) {
+      throw new AppError("CONFLICT", "Too many uploads are waiting for review for this document.", 409);
+    }
+
+    const key = documentKey(profile.id, input.kind);
+    const ticket = createUploadTicket({
+      key,
+      contentType: input.contentType,
+      sizeBytes: input.sizeBytes,
+      actorId: input.actorUserId,
+    });
+
     const created = await tx.workerDocument.create({
       data: {
         workerId: profile.id,
@@ -446,15 +566,16 @@ export async function adminRequestDocumentUpload(input: {
       entityId: profile.id,
       metadata: { documentId: created.id, kind: input.kind },
     });
-    return created;
+
+    const encodedKey = key.split("/").map(encodeURIComponent).join("/");
+    return {
+      documentId: created.id,
+      uploadUrl: `/api/v1/uploads/${encodedKey}?token=${encodeURIComponent(ticket.token)}`,
+      method: "PUT" as const,
+    };
   });
 
-  const encodedKey = key.split("/").map(encodeURIComponent).join("/");
-  return {
-    documentId: document.id,
-    uploadUrl: `/api/v1/uploads/${encodedKey}?token=${encodeURIComponent(ticket.token)}`,
-    method: "PUT",
-  };
+  return document;
 }
 
 /** Marks one KYC document verified or rejected and records the reviewer. */
@@ -474,8 +595,9 @@ export async function reviewWorkerDocument(input: {
     });
     if (!document) throw new AppError("NOT_FOUND", "That document does not exist.", 404);
 
-    await tx.workerDocument.update({
-      where: { id: document.id },
+    // PENDING-only: a second reviewer racing this one loses with a 409.
+    const reviewed = await tx.workerDocument.updateMany({
+      where: { id: document.id, workerId: input.workerId, status: "PENDING" },
       data: {
         status: input.decision === "approve" ? "VERIFIED" : "REJECTED",
         verifiedByUserId: input.actorUserId,
@@ -483,6 +605,9 @@ export async function reviewWorkerDocument(input: {
         note: input.note ?? null,
       },
     });
+    if (reviewed.count !== 1) {
+      throw new AppError("CONFLICT", "This document was already reviewed.", 409);
+    }
     await writeAudit(tx, {
       actorUserId: input.actorUserId,
       action: "WORKER_DOCUMENT_REVIEW",
@@ -497,22 +622,54 @@ export async function reviewWorkerDocument(input: {
 /** Marks the profile ready for the verification officer. */
 export async function submitForReview(userId: string): Promise<void> {
   const prisma = getPrisma();
-  const view = await getWorkerOnboarding(userId);
-  if (!view) throw new AppError("FORBIDDEN", "Only invited pros can submit a profile.", 403);
-  if (view.state !== "AWAITING_DOCUMENTS" && view.state !== "REJECTED") {
-    throw new AppError("CONFLICT", "This profile is already with the verification team.", 409);
-  }
-  if (!view.canSubmit) {
-    throw new AppError(
-      "VALIDATION",
-      "Add a document, a payout account and your availability before submitting.",
-      422,
-    );
-  }
 
-  await prisma.workerProfile.update({
-    where: { id: view.profileId },
-    data: { verificationState: "UNDER_REVIEW", submittedAt: new Date() },
+  await prisma.$transaction(async (tx) => {
+    const profile = await tx.workerProfile.findUnique({
+      where: { userId },
+      select: {
+        id: true,
+        verificationState: true,
+        payoutMethod: true,
+        payoutAccountName: true,
+        payoutAccountNo: true,
+        documents: { select: { kind: true, status: true, uploadedAt: true } },
+        availability: { select: { id: true } },
+      },
+    });
+    if (!profile) throw new AppError("FORBIDDEN", "Only invited pros can submit a profile.", 403);
+    if (profile.verificationState !== "AWAITING_DOCUMENTS" && profile.verificationState !== "REJECTED") {
+      throw new AppError("CONFLICT", "This profile is already with the verification team.", 409);
+    }
+    if (
+      !meetsSubmitGate({
+        documents: profile.documents,
+        payoutMethod: profile.payoutMethod,
+        payoutAccountName: profile.payoutAccountName,
+        payoutAccountNo: profile.payoutAccountNo,
+        availabilityCount: profile.availability.length,
+      })
+    ) {
+      throw new AppError(
+        "VALIDATION",
+        "Add your citizenship and photo, a payout account and your availability before submitting.",
+        422,
+      );
+    }
+
+    const claimed = await tx.workerProfile.updateMany({
+      where: { id: profile.id, verificationState: { in: ["AWAITING_DOCUMENTS", "REJECTED"] } },
+      data: { verificationState: "UNDER_REVIEW", submittedAt: new Date() },
+    });
+    if (claimed.count !== 1) {
+      throw new AppError("CONFLICT", "This profile is already with the verification team.", 409);
+    }
+    await writeAudit(tx, {
+      actorUserId: userId,
+      action: AUDIT_SUBMIT_REVIEW,
+      entityType: "worker",
+      entityId: profile.id,
+      metadata: { changedFields: ["verificationState"] },
+    });
   });
 }
 
@@ -559,7 +716,15 @@ export async function reviewWorker(input: {
   await prisma.$transaction(async (tx) => {
     const worker = await tx.workerProfile.findUnique({
       where: { id: input.workerId },
-      select: { id: true, userId: true, verificationState: true, submittedAt: true },
+      select: {
+        id: true,
+        userId: true,
+        verificationState: true,
+        submittedAt: true,
+        payoutMethod: true,
+        payoutAccountName: true,
+        payoutAccountNo: true,
+      },
     });
     if (!worker) throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
     if (worker.verificationState !== "UNDER_REVIEW") {
@@ -567,47 +732,67 @@ export async function reviewWorker(input: {
     }
 
     if (input.decision === "approve") {
-      await tx.workerProfile.update({
-        where: { id: worker.id },
-        data: {
-          verificationState: "VERIFIED",
-          isActive: true,
-          verifiedAt: new Date(),
-          verifiedByUserId: input.reviewerId,
-          reviewNote: input.note ?? null,
-        },
+      // Revalidate inside the transaction: documents are approved one by one
+      // through the document review flow, never bulk-verified here.
+      const payoutOk =
+        Boolean(worker.payoutMethod) &&
+        (worker.payoutAccountName?.trim().length ?? 0) >= 2 &&
+        Boolean(worker.payoutAccountNo?.trim());
+      const documents = await tx.workerDocument.findMany({
+        where: { workerId: worker.id },
+        select: { kind: true, status: true, uploadedAt: true },
       });
-      await tx.workerDocument.updateMany({
-        where: { workerId: worker.id, status: "PENDING" },
-        data: {
-          status: "VERIFIED",
-          verifiedByUserId: input.reviewerId,
-          verifiedAt: new Date(),
-        },
+      const verifiedKinds = new Set(
+        documents
+          .filter((document) => document.status === "VERIFIED" && document.uploadedAt !== null)
+          .map((document) => document.kind),
+      );
+      const documentsOk = REQUIRED_DOCUMENT_KINDS.every((kind) => verifiedKinds.has(kind));
+      const availabilityCount = await tx.workerAvailability.count({
+        where: { workerId: worker.id },
       });
+      if (!payoutOk || !documentsOk || availabilityCount === 0) {
+        throw new AppError(
+          "CONFLICT",
+          "This profile is missing verified documents, payout details or availability.",
+          409,
+        );
+      }
+    }
+
+    // Conditional UNDER_REVIEW -> decision: a second reviewer loses the race.
+    // Pending documents are left untouched either way.
+    const transitioned = await tx.workerProfile.updateMany({
+      where: { id: worker.id, verificationState: "UNDER_REVIEW" },
+      data:
+        input.decision === "approve"
+          ? {
+              verificationState: "VERIFIED",
+              isActive: true,
+              verifiedAt: new Date(),
+              verifiedByUserId: input.reviewerId,
+              reviewNote: input.note ?? null,
+            }
+          : {
+              verificationState: "REJECTED",
+              isActive: false,
+              verifiedByUserId: input.reviewerId,
+              reviewNote: input.note ?? "Documents did not pass verification.",
+            },
+    });
+    if (transitioned.count !== 1) {
+      throw new AppError("CONFLICT", "This profile was already reviewed.", 409);
+    }
+
+    if (input.decision === "approve") {
       await tx.userRole.upsert({
         where: { userId_role: { userId: worker.userId, role: "WORKER" } },
         update: {},
         create: { userId: worker.userId, role: "WORKER" },
       });
     } else {
-      await tx.workerProfile.update({
-        where: { id: worker.id },
-        data: {
-          verificationState: "REJECTED",
-          isActive: false,
-          verifiedByUserId: input.reviewerId,
-          reviewNote: input.note ?? "Documents did not pass verification.",
-        },
-      });
-      await tx.workerDocument.updateMany({
-        where: { workerId: worker.id, status: "PENDING" },
-        data: {
-          status: "REJECTED",
-          verifiedByUserId: input.reviewerId,
-          verifiedAt: new Date(),
-          note: input.note ?? "Documents did not pass verification.",
-        },
+      await tx.userRole.deleteMany({
+        where: { userId: worker.userId, role: "WORKER" },
       });
     }
 
@@ -643,14 +828,23 @@ export async function replaceAvailability(userId: string, rows: AvailabilityRow[
     }
   }
 
-  const profile = await prisma.workerProfile.findUnique({
-    where: { userId },
-    select: { id: true, verificationState: true },
-  });
-  if (!profile) throw new AppError("FORBIDDEN", "Only pros have availability.", 403);
-  assertEditable(profile.verificationState, "Availability");
-
   await prisma.$transaction(async (tx) => {
+    const profile = await tx.workerProfile.findUnique({
+      where: { userId },
+      select: { id: true, verificationState: true },
+    });
+    if (!profile) throw new AppError("FORBIDDEN", "Only pros have availability.", 403);
+    assertEditable(profile.verificationState, "Availability");
+
+    // Conditional claim: fail if the profile locked between read and write.
+    const claimed = await tx.workerProfile.updateMany({
+      where: { id: profile.id, verificationState: { notIn: LOCKED_STATES } },
+      data: { verificationState: profile.verificationState },
+    });
+    if (claimed.count !== 1) {
+      throw new AppError("CONFLICT", "Availability is locked right now.", 409);
+    }
+
     await tx.workerAvailability.deleteMany({ where: { workerId: profile.id } });
     if (rows.length > 0) {
       await tx.workerAvailability.createMany({
@@ -662,6 +856,14 @@ export async function replaceAvailability(userId: string, rows: AvailabilityRow[
         })),
       });
     }
+
+    await writeAudit(tx, {
+      actorUserId: userId,
+      action: AUDIT_AVAILABILITY_UPDATE,
+      entityType: "worker",
+      entityId: profile.id,
+      metadata: { changedFields: ["availability"] },
+    });
   });
 }
 
@@ -674,6 +876,8 @@ export type EarningsView = {
   payoutDuePaisa: number;
   payoutPaidPaisa: number;
   jobs: number;
+  /** Derived from completed bookings, not the stored counter (see tiers). */
+  completedJobs: number;
 };
 
 export async function getWorkerEarnings(userId: string): Promise<EarningsView | null> {
@@ -684,55 +888,121 @@ export async function getWorkerEarnings(userId: string): Promise<EarningsView | 
   });
   if (!profile) return null;
 
-  const rows = await prisma.commissionLedger.findMany({
-    where: { workerId: profile.id },
-    select: {
-      bookingId: true,
-      grossPaisa: true,
-      commissionPaisa: true,
-      isSettled: true,
-      booking: { select: { company: { select: { billingMode: true } } } },
-    },
+  // Fully-reversed cancelled bookings (commission adjusted back to zero)
+  // count for nothing: no gross, no job, no payout.
+  const cancelled = await prisma.commissionLedger.findMany({
+    where: { workerId: profile.id, booking: { status: "CANCELLED" } },
+    select: { bookingId: true, commissionPaisa: true },
   });
+  let excludedBookingIds: string[] = [];
+  if (cancelled.length > 0) {
+    const adjustments = await prisma.commissionAdjustment.groupBy({
+      by: ["bookingId"],
+      where: { bookingId: { in: cancelled.map((row) => row.bookingId) } },
+      _sum: { amountPaisa: true },
+    });
+    const adjustmentByBooking = new Map(
+      adjustments.map((row) => [row.bookingId, row._sum.amountPaisa ?? 0]),
+    );
+    excludedBookingIds = cancelled
+      .filter(
+        (row) =>
+          effectiveCommissionPaisa(
+            row.commissionPaisa,
+            adjustmentByBooking.get(row.bookingId) ?? 0,
+          ) === 0,
+      )
+      .map((row) => row.bookingId);
+  }
+  const notExcluded =
+    excludedBookingIds.length > 0 ? { bookingId: { notIn: excludedBookingIds } } : {};
 
-  // Refund adjustments reduce what the pro owes; show the same effective
-  // commission the finance queue settles.
-  const adjustments = await prisma.commissionAdjustment.groupBy({
-    by: ["bookingId"],
-    where: { bookingId: { in: rows.map((row) => row.bookingId) } },
-    _sum: { amountPaisa: true },
-  });
-  const adjustmentByBooking = new Map(
-    adjustments.map((row) => [row.bookingId, row._sum.amountPaisa ?? 0]),
-  );
-  const effective = rows.map((row) => ({
-    ...row,
-    commissionPaisa: Math.max(
-      0,
-      row.commissionPaisa + (adjustmentByBooking.get(row.bookingId) ?? 0),
-    ),
-  }));
+  // DB aggregates per settled/monthly bucket; cash buckets are total − monthly.
+  // Adjustment sums reduce to the same effective commission the finance
+  // queue settles (admin settlement helpers), clamped per bucket.
+  const ledgerBucket = async (settled: boolean, monthlyOnly: boolean) => {
+    const result = await prisma.commissionLedger.aggregate({
+      _sum: { grossPaisa: true, commissionPaisa: true },
+      _count: { _all: true },
+      where: {
+        workerId: profile.id,
+        isSettled: settled,
+        ...notExcluded,
+        ...(monthlyOnly ? { booking: { company: { billingMode: "MONTHLY" as const } } } : {}),
+      },
+    });
+    return {
+      grossPaisa: result._sum.grossPaisa ?? 0,
+      commissionPaisa: result._sum.commissionPaisa ?? 0,
+      count: result._count._all,
+    };
+  };
 
-  const grossPaisa = effective.reduce((total, row) => total + row.grossPaisa, 0);
-  const commissionPaisa = effective.reduce((total, row) => total + row.commissionPaisa, 0);
-  const isMonthly = (row: (typeof effective)[number]) =>
-    row.booking.company?.billingMode === "MONTHLY";
+  const adjustmentBucket = async (settled: boolean, monthlyOnly: boolean) => {
+    const result = await prisma.commissionAdjustment.aggregate({
+      _sum: { amountPaisa: true },
+      where: {
+        workerId: profile.id,
+        ...notExcluded,
+        booking: {
+          ledger: { is: { isSettled: settled } },
+          ...(monthlyOnly ? { company: { billingMode: "MONTHLY" as const } } : {}),
+        },
+      },
+    });
+    return result._sum.amountPaisa ?? 0;
+  };
+
+  const [
+    totalUnsettled,
+    totalSettled,
+    monthlyUnsettled,
+    monthlySettled,
+    adjTotalUnsettled,
+    adjTotalSettled,
+    adjMonthlyUnsettled,
+    adjMonthlySettled,
+    completedJobs,
+  ] = await Promise.all([
+    ledgerBucket(false, false),
+    ledgerBucket(true, false),
+    ledgerBucket(false, true),
+    ledgerBucket(true, true),
+    adjustmentBucket(false, false),
+    adjustmentBucket(true, false),
+    adjustmentBucket(false, true),
+    adjustmentBucket(true, true),
+    prisma.booking.count({ where: { workerId: profile.id, status: "COMPLETED" } }),
+  ]);
 
   // Cash jobs: the pro collected the price, so they owe commission.
-  const commissionDuePaisa = effective
-    .filter((row) => !row.isSettled && !isMonthly(row))
-    .reduce((total, row) => total + row.commissionPaisa, 0);
-  const commissionSettledPaisa = effective
-    .filter((row) => row.isSettled && !isMonthly(row))
-    .reduce((total, row) => total + row.commissionPaisa, 0);
+  const commissionDuePaisa = effectiveCommissionPaisa(
+    totalUnsettled.commissionPaisa - monthlyUnsettled.commissionPaisa,
+    adjTotalUnsettled - adjMonthlyUnsettled,
+  );
+  const commissionSettledPaisa = effectiveCommissionPaisa(
+    totalSettled.commissionPaisa - monthlySettled.commissionPaisa,
+    adjTotalSettled - adjMonthlySettled,
+  );
 
   // Monthly company jobs: the platform collected, so it owes the pro net.
-  const payoutDuePaisa = effective
-    .filter((row) => !row.isSettled && isMonthly(row))
-    .reduce((total, row) => total + row.grossPaisa - row.commissionPaisa, 0);
-  const payoutPaidPaisa = effective
-    .filter((row) => row.isSettled && isMonthly(row))
-    .reduce((total, row) => total + row.grossPaisa - row.commissionPaisa, 0);
+  const payoutDuePaisa = payoutNetPaisa(
+    monthlyUnsettled.grossPaisa,
+    monthlyUnsettled.commissionPaisa,
+    adjMonthlyUnsettled,
+  );
+  const payoutPaidPaisa = payoutNetPaisa(
+    monthlySettled.grossPaisa,
+    monthlySettled.commissionPaisa,
+    adjMonthlySettled,
+  );
+
+  const grossPaisa = totalUnsettled.grossPaisa + totalSettled.grossPaisa;
+  const commissionPaisa =
+    commissionDuePaisa +
+    commissionSettledPaisa +
+    effectiveCommissionPaisa(monthlyUnsettled.commissionPaisa, adjMonthlyUnsettled) +
+    effectiveCommissionPaisa(monthlySettled.commissionPaisa, adjMonthlySettled);
 
   return {
     grossPaisa,
@@ -742,6 +1012,7 @@ export async function getWorkerEarnings(userId: string): Promise<EarningsView | 
     commissionSettledPaisa,
     payoutDuePaisa,
     payoutPaidPaisa,
-    jobs: rows.length,
+    jobs: totalUnsettled.count + totalSettled.count,
+    completedJobs,
   };
 }

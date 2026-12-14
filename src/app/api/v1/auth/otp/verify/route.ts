@@ -7,13 +7,13 @@ import {
   ACCESS_TOKEN_MINUTES,
   createMobileSession,
   createWebSession,
+  ipHashOf,
   issueAccessToken,
   SESSION_COOKIE,
   sessionCookieOptions,
 } from "@/features/auth/session";
 import { assertSameOrigin, clientIp, fail, handleRouteError, ok, readJson, requestIdOf } from "@/lib/api";
 import { isOfficeRoles, OFFICE_COOKIE, officeCookieOptions } from "@/features/auth/cookies";
-import { sha256Hex } from "@/lib/crypto";
 import { createLogger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -36,30 +36,31 @@ export async function POST(request: Request) {
     }
 
     const ip = clientIp(request);
-    const result = await verifyOtp({ phone, code: parsed.data.code, ip });
+    const result = await verifyOtp({ phone, code: parsed.data.code, purpose: parsed.data.purpose, ip });
 
     if (!result.ok) {
-      const message =
-        result.code === "EXPIRED"
-          ? "That code has expired. Request a new one."
-          : result.code === "TOO_MANY_ATTEMPTS"
-            ? "Too many attempts. Request a new code."
-            : result.code === "RATE_LIMITED"
-              ? "Too many attempts. Try again later."
-              : "That code is not correct.";
-
-      const status = result.code === "RATE_LIMITED" || result.code === "TOO_MANY_ATTEMPTS" ? 429 : 401;
-      return fail(status, result.code, message);
+      // Uniform invalid-code answer: missing, expired, exhausted and wrong
+      // codes are indistinguishable to the caller.
+      if (result.code === "RATE_LIMITED") {
+        return fail(429, "RATE_LIMITED", "Too many attempts. Try again later.");
+      }
+      return fail(401, "INVALID_CODE", "That code is not correct.");
     }
 
+    const userAgent = request.headers.get("user-agent");
+
     // A confirmed second factor is required before any session is issued.
+    // The ticket is bound to this IP-hash + user-agent.
     if (await mfaRequired(result.userId)) {
-      return ok({ mfaRequired: true, mfaTicket: sealMfaTicket({ userId: result.userId }) });
+      return ok({
+        mfaRequired: true,
+        mfaTicket: sealMfaTicket({ userId: result.userId, ipHash: ipHashOf(ip), userAgent }),
+      });
     }
 
     const meta = {
-      userAgent: request.headers.get("user-agent"),
-      ipHash: ip ? sha256Hex(ip) : null,
+      userAgent,
+      ipHash: ipHashOf(ip),
     };
 
     if (parsed.data.channel === "mobile") {

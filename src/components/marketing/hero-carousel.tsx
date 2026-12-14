@@ -54,6 +54,10 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
     reducedServerSnapshot,
   );
 
+  if (active > count - 1) {
+    setActive(Math.max(0, count - 1));
+  }
+
   useEffect(() => {
     if (count <= 1 || hovered || userPaused || hidden || !inView || reduceMotion) return;
     const timer = window.setTimeout(() => {
@@ -135,11 +139,11 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
         prefetch={false}
         className="caption-in absolute right-6 bottom-14 hidden max-w-[280px] flex-col gap-0.5 rounded-card bg-brand-900/70 px-4 py-3 text-white backdrop-blur-md lg:flex"
       >
-        <span className="text-[10px] font-semibold tracking-[0.1em] text-white/60 uppercase">
+        <span className="text-caption font-semibold tracking-[0.1em] text-white/60 uppercase">
           {current.category}
         </span>
-        <span className="text-[14px] font-semibold">{current.name}</span>
-        <span className="flex items-center justify-between gap-3 text-[13px] text-brick-300">
+        <span className="text-body-sm font-semibold">{current.name}</span>
+        <span className="flex items-center justify-between gap-3 text-body-sm text-brick-300">
           {current.price}
           <svg
             viewBox="0 0 24 24"
@@ -154,6 +158,19 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
             <path d="M4 12h15m0 0-5-5m5 5-5 5" />
           </svg>
         </span>
+      </Link>
+
+      <Link
+        key={`${active}-mobile-caption`}
+        href={current.href as never}
+        prefetch={false}
+        className="caption-in absolute bottom-4 left-4 flex max-w-[60vw] flex-col gap-0.5 rounded-card bg-brand-900/70 px-3 py-2 text-white backdrop-blur-md lg:hidden"
+      >
+        <span className="text-caption font-semibold tracking-[0.1em] text-white/60 uppercase">
+          {current.category}
+        </span>
+        <span className="truncate text-body-sm font-semibold">{current.name}</span>
+        <span className="text-caption font-medium text-brick-300">{current.price}</span>
       </Link>
 
       {count > 1 ? (

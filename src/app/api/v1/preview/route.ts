@@ -12,21 +12,42 @@ import {
 
 export const dynamic = "force-dynamic";
 
+/** State changes are POST-only (form fields); a GET link must never toggle. */
+export async function GET() {
+  return NextResponse.json(
+    { error: { code: "METHOD_NOT_ALLOWED", message: "Use POST to change preview mode." } },
+    { status: 405, headers: { allow: "POST" } },
+  );
+}
+
 /** Toggles the office "view site" preview. This is a UX cookie, not a grant. */
-export async function GET(request: Request) {
+export async function POST(request: Request) {
   const url = new URL(request.url);
   const actor = await getActor(request);
   const office = actor ? isOfficeRoles(actor.roles) : false;
 
-  if (url.searchParams.get("exit") === "1" || !office) {
-    const response = NextResponse.redirect(new URL(office ? "/admin" : "/", url));
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return NextResponse.json(
+      { error: { code: "VALIDATION", message: "Send the preview form fields." } },
+      { status: 422 },
+    );
+  }
+  const enter = String(form.get("enter") ?? "") === "1";
+  const exit = String(form.get("exit") ?? "") === "1";
+  const nextRaw = form.get("next");
+  const next = safeInternalPath(typeof nextRaw === "string" ? nextRaw : null, "/");
+
+  if (exit || !office || !enter) {
+    const response = NextResponse.redirect(new URL(office ? "/admin" : "/", url), 303);
     response.cookies.set(PREVIEW_COOKIE, "", clearedCookieOptions());
     if (office) response.cookies.set(OFFICE_COOKIE, "1", officeCookieOptions(officeHintExpiry()));
     return response;
   }
 
-  const next = safeInternalPath(url.searchParams.get("next"), "/");
-  const response = NextResponse.redirect(new URL(next, url));
+  const response = NextResponse.redirect(new URL(next, url), 303);
   response.cookies.set(PREVIEW_COOKIE, "1", previewCookieOptions());
   response.cookies.set(OFFICE_COOKIE, "1", officeCookieOptions(officeHintExpiry()));
   return response;

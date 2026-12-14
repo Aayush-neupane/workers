@@ -42,7 +42,7 @@ export function RepeatBookingButton({ bookingId }: { bookingId: string }) {
         <select
           value={intervalWeeks}
           onChange={(event) => setIntervalWeeks(Number(event.target.value))}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         >
           {intervals.map((option) => (
             <option key={option.weeks} value={option.weeks}>

@@ -30,27 +30,40 @@ export async function requestReviewPhotoTicket(input: {
   }
 
   const prisma = getPrisma();
-  const review = await prisma.review.findFirst({
-    where: { id: input.reviewId, customerId: input.customerId },
-    select: { id: true, photos: { select: { id: true } } },
-  });
-  if (!review) throw new AppError("NOT_FOUND", "That review does not exist.", 404);
-  if (review.photos.length >= MAX_REVIEW_PHOTOS) {
-    throw new AppError("CONFLICT", "Three photos per review is the limit.", 409);
-  }
-
   const photoId = randomUUID();
-  const key = photoKey(review.id, photoId);
-  const ticket = createUploadTicket({ key, contentType: input.contentType, sizeBytes: input.sizeBytes });
-
-  await prisma.reviewPhoto.create({
-    data: {
-      id: photoId,
-      reviewId: review.id,
-      storageKey: key,
-      contentType: input.contentType,
-      sizeBytes: input.sizeBytes,
-    },
+  // Recount + insert in one tx under the booking row lock, so parallel
+  // tickets cannot both slip past the 3-photo cap.
+  const key = await prisma.$transaction(async (tx) => {
+    const review = await tx.review.findFirst({
+      where: { id: input.reviewId, customerId: input.customerId },
+      select: { id: true, status: true, bookingId: true },
+    });
+    if (!review) throw new AppError("NOT_FOUND", "That review does not exist.", 404);
+    if (review.status === "REJECTED") {
+      throw new AppError("CONFLICT", "That review is closed.", 409);
+    }
+    await tx.$queryRaw`SELECT id FROM bookings WHERE id = ${review.bookingId} FOR UPDATE`;
+    const count = await tx.reviewPhoto.count({ where: { reviewId: review.id } });
+    if (count >= MAX_REVIEW_PHOTOS) {
+      throw new AppError("CONFLICT", "Three photos per review is the limit.", 409);
+    }
+    const k = photoKey(review.id, photoId);
+    await tx.reviewPhoto.create({
+      data: {
+        id: photoId,
+        reviewId: review.id,
+        storageKey: k,
+        contentType: input.contentType,
+        sizeBytes: input.sizeBytes,
+      },
+    });
+    return k;
+  });
+  const ticket = createUploadTicket({
+    key,
+    contentType: input.contentType,
+    sizeBytes: input.sizeBytes,
+    actorId: input.customerId,
   });
 
   const encodedKey = key.split("/").map(encodeURIComponent).join("/");

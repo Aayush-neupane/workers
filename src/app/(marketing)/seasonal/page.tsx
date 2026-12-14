@@ -4,17 +4,48 @@ import { PageHero } from "@/components/marketing/page-hero";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { photos } from "@/config/photos";
+import { getServiceBySlug } from "@/features/catalog/catalog";
 import { dict } from "@/i18n/server";
+import { priceLabel } from "@/lib/money";
 
 export const metadata: Metadata = {
   title: "Seasonal checklists",
   description:
     "Monsoon, Tihar and winter home checklists for Damak. Book each fix with a verified pro.",
+  alternates: { canonical: "/seasonal" },
+  openGraph: {
+    url: "/seasonal",
+    title: "Seasonal checklists",
+    description:
+      "Monsoon, Tihar and winter home checklists for Damak. Book each fix with a verified pro.",
+  },
 };
 
 export default async function SeasonalPage() {
   const t = await dict();
-  const lists = t.seasonal.lists;
+
+  const lists = (
+    await Promise.all(
+      t.seasonal.lists.map(async (list) => {
+        const items = (
+          await Promise.all(
+            list.items.map(async (item) => {
+              const service = await getServiceBySlug(item.slug);
+              return service
+                ? {
+                    label: item.label,
+                    slug: service.slug,
+                    pricingModel: service.pricingModel,
+                    basePricePaisa: service.basePricePaisa,
+                  }
+                : null;
+            }),
+          )
+        ).filter((item) => item !== null);
+        return { ...list, items };
+      }),
+    )
+  ).filter((list) => list.items.length > 0);
 
   return (
     <div className="flex flex-col">
@@ -36,14 +67,19 @@ export default async function SeasonalPage() {
             <p className="text-body-sm text-ink-2">{list.body}</p>
             <ul className="flex flex-col divide-y divide-line">
               {list.items.map((item) => (
-                <li key={item.label}>
+                <li key={item.slug}>
                   <Link
                     href={`/book/${item.slug}`}
-                    className="flex min-h-12 items-center justify-between gap-3 py-1 text-body-sm text-ink"
+                    className="flex min-h-12 flex-wrap items-center justify-between gap-3 py-1 text-body-sm text-ink"
                   >
                     <span className="underline underline-offset-4">{item.label}</span>
-                    <span aria-hidden="true" className="text-ink-2">
-                      →
+                    <span className="flex items-center gap-3">
+                      <span className="font-mono tabular text-ink-2">
+                        {priceLabel(item.pricingModel, item.basePricePaisa)}
+                      </span>
+                      <span aria-hidden="true" className="text-ink-2">
+                        →
+                      </span>
                     </span>
                   </Link>
                 </li>
@@ -53,7 +89,7 @@ export default async function SeasonalPage() {
         ))}
 
         <Card className="flex flex-col gap-2 bg-brick-100">
-          <h2 className="text-[20px] font-semibold text-brand-700">{t.seasonal.ctaTitle}</h2>
+          <h2 className="text-title font-semibold text-brand-700">{t.seasonal.ctaTitle}</h2>
           <p className="text-body-sm text-ink-2">{t.seasonal.ctaBody}</p>
           <Link href="/services" className={buttonClasses("primary", "sm") + " self-start"}>
             {t.seasonal.ctaAction}

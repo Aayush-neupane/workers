@@ -134,12 +134,30 @@ export async function notifyOffice(input: {
   title: string;
   body: string;
 }): Promise<void> {
+  const prisma = getPrisma();
+  // Office SMS first, on its own: an admin inbox failure must not lose the page.
   try {
-    const admins = await getPrisma().user.findMany({
+    const prefix = `office_dispatch:${input.bookingId}:${input.title}`;
+    const prior = await prisma.outbox.count({ where: { dedupeKey: { startsWith: `${prefix}:` } } });
+    const id = await enqueueOutbox({
+      channel: "SMS",
+      recipient: brand.supportPhone,
+      body: `Sajilo DMK office: ${input.bookingNo}: ${input.body}`,
+      type: "office_dispatch",
+      // Incident sequence in the key: a repeat incident re-pages instead of
+      // deduping against the first one.
+      dedupeKey: `${prefix}:${prior}`,
+    });
+    await attemptOutbox(id);
+  } catch (error) {
+    logger.warn("notify.office_sms_failed", { bookingId: input.bookingId, error });
+  }
+  try {
+    const admins = await prisma.user.findMany({
       where: { isActive: true, roles: { some: { role: { in: ["ADMIN", "SUPERADMIN"] } } } },
       select: { id: true },
     });
-    await Promise.all(
+    const results = await Promise.allSettled(
       admins.map((admin) =>
         notifyUser({
           userId: admin.id,
@@ -151,14 +169,11 @@ export async function notifyOffice(input: {
         }),
       ),
     );
-    const id = await enqueueOutbox({
-      channel: "SMS",
-      recipient: brand.supportPhone,
-      body: `Sajilo DMK office: ${input.bookingNo}: ${input.body}`,
-      type: "office_dispatch",
-      dedupeKey: `office_dispatch:${input.bookingId}:${input.title}`,
-    });
-    await attemptOutbox(id);
+    for (const result of results) {
+      if (result.status === "rejected") {
+        logger.warn("notify.office_admin_failed", { bookingId: input.bookingId, error: result.reason });
+      }
+    }
   } catch (error) {
     logger.warn("notify.office_failed", { bookingId: input.bookingId, error });
   }

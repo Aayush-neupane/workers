@@ -6,6 +6,7 @@ import {
   ACCESS_TOKEN_MINUTES,
   createMobileSession,
   createWebSession,
+  ipHashOf,
   issueAccessToken,
   SESSION_COOKIE,
   sessionCookieOptions,
@@ -14,7 +15,6 @@ import { isOfficeRoles, OFFICE_COOKIE, officeCookieOptions } from "@/features/au
 import { assertSameOrigin, clientIp, fail, handleRouteError, ok, readJson } from "@/lib/api";
 import { limiter } from "@/lib/rate-limit";
 import { safeInternalPath } from "@/lib/paths";
-import { sha256Hex } from "@/lib/crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,10 @@ export async function POST(request: Request) {
       return fail(401, "UNAUTHORIZED", "That sign-in step expired. Start again.");
     }
 
-    const pending = openMfaTicket(sealed);
+    const pending = openMfaTicket(sealed, {
+      ipHash: ipHashOf(clientIp(request)),
+      userAgent: request.headers.get("user-agent"),
+    });
     const limited = limiter.check(`mfa:${pending.userId}`, 10, 10 * 60_000);
     if (!limited.allowed) {
       return fail(429, "RATE_LIMITED", "Too many attempts. Try again in a few minutes.");
@@ -48,7 +51,7 @@ export async function POST(request: Request) {
     const ip = clientIp(request);
     const meta = {
       userAgent: request.headers.get("user-agent"),
-      ipHash: ip ? sha256Hex(ip) : null,
+      ipHash: ipHashOf(ip),
     };
 
     if (parsed.data.channel === "mobile") {
@@ -59,12 +62,14 @@ export async function POST(request: Request) {
         sessionId: session.sessionId,
         roles: profile.roles,
       });
-      return ok({
+      const response = ok({
         accessToken,
         refreshToken: session.token,
         expiresIn: ACCESS_TOKEN_MINUTES * 60,
         user: { id: profile.id, phone: profile.phone, name: profile.name, roles: profile.roles },
       });
+      response.cookies.set(MFA_COOKIE, "", clearedMfaCookieOptions());
+      return response;
     }
 
     const session = await createWebSession(pending.userId, meta);

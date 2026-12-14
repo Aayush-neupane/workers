@@ -95,13 +95,30 @@ export async function getCategoryBySlug(slug: string): Promise<CatalogCategory |
  * Postgres ILIKE search across service name, summary, category name and
  * Nepali name. An empty query returns the ordered catalog.
  */
+/** Actual active-catalog price band for JSON-LD; null when the catalog is empty. */
+export async function getCatalogPriceBand(): Promise<{ minPaisa: number; maxPaisa: number } | null> {
+  const agg = await getPrisma().service.aggregate({
+    where: { isActive: true },
+    _min: { basePricePaisa: true },
+    _max: { basePricePaisa: true },
+  });
+  const minPaisa = agg._min.basePricePaisa;
+  const maxPaisa = agg._max.basePricePaisa;
+  return minPaisa === null || maxPaisa === null ? null : { minPaisa, maxPaisa };
+}
+
 export async function searchServices(input: {
   query?: string;
   categorySlug?: string;
   limit?: number;
+  offset?: number;
 }): Promise<CatalogService[]> {
-  const query = input.query?.trim() ?? "";
+  // Normalized cache/search key: case and outer whitespace never change results.
+  // NOTE: leading-wildcard ILIKE still needs a trigram index (schema agent) —
+  // routes constrain this with min-length + IP limiter meanwhile.
+  const query = input.query?.trim().toLowerCase() ?? "";
   const limit = Math.min(input.limit ?? CATALOG_PAGE_SIZE, 50);
+  const offset = Math.max(0, Math.floor(input.offset ?? 0));
 
   const where: Prisma.ServiceWhereInput = { isActive: true };
 
@@ -122,6 +139,7 @@ export async function searchServices(input: {
     where,
     orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
     take: limit,
+    skip: offset,
     select: listSelect,
   });
 }

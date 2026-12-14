@@ -8,6 +8,9 @@ import { categoryPhoto } from "@/config/photos";
 import { getCategoryBySlug, listCategories, listServicesByCategory } from "@/features/catalog/catalog";
 import { breadcrumbJsonLd, categoryJsonLd, jsonLdHtml } from "@/features/catalog/json-ld";
 import { dict } from "@/i18n/server";
+import { fill } from "@/i18n/en";
+import { getAdminSettings } from "@/features/admin/settings";
+import { appOrigin } from "@/lib/api";
 
 export const revalidate = 300;
 
@@ -27,6 +30,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     title: `${category.name} in Damak`,
     description: category.summary,
     alternates: { canonical: `/categories/${category.slug}` },
+    openGraph: {
+      title: `${category.name} in Damak`,
+      description: category.summary,
+      url: `/categories/${category.slug}`,
+      type: "website",
+    },
   };
 }
 
@@ -40,7 +49,8 @@ export default async function CategoryPage({ params }: { params: Params }) {
   if (!category) notFound();
 
   const services = await listServicesByCategory(category.slug);
-  const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
+  const settings = await getAdminSettings();
+  const origin = appOrigin();
 
   return (
     <div className="flex flex-col">
@@ -67,7 +77,7 @@ export default async function CategoryPage({ params }: { params: Params }) {
       <section className="border-b border-line bg-brick-100/60">
         <div className="container-page grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_300px] md:items-center md:py-12">
           <div className="flex flex-col gap-4">
-            <nav aria-label="Breadcrumb" className="text-[13px] text-ink-2">
+            <nav aria-label="Breadcrumb" className="text-body-sm text-ink-2">
               <ol className="flex flex-wrap items-center gap-2">
                 <li>
                   <Link href="/" className="inline-flex min-h-11 items-center px-2 -mx-2 underline underline-offset-4">
@@ -80,11 +90,15 @@ export default async function CategoryPage({ params }: { params: Params }) {
                     {t.breadcrumb.services}
                   </Link>
                 </li>
+                <li aria-hidden="true">/</li>
+                <li aria-current="page" className="inline-flex min-h-11 items-center px-2 -mx-2 text-ink">
+                  {category.name}
+                </li>
               </ol>
             </nav>
             <header className="flex flex-col gap-2">
-              <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em] text-ink md:text-[44px]">
-                {category.name} in Damak
+              <h1 className="display-xl font-semibold text-ink">
+                {fill(t.catalog.categoryInCity, { name: category.name, city: settings.city.name })}
               </h1>
               <p className="max-w-[52ch] text-body text-ink-2">{category.summary}</p>
             </header>
@@ -92,7 +106,7 @@ export default async function CategoryPage({ params }: { params: Params }) {
           <div className="relative aspect-[16/10] overflow-hidden rounded-card md:aspect-[4/3]">
             <Image
               src={categoryPhoto(category.slug)}
-              alt=""
+              alt={category.name}
               fill
               priority
               sizes="(max-width: 767px) 100vw, 300px"

@@ -44,6 +44,7 @@ export function LiveStatus({ bookingId, status }: { bookingId: string; status: B
       if (closed || pollTimer) return;
 
       pollTimer = setInterval(() => {
+        if (document.hidden) return;
         void fetch(`/api/v1/bookings/${bookingId}`, { credentials: "same-origin" })
           .then((response) => (response.ok ? response.json() : null))
           .then((payload: { data?: { booking?: { status?: string } } } | null) => {

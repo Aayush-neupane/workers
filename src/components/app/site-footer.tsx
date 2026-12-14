@@ -6,12 +6,12 @@ import { homePathFor } from "@/features/auth/home-path";
 import { dict } from "@/i18n/server";
 
 const linkClass =
-  "inline-flex min-h-11 min-w-11 items-center text-[14px] text-ink-2 transition-colors duration-[var(--motion-fast)] hover:text-ink hover:underline hover:underline-offset-4";
+  "inline-flex min-h-11 min-w-11 items-center text-body-sm text-ink-2 transition-colors duration-[var(--motion-fast)] hover:text-ink hover:underline hover:underline-offset-4";
 
 function Column({ title, links }: { title: string; links: readonly { href: string; label: string }[] }) {
   return (
     <nav aria-label={title} className="flex flex-col gap-1">
-      <h2 className="pb-1 text-[13px] font-semibold tracking-[0.02em] text-ink">{title}</h2>
+      <h2 className="pb-1 text-body-sm font-semibold tracking-[0.02em] text-ink">{title}</h2>
       <ul className="flex flex-col">
         {links.map((item) => (
           <li key={item.href}>
@@ -55,7 +55,7 @@ export async function SiteFooter() {
         <div className="flex flex-col gap-2">
           <Link
             href="/"
-            className="flex min-h-11 w-fit items-center gap-2 font-display text-[21px] font-semibold tracking-[-0.03em] text-ink"
+            className="flex min-h-11 w-fit items-center gap-2 font-display text-title font-semibold tracking-[-0.03em] text-ink"
           >
             <svg
               viewBox="0 0 24 24"
@@ -72,13 +72,13 @@ export async function SiteFooter() {
             </svg>
             {brand.name}
           </Link>
-          <p className="max-w-[30ch] text-[14px] leading-[22px] text-ink-2">{t.footer.tagline}</p>
+          <p className="max-w-[30ch] text-body-sm leading-[22px] text-ink-2">{t.footer.tagline}</p>
           <a href={`tel:+977${brand.supportPhone}`} className={linkClass}>
             {t.footer.phoneLabel}{" "}
             <span className="ml-1 font-semibold tabular text-ink">{brand.supportPhone}</span>
           </a>
-          <p className="text-[13px] text-muted">{t.footer.hours}</p>
-          <p className="text-[13px] text-muted">{serviceAreaLabel(settings)}</p>
+          <p className="text-body-sm text-muted">{t.footer.hours}</p>
+          <p className="text-body-sm text-muted">{serviceAreaLabel(settings)}</p>
         </div>
 
         <Column title={t.footer.customersTitle} links={bookLinks} />
@@ -88,8 +88,8 @@ export async function SiteFooter() {
 
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-1 px-4 py-5 md:flex-row md:items-center md:justify-between md:px-6">
-          <p className="text-[13px] text-muted">{t.footer.rights}</p>
-          <p className="text-[13px] text-muted">{t.footer.tagline}</p>
+          <p className="text-body-sm text-muted">{t.footer.rights}</p>
+          <p className="text-body-sm text-muted">{t.footer.tagline}</p>
         </div>
       </div>
     </footer>

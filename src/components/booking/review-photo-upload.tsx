@@ -24,26 +24,30 @@ export function ReviewPhotoUpload({
   async function upload(file: File) {
     setBusy(true);
     setError(null);
-    const ticket = await postJson<{ photoId: string; uploadUrl: string }>(
-      `/api/v1/reviews/${reviewId}/photos`,
-      { contentType: file.type, sizeBytes: file.size },
-    );
-    if (!ticket.ok) {
-      setBusy(false);
-      setError(ticket.message);
-      return;
-    }
-    const put = await fetch(ticket.data.uploadUrl, {
-      method: "PUT",
-      headers: { "content-type": file.type },
-      body: file,
-    });
-    setBusy(false);
-    if (!put.ok) {
+    try {
+      const ticket = await postJson<{ photoId: string; uploadUrl: string }>(
+        `/api/v1/reviews/${reviewId}/photos`,
+        { contentType: file.type, sizeBytes: file.size },
+      );
+      if (!ticket.ok) {
+        setError(ticket.message);
+        return;
+      }
+      const put = await fetch(ticket.data.uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": file.type },
+        body: file,
+      });
+      if (!put.ok) {
+        setError(t.booking.reviewPhotoFailed);
+        return;
+      }
+      router.refresh();
+    } catch {
       setError(t.booking.reviewPhotoFailed);
-      return;
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   return (
@@ -51,17 +55,18 @@ export function ReviewPhotoUpload({
       {existing.length > 0 ? (
         <div className="grid grid-cols-3 gap-2">
           {existing.map((photo) => (
-            <div
+            <figure
               key={photo.id}
+              aria-label="Customer photo"
               className="relative aspect-square overflow-hidden rounded-control border border-line bg-surface-2"
             >
               <Image src={photo.url} alt="" fill sizes="30vw" className="object-cover" unoptimized />
-            </div>
+            </figure>
           ))}
         </div>
       ) : null}
       {canAdd ? (
-        <label className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-control border border-control-line bg-surface-2 px-4 text-body-sm font-medium text-ink">
+        <label className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-control border border-control-line bg-surface-2 px-4 text-body-sm font-medium text-ink focus-within:ring-2 focus-within:ring-brand-700 focus-within:ring-offset-1">
           {busy ? t.booking.reviewPhotoUploading : t.booking.reviewPhotoAdd}
           <input
             type="file"

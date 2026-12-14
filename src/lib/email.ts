@@ -43,6 +43,7 @@ export class ResendEmailDriver implements EmailDriver {
         text: message.text,
       }),
     });
+    await response.body?.cancel().catch(() => undefined);
     if (!response.ok) throw new Error(`Email failed with status ${response.status}`);
   }
 }

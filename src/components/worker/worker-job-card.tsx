@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { formatSlotRange } from "@/lib/time";
 import type { WorkerJobView } from "@/features/worker/jobs";
 import { STATUS_LABEL_KEYS } from "@/features/booking/state";
 import { directionsUrl } from "@/lib/maps";
+import { normalizePhone } from "@/features/auth/phone";
 
 export function WorkerJobCard({
   job,
@@ -41,21 +42,49 @@ export function WorkerJobCard({
   const [reason, setReason] = useState("");
   const [code, setCode] = useState("");
   const [codeRequested, setCodeRequested] = useState(false);
+  const [acceptArmed, setAcceptArmed] = useState(false);
+  const armTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(armTimer.current), []);
+
+  function armOrAccept() {
+    if (!acceptArmed) {
+      setAcceptArmed(true);
+      window.clearTimeout(armTimer.current);
+      armTimer.current = window.setTimeout(() => setAcceptArmed(false), 5_000);
+      return;
+    }
+    setAcceptArmed(false);
+    window.clearTimeout(armTimer.current);
+    void accept();
+  }
+
+  const telHref = (() => {
+    const raw = job.customerPhone ?? "";
+    const local = normalizePhone(raw);
+    if (local) return `tel:+977${local}`;
+    const digits = raw.replace(/\D/g, "");
+    return `tel:${raw.trim().startsWith("+") ? `+${digits}` : digits}`;
+  })();
 
   async function accept() {
     if (!job.offerId) return;
     setPending(true);
     setError(null);
-    const result = await postJson<{ bookingId: string }>(
-      `/api/v1/worker/offers/${job.offerId}/accept`,
-      {},
-    );
-    setPending(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ bookingId: string }>(
+        `/api/v1/worker/offers/${job.offerId}/accept`,
+        {},
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setPending(false);
     }
-    router.refresh();
   }
 
   async function decline() {
@@ -154,7 +183,7 @@ export function WorkerJobCard({
           </span>
         ) : null}
         {job.customerPhone ? (
-          <a href={`tel:${job.customerPhone}`} className="min-h-11 underline underline-offset-4">
+          <a href={telHref} className="inline-flex min-h-11 items-center underline underline-offset-4">
             {job.customerPhone}
           </a>
         ) : null}
@@ -212,8 +241,10 @@ export function WorkerJobCard({
           </div>
         ) : (
           <div className="flex gap-2">
-            <Button size="sm" disabled={pending} onClick={() => void accept()}>
-              {t.worker.accept}
+            <Button size="sm" disabled={pending} onClick={() => armOrAccept()}>
+              {acceptArmed
+                ? `${job.serviceName} \u00b7 ${formatNpr(job.estimatePaisa)} \u2014 Tap again to confirm`
+                : t.worker.accept}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => setDeclining(true)}>
               {t.worker.decline}
@@ -236,7 +267,7 @@ export function WorkerJobCard({
         </div>
       ) : null}
 
-      {!offer && ["CONFIRMED", "IN_PROGRESS", "AWAITING_CONFIRMATION"].includes(job.status) ? (
+      {!offer && ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION"].includes(job.status) ? (
         <BookingPhotoUpload bookingId={job.id} />
       ) : null}
 

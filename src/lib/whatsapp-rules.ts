@@ -62,32 +62,36 @@ export function verifyWhatsAppSignature(
 
 export type InboundWhatsApp = { from: string; text: string; id: string };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 /** Text messages only; media, reactions and status callbacks are ignored. */
 export function parseInboundWhatsApp(payload: unknown): InboundWhatsApp[] {
   const out: InboundWhatsApp[] = [];
-  const entries = (payload as { entry?: unknown[] } | null)?.entry;
-  if (!Array.isArray(entries)) return out;
+  try {
+    if (!isRecord(payload) || !Array.isArray(payload.entry)) return out;
 
-  for (const entry of entries) {
-    const changes = (entry as { changes?: unknown[] }).changes;
-    if (!Array.isArray(changes)) continue;
-    for (const change of changes) {
-      const messages = (change as { value?: { messages?: unknown[] } }).value?.messages;
-      if (!Array.isArray(messages)) continue;
-      for (const message of messages.slice(0, 5)) {
-        const row = message as {
-          from?: unknown;
-          id?: unknown;
-          type?: unknown;
-          text?: { body?: unknown };
-        };
-        const from = typeof row.from === "string" ? row.from : "";
-        const body = row.type === "text" && typeof row.text?.body === "string" ? row.text.body : "";
-        const id = typeof row.id === "string" ? row.id : "";
-        if (!from || !body.trim() || !id) continue;
-        out.push({ from, text: body.trim().slice(0, 1000), id });
+    for (const entry of payload.entry) {
+      if (!isRecord(entry) || !Array.isArray(entry.changes)) continue;
+      for (const change of entry.changes) {
+        if (!isRecord(change) || !isRecord(change.value) || !Array.isArray(change.value.messages)) {
+          continue;
+        }
+        for (const message of change.value.messages.slice(0, 5)) {
+          if (!isRecord(message)) continue;
+          const from = typeof message.from === "string" ? message.from : "";
+          const text = isRecord(message.text) ? message.text : null;
+          const body =
+            message.type === "text" && text && typeof text.body === "string" ? text.body : "";
+          const id = typeof message.id === "string" ? message.id : "";
+          if (!from || !body.trim() || !id) continue;
+          out.push({ from, text: body.trim().slice(0, 1000), id });
+        }
       }
     }
+  } catch {
+    return out;
   }
   return out;
 }

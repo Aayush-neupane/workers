@@ -6,13 +6,15 @@ import { useRouter } from "next/navigation";
 /** Refreshes a server-rendered queue so new offers appear without a reload. */
 export function AutoRefresh({ seconds = 20 }: { seconds?: number }) {
   const router = useRouter();
+  const clamped = seconds <= 0 ? 0 : Math.max(5, seconds);
 
   useEffect(() => {
+    if (clamped <= 0) return;
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") router.refresh();
-    }, seconds * 1000);
+    }, clamped * 1000);
     return () => clearInterval(timer);
-  }, [router, seconds]);
+  }, [router, clamped]);
 
   return null;
 }

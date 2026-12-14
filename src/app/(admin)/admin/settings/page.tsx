@@ -7,6 +7,7 @@ import { pageActor } from "@/features/admin/guard";
 import { isMfaEnabled } from "@/features/auth/mfa";
 import { can } from "@/features/admin/permissions";
 import { getAdminSettings } from "@/features/admin/settings";
+import { formatNpr } from "@/lib/money";
 import { dict } from "@/i18n/server";
 
 export const metadata: Metadata = { title: "Settings", robots: { index: false, follow: false } };
@@ -40,7 +41,7 @@ export default async function AdminSettingsPage() {
           </div>
           <div>
             <dt className="text-caption text-muted">{t.admin.settingsQuoteThreshold}</dt>
-            <dd className="font-mono tabular text-ink">{settings.quoteThresholdPaisa}</dd>
+            <dd className="font-mono tabular text-ink">{formatNpr(settings.quoteThresholdPaisa)}</dd>
           </div>
           <div className="sm:col-span-2">
             <dt className="text-caption text-muted">{t.admin.settingsCity}</dt>

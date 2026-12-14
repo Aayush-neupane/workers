@@ -28,7 +28,7 @@ export default async function SupportTicketPage({ params }: { params: Params }) 
 
   return (
     <div className="container-page flex max-w-[42rem] flex-col gap-5 py-8">
-      <Link href="/support" className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
+      <Link href="/support" className="inline-flex min-h-11 items-center text-body-sm text-ink-2 underline underline-offset-4">
         {t.support.back}
       </Link>
 
@@ -58,13 +58,13 @@ export default async function SupportTicketPage({ params }: { params: Params }) 
                 <span>{message.authorName}</span>
                 <span>{formatDateTime(new Date(message.createdAt))}</span>
               </span>
-              <p className="whitespace-pre-line text-body-sm text-ink">{message.body}</p>
+              <p className="whitespace-pre-line break-words text-body-sm text-ink">{message.body}</p>
               {message.attachmentUrl ? (
                 <a
                   href={message.attachmentUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="self-start text-body-sm text-ink underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center self-start break-words text-body-sm text-ink underline underline-offset-4"
                 >
                   {t.support.attachment}
                 </a>

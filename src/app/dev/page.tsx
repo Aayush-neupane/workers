@@ -30,15 +30,18 @@ export default async function DevSignInPage() {
       <ul className="flex max-w-[28rem] flex-col gap-2">
         {DEV_PERSONA_ORDER.map((key) => (
           <li key={key}>
-            <a
-              href={`/dev/login?as=${key}`}
-              className="press flex min-h-12 items-center justify-between gap-3 rounded-control border border-line bg-surface px-4 text-body font-medium text-ink transition-colors duration-[var(--motion-fast)] hover:border-line-strong"
-            >
-              {DEV_PERSONAS[key].label}
-              <span aria-hidden="true" className="font-mono text-caption text-brick-500">
-                {`/dev/login?as=${key}`}
-              </span>
-            </a>
+            <form method="POST" action="/dev/login">
+              <input type="hidden" name="as" value={key} />
+              <button
+                type="submit"
+                className="press flex min-h-12 w-full items-center justify-between gap-3 rounded-control border border-line bg-surface px-4 text-body font-medium text-ink transition-colors duration-[var(--motion-fast)] hover:border-line-strong"
+              >
+                {DEV_PERSONAS[key].label}
+                <span aria-hidden="true" className="font-mono text-caption text-brick-500">
+                  {key}
+                </span>
+              </button>
+            </form>
           </li>
         ))}
       </ul>

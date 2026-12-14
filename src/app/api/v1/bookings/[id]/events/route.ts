@@ -10,6 +10,9 @@ type Params = { params: Promise<{ id: string }> };
 
 const POLL_MS = 3_000;
 const MAX_STREAM_MS = 10 * 60_000;
+const REAUTH_EVERY_POLLS = 10; // ~30s
+const MAX_STREAMS_PER_USER = 3;
+const liveStreams = new Map<string, number>();
 
 /**
  * Server-sent events for the track page. Authorised before the stream opens;
@@ -22,6 +25,12 @@ export async function GET(request: Request, { params }: Params) {
 
     const found = await getBookingForViewer({ bookingId: id, userId: actor.userId, roles: actor.roles });
     if (!found) return fail(404, "NOT_FOUND", "That booking does not exist.");
+
+    const openForUser = liveStreams.get(actor.userId) ?? 0;
+    if (openForUser >= MAX_STREAMS_PER_USER) {
+      return fail(429, "RATE_LIMITED", "Too many live updates. Close a tab and retry.");
+    }
+    liveStreams.set(actor.userId, openForUser + 1);
 
     const encoder = new TextEncoder();
     const prisma = getPrisma();
@@ -39,9 +48,16 @@ export async function GET(request: Request, { params }: Params) {
         controller.enqueue(encoder.encode("retry: 15000\n\n"));
         send(found.booking.status, found.booking.createdAt);
 
+        const releaseStream = () => {
+          const n = (liveStreams.get(actor.userId) ?? 1) - 1;
+          if (n <= 0) liveStreams.delete(actor.userId);
+          else liveStreams.set(actor.userId, n);
+        };
+
         const close = () => {
           if (closed) return;
           closed = true;
+          releaseStream();
           if (timer) clearInterval(timer);
           try {
             controller.close();
@@ -58,10 +74,21 @@ export async function GET(request: Request, { params }: Params) {
         }
 
         const startedAt = Date.now();
+        let polls = 0;
         timer = setInterval(() => {
           void (async () => {
             if (closed) return;
+            polls += 1;
             try {
+              // Reauthorize ~every 30s: access revoked mid-stream closes it.
+              if (polls % REAUTH_EVERY_POLLS === 0) {
+                const still = await getBookingForViewer({
+                  bookingId: id,
+                  userId: actor.userId,
+                  roles: actor.roles,
+                });
+                if (!still) return close();
+              }
               const row = await prisma.booking.findUnique({
                 where: { id },
                 select: { status: true, updatedAt: true },
@@ -76,7 +103,11 @@ export async function GET(request: Request, { params }: Params) {
         }, POLL_MS);
       },
       cancel() {
+        if (closed) return;
         closed = true;
+        const n = (liveStreams.get(actor.userId) ?? 1) - 1;
+        if (n <= 0) liveStreams.delete(actor.userId);
+        else liveStreams.set(actor.userId, n);
         if (timer) clearInterval(timer);
       },
     });

@@ -18,19 +18,6 @@ import { formatDateTime, formatSlotRange } from "@/lib/time";
 export const metadata: Metadata = { title: "Pro", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-const PAYOUT_LABELS: Record<string, string> = {
-  ESEWA: "eSewa",
-  KHALTI: "Khalti",
-  BANK: "Bank transfer",
-};
-
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-function stateLabel(state: string): string {
-  const text = state.replaceAll("_", " ").toLowerCase();
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 function minutesLabel(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
@@ -48,10 +35,21 @@ export default async function AdminWorkerDetailPage({
   if (!actor) return <AdminForbidden title={t.admin.workersTitle} />;
 
   const { id } = await params;
-  const worker = await getAdminWorker(id);
+  const worker = await getAdminWorker(id, actor.userId);
   if (!worker) notFound();
 
   const suspended = worker.state === "SUSPENDED";
+  const canVerify = can(actor.roles, "workers.verify");
+  const canFinance = can(actor.roles, "finance.view");
+  const days = [
+    t.worker.daySunday,
+    t.worker.dayMonday,
+    t.worker.dayTuesday,
+    t.worker.dayWednesday,
+    t.worker.dayThursday,
+    t.worker.dayFriday,
+    t.worker.daySaturday,
+  ];
   const canReview = can(actor.roles, "workers.verify") && ["UNDER_REVIEW", "REJECTED"].includes(worker.state);
   const canSuspend = can(actor.roles, "workers.suspend") && (worker.state === "VERIFIED" || suspended);
 
@@ -64,7 +62,8 @@ export default async function AdminWorkerDetailPage({
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-display-lg text-ink">{worker.name}</h1>
           <Badge tone={worker.state === "VERIFIED" ? "success" : suspended ? "accent" : "neutral"}>
-            {stateLabel(worker.state)}
+            {t.worker.stateLabels[worker.state as keyof typeof t.worker.stateLabels] ??
+              worker.state}
           </Badge>
         </div>
         <p className="text-body-sm text-ink-2">
@@ -80,7 +79,11 @@ export default async function AdminWorkerDetailPage({
               <div className="grid gap-1 border-b border-line py-2 sm:grid-cols-[10rem_1fr]">
                 <dt className="text-caption text-muted">{t.admin.workerPayout}</dt>
                 <dd className="text-body-sm text-ink">
-                  {worker.payoutMethod ? (PAYOUT_LABELS[worker.payoutMethod] ?? worker.payoutMethod) : "—"}
+{worker.payoutMethod
+                    ? (t.worker.payoutLabels[
+                        worker.payoutMethod as keyof typeof t.worker.payoutLabels
+                      ] ?? worker.payoutMethod)
+                    : "—"}
                   {worker.payoutAccountNoMasked ? ` · ${worker.payoutAccountNoMasked}` : ""}
                 </dd>
               </div>
@@ -101,10 +104,14 @@ export default async function AdminWorkerDetailPage({
                 <dt className="text-caption text-muted">{t.admin.workerReviewNote}</dt>
                 <dd className="text-body-sm text-ink">{worker.reviewNote ?? "—"}</dd>
               </div>
-              <div className="grid gap-1 py-2 sm:grid-cols-[10rem_1fr]">
-                <dt className="text-caption text-muted">{t.admin.workerCommissionDue}</dt>
-                <dd className="font-mono tabular text-price text-ink">{formatNpr(worker.openCommissionPaisa)}</dd>
-              </div>
+              {canFinance ? (
+                <div className="grid gap-1 py-2 sm:grid-cols-[10rem_1fr]">
+                  <dt className="text-caption text-muted">{t.admin.workerCommissionDue}</dt>
+                  <dd className="font-mono tabular text-price text-ink">
+                    {formatNpr(worker.openCommissionPaisa)}
+                  </dd>
+                </div>
+              ) : null}
             </dl>
           </Card>
 
@@ -117,7 +124,7 @@ export default async function AdminWorkerDetailPage({
                 <ul className="flex flex-col gap-1 text-body-sm text-ink-2">
                   {worker.availability.map((row) => (
                     <li key={row.weekday}>
-                      {DAYS[row.weekday]}: {minutesLabel(row.startMinute)}–{minutesLabel(row.endMinute)}
+{days[row.weekday]}: {minutesLabel(row.startMinute)}–{minutesLabel(row.endMinute)}
                     </li>
                   ))}
                 </ul>
@@ -128,8 +135,8 @@ export default async function AdminWorkerDetailPage({
               <h2 className="font-display text-heading text-ink">{t.admin.workerDocuments}</h2>
               <AdminDocumentManager
                 workerId={worker.workerId}
-                documents={worker.documents}
-                canReview={can(actor.roles, "workers.verify")}
+                documents={canVerify ? worker.documents : []}
+                canReview={canVerify}
               />
             </Card>
           </div>

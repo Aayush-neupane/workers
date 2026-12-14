@@ -51,7 +51,7 @@ export function MfaForm() {
           autoComplete="one-time-code"
           maxLength={6}
           onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-          className="min-h-13 w-full rounded-control border border-control-line bg-surface px-4 font-mono text-[20px] tracking-[0.3em] text-ink"
+          className="min-h-13 w-full rounded-control border border-control-line bg-surface px-4 font-mono text-title tracking-[0.3em] text-ink"
         />
       </label>
 

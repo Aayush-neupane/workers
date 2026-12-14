@@ -10,6 +10,7 @@ import { notifyUser } from "@/features/notifications/notifications";
 import { preferredFirst, rankCandidates, type WorkerCandidate } from "./ranking";
 import { SAME_DAY_OFFER_MINUTES } from "./urgency";
 import { notifyOffice, smsEscalated } from "./notify";
+import { cancelSlaAlarm } from "./sla";
 
 const logger = createLogger();
 
@@ -19,7 +20,13 @@ export const OFFER_MINUTES = 15;
 /** Three failed offers (decline or timeout) hand the job to the office. */
 export const MAX_FAILED_OFFERS = 3;
 
-const BLOCKING_STATUSES: BookingStatus[] = ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS"];
+const BLOCKING_STATUSES: BookingStatus[] = [
+  "CONFIRMED",
+  "EN_ROUTE",
+  "IN_PROGRESS",
+  // A job finished but not yet code-confirmed still occupies its slot.
+  "AWAITING_CONFIRMATION",
+];
 
 type Tx = Prisma.TransactionClient;
 
@@ -165,7 +172,7 @@ export async function offerNext(bookingId: string): Promise<DispatchResult> {
         requestedWorkerId: true,
         urgency: true,
         customer: { select: { id: true, phone: true } },
-        events: { where: { type: "ESCALATED" }, select: { id: true } },
+        events: { where: { type: "ESCALATED" }, select: { id: true, createdAt: true } },
         offers: { orderBy: { createdAt: "desc" } },
       },
     });
@@ -177,8 +184,8 @@ export async function offerNext(bookingId: string): Promise<DispatchResult> {
     );
 
     for (const offer of stale) {
-      await tx.bookingOffer.update({
-        where: { id: offer.id },
+      await tx.bookingOffer.updateMany({
+        where: { id: offer.id, status: "OFFERED" },
         data: { status: "EXPIRED", respondedAt: now },
       });
       await tx.bookingEvent.create({
@@ -208,17 +215,19 @@ export async function offerNext(bookingId: string): Promise<DispatchResult> {
     const escalate = async (
       reason: string,
     ): Promise<{ result: DispatchResult; notify: PendingDispatchNotify | null }> => {
-      let first = booking.events.length === 0;
+      const last = booking.events.reduce<number>(
+        (max, event) => Math.max(max, event.createdAt.getTime()),
+        Number.NEGATIVE_INFINITY,
+      );
+      // First escalation pages; repeats stay silent for 24h, then re-page.
+      const first = now.getTime() - last > 24 * 60 * 60_000;
       if (first) {
         await tx.bookingEvent.create({
           data: { bookingId, type: "ESCALATED", note: reason },
         });
-      } else {
-        first = false;
       }
       return {
         result: { kind: "escalated", reason },
-        // Repeat escalations stay silent; only the first pages the office.
         notify: first
           ? {
               kind: "escalated",
@@ -232,6 +241,10 @@ export async function offerNext(bookingId: string): Promise<DispatchResult> {
           : null,
       };
     };
+
+    if (booking.slotStart.getTime() <= now.getTime()) {
+      return await escalate("Slot start has passed");
+    }
 
     if (failures >= MAX_FAILED_OFFERS) {
       return await escalate("Three offers declined or expired");
@@ -336,11 +349,19 @@ export type AcceptedJob = {
   serviceName: string;
 };
 
-/** Locks the booking row so two simultaneous accepts cannot both win. */
+/** Locks offer, then booking, then the worker profile row so two simultaneous accepts cannot both win. */
 export async function acceptOffer(offerId: string, workerUserId: string): Promise<AcceptedJob> {
   const prisma = getPrisma();
 
-  return prisma.$transaction(async (tx) => {
+  const accepted = await prisma.$transaction(async (tx) => {
+    const lockedOffer = await tx.$queryRaw<
+      { id: string; bookingId: string; workerId: string }[]
+    >`
+      SELECT id, "bookingId", "workerId" FROM booking_offers WHERE id = ${offerId} FOR UPDATE
+    `;
+    const offerRow = lockedOffer[0];
+    if (!offerRow) throw new AppError("NOT_FOUND", "That offer does not exist.", 404);
+
     const offer = await tx.bookingOffer.findUnique({
       where: { id: offerId },
       select: {
@@ -349,7 +370,18 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
         expiresAt: true,
         workerId: true,
         bookingId: true,
-        worker: { select: { userId: true, displayName: true, isActive: true } },
+        worker: {
+          select: {
+            userId: true,
+            displayName: true,
+            isActive: true,
+            verificationState: true,
+            dailyCap: true,
+            availability: { select: { weekday: true, startMinute: true, endMinute: true } },
+            user: { select: { isActive: true, phone: true } },
+            services: { select: { serviceId: true } },
+          },
+        },
       },
     });
 
@@ -357,8 +389,11 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
     if (offer.worker.userId !== workerUserId) {
       throw new AppError("FORBIDDEN", "That offer belongs to another pro.", 403);
     }
-    if (!offer.worker.isActive) {
+    if (!offer.worker.isActive || !offer.worker.user.isActive) {
       throw new AppError("FORBIDDEN", "Your pro account is suspended. Contact the office.", 403);
+    }
+    if (offer.worker.verificationState !== "VERIFIED") {
+      throw new AppError("FORBIDDEN", "Your pro account is not verified yet.", 403);
     }
 
     const locked = await tx.$queryRaw<
@@ -387,12 +422,29 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
       select: {
         id: true,
         bookingNo: true,
+        serviceId: true,
         slotStart: true,
         slotEnd: true,
         service: { select: { name: true } },
         customer: { select: { id: true, phone: true } },
       },
     });
+
+    // Eligibility is re-run at accept time, not trusted from offer time.
+    if (full.slotStart.getTime() <= Date.now()) {
+      throw new AppError("CONFLICT", "That slot has already started.", 409);
+    }
+    if (!offer.worker.services.some((row) => row.serviceId === full.serviceId)) {
+      throw new AppError("CONFLICT", "That pro no longer offers this service.", 409);
+    }
+    if (!coversSlot(offer.worker.availability, full.slotStart, full.slotEnd)) {
+      throw new AppError("CONFLICT", "That slot is outside the pro's working hours.", 409);
+    }
+
+    // Serialize against other accepts/assigns for this pro before cap checks.
+    await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM worker_profiles WHERE id = ${offer.workerId} FOR UPDATE
+    `;
 
     const clash = await tx.booking.findFirst({
       where: {
@@ -408,19 +460,38 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
       throw new AppError("CONFLICT", "That pro already has a job in this slot.", 409);
     }
 
+    const dayStart = nepalInstant(nepalDateKey(full.slotStart), 0);
+    const jobsToday = await tx.booking.count({
+      where: {
+        workerId: offer.workerId,
+        id: { not: full.id },
+        status: { in: [...BLOCKING_STATUSES, "AWAITING_CONFIRMATION"] },
+        slotStart: { gte: dayStart, lt: new Date(dayStart.getTime() + 24 * 60 * 60_000) },
+      },
+    });
+    if (jobsToday >= offer.worker.dailyCap) {
+      throw new AppError("CONFLICT", "That pro is fully booked that day.", 409);
+    }
+
     const now = new Date();
-    await tx.bookingOffer.update({
-      where: { id: offer.id },
+    const claimed = await tx.bookingOffer.updateMany({
+      where: { id: offer.id, status: "OFFERED" },
       data: { status: "ACCEPTED", respondedAt: now },
     });
+    if (claimed.count === 0) {
+      throw new AppError("CONFLICT", "This job was already taken.", 409);
+    }
     await tx.bookingOffer.updateMany({
       where: { bookingId: booking.id, status: "OFFERED", id: { not: offer.id } },
       data: { status: "EXPIRED", respondedAt: now },
     });
-    await tx.booking.update({
-      where: { id: booking.id },
+    const confirmed = await tx.booking.updateMany({
+      where: { id: booking.id, status: "AWAITING_WORKER" },
       data: { status: "CONFIRMED", workerId: offer.workerId, assignedAt: now },
     });
+    if (confirmed.count === 0) {
+      throw new AppError("CONFLICT", "This job is no longer open.", 409);
+    }
     await tx.bookingEvent.create({
       data: {
         bookingId: booking.id,
@@ -437,7 +508,7 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
     return {
       bookingId: full.id,
       bookingNo: full.bookingNo,
-      workerPhone: "",
+      workerPhone: offer.worker.user.phone,
       customerId: full.customer.id,
       customerPhone: full.customer.phone,
       workerName: offer.worker.displayName,
@@ -446,17 +517,32 @@ export async function acceptOffer(offerId: string, workerUserId: string): Promis
       serviceName: full.service.name,
     };
   });
+
+  // The SLA alarm is cancelled inside dispatch too (routes also do this);
+  // best-effort post-commit, never fail the accept over it.
+  try {
+    await cancelSlaAlarm(accepted.bookingId);
+  } catch (error) {
+    logger.warn("dispatch.sla_cancel_failed", { bookingId: accepted.bookingId, error });
+  }
+  return accepted;
 }
 
 export async function declineOffer(offerId: string, workerUserId: string, reason: string): Promise<string> {
   const prisma = getPrisma();
 
   return prisma.$transaction(async (tx) => {
+    const lockedOffer = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM booking_offers WHERE id = ${offerId} FOR UPDATE
+    `;
+    if (!lockedOffer[0]) throw new AppError("NOT_FOUND", "That offer does not exist.", 404);
+
     const offer = await tx.bookingOffer.findUnique({
       where: { id: offerId },
       select: {
         id: true,
         status: true,
+        expiresAt: true,
         bookingId: true,
         workerId: true,
         worker: { select: { userId: true, isActive: true } },
@@ -472,11 +558,22 @@ export async function declineOffer(offerId: string, workerUserId: string, reason
     if (offer.status !== "OFFERED") {
       throw new AppError("CONFLICT", "That offer is already closed.", 409);
     }
+    if (offer.expiresAt.getTime() <= Date.now()) {
+      throw new AppError("CONFLICT", "That offer has expired.", 409);
+    }
 
-    await tx.bookingOffer.update({
-      where: { id: offer.id },
+    const lockedBooking = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM bookings WHERE id = ${offer.bookingId} FOR UPDATE
+    `;
+    if (!lockedBooking[0]) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
+
+    const claimed = await tx.bookingOffer.updateMany({
+      where: { id: offer.id, status: "OFFERED" },
       data: { status: "DECLINED", respondedAt: new Date(), reason },
     });
+    if (claimed.count === 0) {
+      throw new AppError("CONFLICT", "That offer is already closed.", 409);
+    }
     await tx.bookingEvent.create({
       data: { bookingId: offer.bookingId, type: "DECLINED", actorUserId: workerUserId, note: reason },
     });
@@ -503,7 +600,7 @@ export async function assignWorker(input: {
 }> {
   const prisma = getPrisma();
 
-  return prisma.$transaction(async (tx) => {
+  const assigned = await prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string; status: BookingStatus }[]>`
       SELECT id, status FROM bookings WHERE id = ${input.bookingId} FOR UPDATE
     `;
@@ -527,19 +624,38 @@ export async function assignWorker(input: {
       },
     });
 
+    if (full.slotStart.getTime() <= Date.now()) {
+      throw new AppError("CONFLICT", "That slot has already started.", 409);
+    }
+
+    // Lock the pro row so clash/cap checks serialize against accepts.
+    await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM worker_profiles WHERE id = ${input.workerId} FOR UPDATE
+    `;
+
     const worker = await tx.workerProfile.findFirst({
       where: {
         id: input.workerId,
         isActive: true,
         verificationState: "VERIFIED",
+        user: { isActive: true },
         services: { some: { serviceId: full.serviceId } },
       },
-      select: { id: true, userId: true, displayName: true, dailyCap: true },
+      select: {
+        id: true,
+        userId: true,
+        displayName: true,
+        dailyCap: true,
+        availability: { select: { weekday: true, startMinute: true, endMinute: true } },
+      },
     });
     if (!worker || worker.userId === full.customer.id) {
       throw new AppError("VALIDATION", "That pro cannot take this service.", 422, {
         workerId: ["That pro does not offer this service or is not verified."],
       });
+    }
+    if (!coversSlot(worker.availability, full.slotStart, full.slotEnd)) {
+      throw new AppError("CONFLICT", "That slot is outside the pro's working hours.", 409);
     }
 
     const clash = await tx.booking.findFirst({
@@ -555,11 +671,25 @@ export async function assignWorker(input: {
       throw new AppError("CONFLICT", "That pro already has a job in this slot.", 409);
     }
 
+    const dayStart = nepalInstant(nepalDateKey(full.slotStart), 0);
+    const jobsToday = await tx.booking.count({
+      where: {
+        workerId: worker.id,
+        status: { in: [...BLOCKING_STATUSES, "AWAITING_CONFIRMATION"] },
+        slotStart: { gte: dayStart, lt: new Date(dayStart.getTime() + 24 * 60 * 60_000) },
+      },
+    });
+    if (jobsToday >= worker.dailyCap) {
+      throw new AppError("CONFLICT", "That pro is fully booked that day.", 409);
+    }
+
     const now = new Date();
     await tx.bookingOffer.updateMany({
       where: { bookingId: full.id, status: "OFFERED" },
       data: { status: "EXPIRED", respondedAt: now },
     });
+    // Resurrecting a previously declined/expired offer row resets its
+    // expiry and reason so no stale decline text survives on an ACCEPTED row.
     await tx.bookingOffer.upsert({
       where: { bookingId_workerId: { bookingId: full.id, workerId: worker.id } },
       create: {
@@ -569,12 +699,15 @@ export async function assignWorker(input: {
         expiresAt: now,
         respondedAt: now,
       },
-      update: { status: "ACCEPTED", respondedAt: now },
+      update: { status: "ACCEPTED", respondedAt: now, expiresAt: now, reason: null },
     });
-    await tx.booking.update({
-      where: { id: full.id },
+    const confirmed = await tx.booking.updateMany({
+      where: { id: full.id, status: "AWAITING_WORKER" },
       data: { status: "CONFIRMED", workerId: worker.id, assignedAt: now },
     });
+    if (confirmed.count === 0) {
+      throw new AppError("CONFLICT", "Only unassigned bookings can be assigned.", 409);
+    }
     await tx.bookingEvent.create({
       data: {
         bookingId: full.id,
@@ -603,40 +736,23 @@ export async function assignWorker(input: {
       serviceName: full.service.name,
     };
   });
+
+  try {
+    await cancelSlaAlarm(assigned.bookingId);
+  } catch (error) {
+    logger.warn("dispatch.sla_cancel_failed", { bookingId: assigned.bookingId, error });
+  }
+  return assigned;
 }
 
-/**
- * The office queue: waiting bookings nobody is currently being asked about.
- *
- * Read-path fallback: an offer nobody answered is advanced first so the queue
- * shows the real state. The cron `sweepDispatchOffers` is the primary driver;
- * this fallback keeps the queue correct when the cron has not run yet.
- */
-export async function listUnassigned() {
-  const prisma = getPrisma();
-
-  const stale = await prisma.booking.findMany({
-    where: {
-      status: "AWAITING_WORKER",
-      offers: { some: { status: "OFFERED", expiresAt: { lte: new Date() } } },
-    },
-    select: { id: true },
-    take: 20,
-  });
-  for (const row of stale) {
-    try {
-      await offerNext(row.id);
-    } catch {
-      // A single bad row must not hide the queue.
-    }
-  }
-
-  return prisma.booking.findMany({
+/** Pure read of the office queue; never advances offers. */
+export async function listUnassignedBookings() {
+  return getPrisma().booking.findMany({
     where: {
       status: "AWAITING_WORKER",
       offers: { none: { status: "OFFERED" } },
     },
-    orderBy: { slotStart: "asc" },
+    orderBy: [{ slotStart: "asc" }, { createdAt: "asc" }],
     select: {
       id: true,
       bookingNo: true,
@@ -657,4 +773,33 @@ export async function listUnassigned() {
         a.slotStart.getTime() - b.slotStart.getTime(),
     ),
   );
+}
+
+/**
+ * Legacy advancing wrapper: an offer nobody answered is advanced first so
+ * legacy read-path callers (admin dispatch page) show the real state. The
+ * cron `sweepDispatchOffers` is the primary driver. New GET routes must use
+ * the pure `listUnassignedBookings` instead — GET must not mutate.
+ */
+export async function listUnassigned() {
+  const prisma = getPrisma();
+
+  const stale = await prisma.booking.findMany({
+    where: {
+      status: "AWAITING_WORKER",
+      offers: { some: { status: "OFFERED", expiresAt: { lte: new Date() } } },
+    },
+    select: { id: true },
+    orderBy: [{ slotStart: "asc" }, { createdAt: "asc" }],
+    take: 20,
+  });
+  for (const row of stale) {
+    try {
+      await offerNext(row.id);
+    } catch (error) {
+      logger.warn("dispatch.queue_advance_failed", { bookingId: row.id, error });
+    }
+  }
+
+  return listUnassignedBookings();
 }

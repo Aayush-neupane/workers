@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { fill } from "@/i18n/en";
 import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
+import { safeInternalPath } from "@/lib/paths";
 
 type Audience = "customers" | "pros" | "everyone";
 
@@ -30,24 +31,35 @@ export function BroadcastForm({
   };
 
   async function submit() {
+    const trimmedHref = href.trim();
+    const safeHref = trimmedHref ? safeInternalPath(trimmedHref, "") : "";
+    if (trimmedHref && safeHref !== trimmedHref) {
+      setError("Check the fields and try again.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setSent(null);
-    const result = await postJson<{ recipients: number }>("/api/v1/admin/broadcast", {
-      audience,
-      title: title.trim(),
-      body: body.trim(),
-      href: href.trim(),
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ recipients: number }>("/api/v1/admin/broadcast", {
+        audience,
+        title: title.trim(),
+        body: body.trim(),
+        href: safeHref,
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setSent(result.data.recipients);
+      setTitle("");
+      setBody("");
+      setHref("");
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
     }
-    setSent(result.data.recipients);
-    setTitle("");
-    setBody("");
-    setHref("");
   }
 
   return (
@@ -57,7 +69,7 @@ export function BroadcastForm({
         <select
           value={audience}
           onChange={(event) => setAudience(event.target.value as Audience)}
-          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         >
           {(Object.keys(labels) as Audience[]).map((key) => (
             <option key={key} value={key}>
@@ -73,7 +85,7 @@ export function BroadcastForm({
           value={title}
           maxLength={80}
           onChange={(event) => setTitle(event.target.value)}
-          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
 
@@ -84,7 +96,7 @@ export function BroadcastForm({
           maxLength={400}
           rows={4}
           onChange={(event) => setBody(event.target.value)}
-          className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink"
+          className="rounded-control border border-control-line bg-surface px-3 py-2 text-body text-ink"
         />
       </label>
 
@@ -95,7 +107,7 @@ export function BroadcastForm({
           maxLength={200}
           placeholder="/services"
           onChange={(event) => setHref(event.target.value)}
-          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
         <span className="text-caption text-muted">{t.admin.broadcastHrefHint}</span>
       </label>

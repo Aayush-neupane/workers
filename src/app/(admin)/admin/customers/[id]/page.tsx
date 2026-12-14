@@ -14,11 +14,12 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const { id } = await params;
-  const customer = await getAdminCustomer(id);
+export async function generateMetadata(): Promise<Metadata> {
+  // Gate first and keep the title static: no customer PII in metadata.
+  await pageActor("customers.view");
+  const t = await dict();
   return {
-    title: customer ? `${customer.name || customer.phone} · Customers` : "Customers",
+    title: t.admin.customersTitle,
     robots: { index: false, follow: false },
   };
 }
@@ -81,7 +82,13 @@ export default async function AdminCustomerDetailPage({ params }: Params) {
                 >
                   {ticket.subject}
                 </Link>
-                <Badge tone={ticket.status === "OPEN" ? "accent" : "neutral"}>{ticket.status}</Badge>
+                <Badge tone={ticket.status === "OPEN" ? "accent" : "neutral"}>
+                  {ticket.status === "RESOLVED"
+                    ? t.admin.ticketResolved
+                    : ticket.status === "OPEN"
+                      ? t.admin.filterOpen
+                      : ticket.status}
+                </Badge>
               </li>
             ))}
           </ul>

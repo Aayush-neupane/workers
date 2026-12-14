@@ -1,6 +1,5 @@
 import { createBookingSchema } from "@/contracts/booking";
 import { createBooking, listCustomerBookings } from "@/features/booking/booking";
-import { escalateStuckPaidOnline, sweepStuckJobs } from "@/features/booking/expiry";
 import { requireActor } from "@/features/auth/session";
 import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
 import { AppError } from "@/lib/errors";
@@ -11,20 +10,12 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const actor = await requireActor(request);
-    // Read-path fallback: the cron owns stuck-booking sweeps, but a customer
-    // opening their list advances anything the cron has not reached yet.
-    // Best-effort; the list must render even if a sweep fails.
-    try {
-      await escalateStuckPaidOnline();
-    } catch {
-      // Sweep failures are logged inside the function.
-    }
-    try {
-      await sweepStuckJobs();
-    } catch {
-      // Sweep failures are logged inside the function.
-    }
-    return ok({ bookings: await listCustomerBookings(actor.userId) });
+    const params = new URL(request.url).searchParams;
+    const cursor = params.get("cursor") ?? undefined;
+    const limitParam = Number(params.get("limit"));
+    const limit = Number.isInteger(limitParam) && limitParam > 0 ? limitParam : undefined;
+    // Sweeps live on the cron route only; a GET must never mutate.
+    return ok({ bookings: await listCustomerBookings(actor.userId, { cursor, limit }) });
   } catch (error) {
     return handleRouteError(error, request);
   }

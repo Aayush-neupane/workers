@@ -31,6 +31,7 @@ import { notifyOffice } from "./notify";
 import { MAX_REVIEW_PHOTOS, reviewPhotosVisible } from "@/features/reviews/photo-rules";
 import { toPhotoViews, type ReviewPhotoView } from "@/features/reviews/photos";
 import { resolveBookableSlot } from "./slots";
+import { assertSlotFree } from "./reschedule";
 import { isSameDaySlot, sameDaySurchargePaisa } from "./urgency";
 import { canReschedule as bookingCanReschedule } from "./reschedule-rules";
 import {
@@ -42,6 +43,67 @@ import {
 } from "@/features/rewards/rewards";
 
 const logger = createLogger();
+
+/** A completion code must be used (or re-minted) within a day of minting. */
+const CODE_TTL_MS = 24 * 60 * 60_000;
+/** Hard cumulative cap on wrong-code attempts per code generation. */
+const MAX_CODE_REJECTS_PER_CODE = 10;
+
+type TxClient = Prisma.TransactionClient;
+
+/** Post-commit notification guard: a ping failure must never 500 a committed write. */
+async function safePostCommit(label: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    logger.warn("booking.post_commit_failed", { label, error });
+  }
+}
+
+function codeMintedAt(booking: { codeRequestedAt: Date | null; createdAt: Date }): Date {
+  return booking.codeRequestedAt ?? booking.createdAt;
+}
+
+/**
+ * Append-only commission reversal for voided bookings. Runs whether or not
+ * the ledger was already settled (a settled row still gets its reversing
+ * adjustment); a zero reversal still closes an unsettled ledger.
+ */
+async function reverseLedgerIfNeeded(
+  tx: TxClient,
+  booking: {
+    id: string;
+    ledger: { id: string; workerId: string; commissionPaisa: number; isSettled: boolean } | null;
+    adjustments: { amountPaisa: number }[];
+  },
+  reason: string,
+): Promise<void> {
+  if (!booking.ledger) return;
+  // A ledger exists only where completion incremented completedJobs, so
+  // voiding it (DISPUTED -> CANCELLED) must reverse that tier counter too.
+  await tx.workerProfile.updateMany({
+    where: { id: booking.ledger.workerId, completedJobs: { gt: 0 } },
+    data: { completedJobs: { decrement: 1 } },
+  });
+  const adjustmentPaisa = booking.adjustments.reduce((sum, a) => sum + a.amountPaisa, 0);
+  const reversal = remainingCommissionPaisa(booking.ledger.commissionPaisa, adjustmentPaisa);
+  if (reversal > 0) {
+    await tx.commissionAdjustment.create({
+      data: {
+        workerId: booking.ledger.workerId,
+        bookingId: booking.id,
+        amountPaisa: -reversal,
+        reason,
+      },
+    });
+  }
+  if (!booking.ledger.isSettled) {
+    await tx.commissionLedger.update({
+      where: { id: booking.ledger.id },
+      data: { isSettled: true, settledAt: new Date() },
+    });
+  }
+}
 
 const bookingInclude = {
   service: { select: { slug: true, name: true, durationMinutes: true } },
@@ -135,6 +197,36 @@ export type BookingView = {
   createdAt: string;
 };
 
+/**
+ * Internal office notes never reach customers or pros: offered-to names,
+ * decline reasons, code-rejection details, escalation reasons and office
+ * refund instructions are redacted to a null note. The office sees all.
+ */
+function safeNoteForViewer(
+  event: { type: BookingEventType; note: string | null },
+  role: "customer" | "worker" | "admin",
+): string | null {
+  if (role === "admin") return event.note;
+  if (!event.note) return null;
+  switch (event.type) {
+    case "OFFERED":
+    case "DECLINED":
+    case "CODE_REJECTED":
+    case "ESCALATED":
+      return null;
+    case "CANCELLED":
+      return event.note.startsWith("OFFICE REFUND REQUIRED") ? "Cancelled" : event.note;
+    case "NOTE":
+      return event.note.startsWith("Reschedule requested:") ||
+        event.note.startsWith("Weekly repeat ended") ||
+        event.note.startsWith("Weekly repeat cancelled")
+        ? event.note
+        : null;
+    default:
+      return event.note;
+  }
+}
+
 function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin" }): BookingView {
   return {
     id: row.id,
@@ -178,7 +270,7 @@ function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin"
     service: row.service,
     events: row.events.map((event) => ({
       type: event.type,
-      note: event.note,
+      note: safeNoteForViewer(event, viewer.role),
       createdAt: event.createdAt.toISOString(),
     })),
     review: row.review
@@ -213,11 +305,15 @@ function toView(row: BookingRow, viewer: { role: "customer" | "worker" | "admin"
         }
       : null,
     canReschedule: bookingCanReschedule(row.status),
-    photos: row.photos.map((photo) => ({
-      id: photo.id,
-      kind: photo.kind,
-      url: signedReadUrl(photo.storageKey),
-    })),
+    photos: row.photos
+      // Defensive: once BookingPhoto.confirmedAt exists, hidden ticks stay
+      // out of every view; before that column lands this shows all photos.
+      .filter((photo) => (photo as { confirmedAt?: Date | null }).confirmedAt !== null)
+      .map((photo) => ({
+        id: photo.id,
+        kind: photo.kind,
+        url: signedReadUrl(photo.storageKey),
+      })),
     parts: row.parts.map((part) => ({
       id: part.id,
       name: part.name,
@@ -245,7 +341,7 @@ export async function nextBookingNumber(tx: Prisma.TransactionClient): Promise<s
     create: { key: "booking_counter", value: { n: 0 } },
   });
 
-  const year = new Date().getUTCFullYear();
+  const year = nepalDateKey(new Date()).slice(0, 4);
   const prefix = `SD-${year}-`;
 
   // A restore, a seed or a booking written outside this function can leave the
@@ -312,8 +408,8 @@ export async function createBooking(input: {
     couponCode: input.payload.couponCode ?? "",
   });
 
-  const existingKey = await prisma.idempotencyKey.findUnique({
-    where: { key: input.idempotencyKey },
+  const existingKey = await prisma.idempotencyKey.findFirst({
+    where: { key: input.idempotencyKey, expiresAt: { gt: new Date() } },
     select: { userId: true, requestHash: true, response: true },
   });
   if (existingKey) {
@@ -397,45 +493,84 @@ export async function createBooking(input: {
     companyId = membership.company.id;
   }
 
-  // Reload/double-tap guard beyond the Idempotency-Key: the same customer
-  // asking for the same service at the same slot within ten minutes gets
-  // their existing booking back instead of a second one. Expired and
-  // cancelled bookings do not count.
-  const recentDupe = await prisma.booking.findFirst({
-    where: {
-      customerId: input.actor.userId,
-      serviceId: service.id,
-      slotStart,
-      createdAt: { gte: new Date(Date.now() - 10 * 60_000) },
-      status: { notIn: ["CANCELLED", "EXPIRED"] },
-    },
-    select: { id: true, bookingNo: true, status: true, discountPaisa: true },
-  });
-  if (recentDupe) {
-    return {
-      bookingId: recentDupe.id,
-      bookingNo: recentDupe.bookingNo,
-      status: recentDupe.status,
-      discountPaisa: recentDupe.discountPaisa,
-    };
-  }
-
   const slotEnd = slot.end;
   if (input.payload.urgency === "SAME_DAY" && !isSameDaySlot(slotStart, new Date())) {
     throw new AppError("VALIDATION", "Same-day dispatch is only for today's slots.", 422, {
       urgency: ["Pick a slot later today."],
     });
   }
-  const surchargePaisa =
-    input.payload.urgency === "SAME_DAY" ? sameDaySurchargePaisa(service.basePricePaisa) : 0;
+  // Same-day surcharge applies to ANY booking for today, whatever urgency
+  // toggle was picked: the cost is the short-notice dispatch, not the label.
+  const surchargePaisa = isSameDaySlot(slotStart, new Date())
+    ? sameDaySurchargePaisa(service.basePricePaisa)
+    : 0;
   const estimatePaisa = service.basePricePaisa + surchargePaisa;
   const completionCode = generateCompletionCode();
   const commissionBps = service.category.commissionBps ?? settings.commissionBps;
 
-  let created: { id: string; bookingNo: string; status: BookingStatus; discountPaisa: number };
+  let created: { id: string; bookingNo: string; status: BookingStatus; discountPaisa: number; isDupe?: boolean };
 
   try {
     created = await prisma.$transaction(async (tx) => {
+      // Re-resolve inside the transaction: the slot may have filled or the
+      // lead window may have closed between the checks above and this write.
+      const freshSlot = resolveBookableSlot(slotStart, new Date());
+      if (!freshSlot.ok) {
+        throw new AppError("VALIDATION", freshSlot.message, 422, { slotStart: [freshSlot.message] });
+      }
+      // Reload/double-tap guard beyond the Idempotency-Key: same customer,
+      // service, slot AND payload fingerprint within ten minutes returns the
+      // existing booking (and records the idempotency response for replays).
+      const recentDupe = await tx.booking.findFirst({
+        where: {
+          customerId: input.actor.userId,
+          serviceId: service.id,
+          slotStart,
+          addressId: address.id,
+          paymentMethod: input.payload.paymentMethod,
+          companyId,
+          createdAt: { gte: new Date(Date.now() - 10 * 60_000) },
+          status: { notIn: ["CANCELLED", "EXPIRED"] },
+        },
+        select: { id: true, bookingNo: true, status: true, discountPaisa: true },
+      });
+      if (recentDupe) {
+        const dupeResponse: CreatedBooking = {
+          bookingId: recentDupe.id,
+          bookingNo: recentDupe.bookingNo,
+          status: recentDupe.status,
+          discountPaisa: recentDupe.discountPaisa,
+        };
+        await tx.idempotencyKey.create({
+          data: {
+            key: input.idempotencyKey,
+            userId: input.actor.userId,
+            endpoint: "POST /api/v1/bookings",
+            requestHash: fingerprint,
+            response: dupeResponse,
+            expiresAt: new Date(Date.now() + 24 * 60 * 60_000),
+          },
+        });
+        return {
+          id: dupeResponse.bookingId,
+          bookingNo: dupeResponse.bookingNo,
+          status: dupeResponse.status,
+          discountPaisa: dupeResponse.discountPaisa,
+          isDupe: true as const,
+        };
+      }
+
+      await assertSlotFree(
+        {
+          bookingId: "",
+          customerId: input.actor.userId,
+          workerId: null,
+          slotStart,
+          slotEnd: freshSlot.end,
+        },
+        tx,
+      );
+
       const bookingNo = await nextBookingNumber(tx);
       const booking = await tx.booking.create({
         data: {
@@ -446,7 +581,7 @@ export async function createBooking(input: {
           addressText: addressLine(address),
           ward: address.ward,
           slotStart,
-          slotEnd,
+          slotEnd: freshSlot.end,
           status: "AWAITING_WORKER",
           estimatePaisa,
           urgency: input.payload.urgency,
@@ -525,8 +660,8 @@ export async function createBooking(input: {
     });
   } catch (error) {
     if (isUniqueViolation(error, "key")) {
-      const replay = await prisma.idempotencyKey.findUnique({
-        where: { key: input.idempotencyKey },
+      const replay = await prisma.idempotencyKey.findFirst({
+        where: { key: input.idempotencyKey, expiresAt: { gt: new Date() } },
         select: { userId: true, requestHash: true, response: true },
       });
       if (replay && replay.userId === input.actor.userId && replay.requestHash === fingerprint) {
@@ -538,6 +673,15 @@ export async function createBooking(input: {
     throw error;
   }
 
+  if (created.isDupe) {
+    return {
+      bookingId: created.id,
+      bookingNo: created.bookingNo,
+      status: created.status,
+      discountPaisa: created.discountPaisa,
+    };
+  }
+
   try {
     await offerNext(created.id);
   } catch (error) {
@@ -546,7 +690,8 @@ export async function createBooking(input: {
 
   await scheduleSlaAlarm({ bookingId: created.id, bookingNo: created.bookingNo, ward: address.ward });
 
-  await smsBookingRequested({
+  await safePostCommit("booking_requested_sms", () =>
+    smsBookingRequested({
     userId: input.actor.userId,
     phone: address.contactPhone,
     bookingId: created.id,
@@ -554,7 +699,8 @@ export async function createBooking(input: {
     serviceName: service.name,
     slotStart,
     slotEnd,
-  });
+  }),
+  );
 
   return {
     bookingId: created.id,
@@ -603,11 +749,33 @@ export async function getBookingForViewer(input: {
   return null;
 }
 
-export async function listCustomerBookings(userId: string): Promise<BookingView[]> {
-  const rows = await getPrisma().booking.findMany({
-    where: { customerId: userId },
-    orderBy: [{ slotStart: "desc" }],
-    take: 50,
+export async function listCustomerBookings(
+  userId: string,
+  opts?: { cursor?: string; limit?: number },
+): Promise<BookingView[]> {
+  const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 100);
+  const prisma = getPrisma();
+  let cursorRow: { slotStart: Date; id: string } | null = null;
+  if (opts?.cursor) {
+    cursorRow = await prisma.booking.findFirst({
+      where: { id: opts.cursor, customerId: userId },
+      select: { slotStart: true, id: true },
+    });
+  }
+  const rows = await prisma.booking.findMany({
+    where: {
+      customerId: userId,
+      ...(cursorRow
+        ? {
+            OR: [
+              { slotStart: { lt: cursorRow.slotStart } },
+              { slotStart: cursorRow.slotStart, id: { lt: cursorRow.id } },
+            ],
+          }
+        : {}),
+    },
+    orderBy: [{ slotStart: "desc" }, { id: "desc" }],
+    take: limit,
     include: bookingInclude,
   });
   return rows.map((row) => toView(row, { role: "customer" }));
@@ -654,6 +822,11 @@ export async function cancelBooking(input: {
       throw new AppError("CONFLICT", "This booking can no longer be cancelled here. Contact support.", 409);
     }
     if (isOwner && !isAdmin) {
+      // Serialize the per-day cancel count on the customer row so parallel
+      // cancels cannot each read the same below-limit count.
+      await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM users WHERE id = ${booking.customerId} FOR UPDATE
+      `;
       const recentCancels = await tx.bookingEvent.count({
         where: {
           actorUserId: input.userId,
@@ -672,9 +845,21 @@ export async function cancelBooking(input: {
     assertTransition(booking.status, "CANCELLED");
 
     const now = new Date();
-    await tx.booking.update({
-      where: { id: booking.id },
-      data: { status: "CANCELLED", cancelReason: input.reason },
+    const cancelledRow = await tx.booking.updateMany({
+      where: { id: booking.id, status: booking.status },
+      data: {
+        status: "CANCELLED",
+        cancelReason: input.reason,
+        completionCodeHash: null,
+        completionCodeEnc: null,
+      },
+    });
+    if (cancelledRow.count === 0) {
+      throw new AppError("CONFLICT", "This booking changed. Review it again.", 409);
+    }
+    await tx.rescheduleRequest.updateMany({
+      where: { bookingId: booking.id, status: "PENDING" },
+      data: { status: "CANCELLED", resolvedAt: now },
     });
     await tx.bookingOffer.updateMany({
       where: { bookingId: booking.id, status: "OFFERED" },
@@ -707,31 +892,9 @@ export async function cancelBooking(input: {
     await tx.couponRedemption.deleteMany({ where: { bookingId: booking.id } });
 
     // Cancel does not move money. It does close any open commission so the
-    // office cannot settle revenue for a job that was cancelled.
-    if (booking.ledger && !booking.ledger.isSettled) {
-      const adjustmentPaisa = booking.adjustments.reduce(
-        (sum, adjustment) => sum + adjustment.amountPaisa,
-        0,
-      );
-      const reversal = remainingCommissionPaisa(
-        booking.ledger.commissionPaisa,
-        adjustmentPaisa,
-      );
-      if (reversal > 0) {
-        await tx.commissionAdjustment.create({
-          data: {
-            workerId: booking.ledger.workerId,
-            bookingId: booking.id,
-            amountPaisa: -reversal,
-            reason: `Booking cancelled: ${input.reason}`,
-          },
-        });
-        await tx.commissionLedger.update({
-          where: { id: booking.ledger.id },
-          data: { isSettled: true, settledAt: new Date() },
-        });
-      }
-    }
+    // office cannot settle revenue for a job that was cancelled. A settled
+    // ledger still gets its reversing adjustment (append-only).
+    await reverseLedgerIfNeeded(tx, booking, `Booking cancelled: ${input.reason}`);
     if (isAdmin) {
       await writeAudit(tx, {
         actorUserId: input.userId,
@@ -739,6 +902,9 @@ export async function cancelBooking(input: {
         entityType: "booking",
         entityId: booking.id,
         reason: input.reason,
+        // An owner who is also office bypasses the customer window/limit;
+        // record that explicitly instead of hiding it.
+        metadata: { customerLimitsBypassed: isOwner },
       });
     }
 
@@ -756,12 +922,14 @@ export async function cancelBooking(input: {
   // Money never moves on cancel: the office must refund an online payment by
   // hand, so page them instead of leaving it in the event log.
   if (cancelled.onlinePaid) {
-    await notifyOffice({
+    await safePostCommit("cancel_refund_page", () =>
+      notifyOffice({
       bookingId: input.bookingId,
       bookingNo: cancelled.bookingNo,
       title: "Office refund required",
       body: `Online payment needs a manual refund. Customer reason: ${input.reason}.`,
-    });
+    }),
+    );
   }
 }
 
@@ -781,6 +949,13 @@ export async function advanceWorkerStatus(input: {
   const action = WORKER_STATUS_ACTIONS[input.action];
 
   return prisma.$transaction(async (tx) => {
+    // Lock the booking first (mirrors cancelBooking) so status, code and
+    // dispatch writes serialize; status is re-read under the lock below.
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM bookings WHERE id = ${input.bookingId} FOR UPDATE
+    `;
+    if (!locked[0]) throw new AppError("NOT_FOUND", "That job does not exist.", 404);
+
     const worker = await tx.workerProfile.findUnique({
       where: { userId: input.workerUserId },
       select: { id: true, displayName: true, isActive: true },
@@ -813,10 +988,13 @@ export async function advanceWorkerStatus(input: {
     const eventType: BookingEventType =
       input.action === "en_route" ? "EN_ROUTE" : input.action === "start" ? "STARTED" : "FINISHED";
 
-    await tx.booking.update({
-      where: { id: booking.id },
+    const moved = await tx.booking.updateMany({
+      where: { id: booking.id, status: action.from },
       data: { status: action.to },
     });
+    if (moved.count === 0) {
+      throw new AppError("CONFLICT", `This job is ${booking.status.toLowerCase().replaceAll("_", " ")}.`, 409);
+    }
     await tx.bookingEvent.create({
       data: { bookingId: booking.id, type: eventType, actorUserId: input.workerUserId },
     });
@@ -857,6 +1035,24 @@ export async function requestCompletionCode(input: {
       throw new AppError("RATE_LIMITED", "Too many code requests. Try again later.", 429);
     }
 
+    // Serialize mint/reveal against completion attempts on the same booking.
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM bookings WHERE id = ${input.bookingId} FOR UPDATE
+    `;
+    if (!locked[0]) throw new AppError("NOT_FOUND", "That job does not exist.", 404);
+
+    // DB-counted request attempts (survive restarts, unlike the limiter).
+    const recentRequests = await tx.bookingEvent.count({
+      where: {
+        bookingId: input.bookingId,
+        type: "CODE_REQUESTED",
+        createdAt: { gte: new Date(Date.now() - 60 * 60_000) },
+      },
+    });
+    if (recentRequests >= 5) {
+      throw new AppError("RATE_LIMITED", "Too many code requests. Try again later.", 429);
+    }
+
     const booking = await tx.booking.findFirst({
       where: { id: input.bookingId, workerId: worker.id },
       select: {
@@ -864,6 +1060,8 @@ export async function requestCompletionCode(input: {
         bookingNo: true,
         status: true,
         completionCodeEnc: true,
+        codeRequestedAt: true,
+        createdAt: true,
         customer: { select: { id: true } },
       },
     });
@@ -872,20 +1070,24 @@ export async function requestCompletionCode(input: {
       throw new AppError("CONFLICT", "Finish the job before asking for a completion code.", 409);
     }
 
-    // Only mint a new code when the customer has already revealed the old one.
-    // Otherwise a request would silently invalidate the code on their screen.
-    const code = booking.completionCodeEnc ? null : generateCompletionCode();
-    await tx.booking.update({
-      where: { id: booking.id },
-      data: code
-        ? {
-            completionCodeHash: hashCompletionCode(code),
-            completionCodeEnc: sealCompletionCode(code),
-            codeRequestedAt: new Date(),
-            codeRevealedAt: null,
-          }
-        : { codeRequestedAt: new Date() },
-    });
+    // Only mint a new code when the customer has already revealed the old one
+    // (or the stored copy is past its TTL). Otherwise a request would
+    // silently invalidate the code on their screen.
+    const expired = Date.now() - codeMintedAt(booking).getTime() > CODE_TTL_MS;
+    const code = booking.completionCodeEnc && !expired ? null : generateCompletionCode();
+    if (code) {
+      await tx.booking.update({
+        where: { id: booking.id },
+        data: {
+          completionCodeHash: hashCompletionCode(code),
+          completionCodeEnc: sealCompletionCode(code),
+          // codeRequestedAt marks the mint: TTL and the cumulative reject
+          // cap both count from it, so non-mint requests must not move it.
+          codeRequestedAt: new Date(),
+          codeRevealedAt: null,
+        },
+      });
+    }
     await tx.bookingEvent.create({
       data: {
         bookingId: booking.id,
@@ -897,14 +1099,16 @@ export async function requestCompletionCode(input: {
     return { bookingId: booking.id, bookingNo: booking.bookingNo, customerId: booking.customer.id };
   });
 
-  await notifyUser({
+  await safePostCommit("completion_code_notify", () =>
+    notifyUser({
     userId: result.customerId,
     type: "completion_code",
     title: "Your completion code is ready",
     body: `Open ${result.bookingNo} to show the code and finish the job.`,
     href: `/bookings/${result.bookingId}`,
     bookingId: result.bookingId,
-  });
+  }),
+  );
 }
 
 /** Reveals the current code once. After this the stored copy is destroyed. */
@@ -913,12 +1117,19 @@ export async function revealCompletionCode(input: {
   customerId: string;
 }): Promise<{ code: string }> {
   return getPrisma().$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM bookings WHERE id = ${input.bookingId} FOR UPDATE
+    `;
+    if (!locked[0]) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
+
     const booking = await tx.booking.findFirst({
       where: { id: input.bookingId, customerId: input.customerId },
       select: {
         id: true,
         status: true,
         completionCodeEnc: true,
+        codeRequestedAt: true,
+        createdAt: true,
       },
     });
     if (!booking) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
@@ -933,7 +1144,23 @@ export async function revealCompletionCode(input: {
       );
     }
 
-    const code = openCompletionCode(booking.completionCodeEnc);
+    if (Date.now() - codeMintedAt(booking).getTime() > CODE_TTL_MS) {
+      throw new AppError(
+        "CONFLICT",
+        "This code has expired. Ask the pro to send a new one.",
+        409,
+      );
+    }
+    let code: string;
+    try {
+      code = openCompletionCode(booking.completionCodeEnc);
+    } catch {
+      throw new AppError(
+        "CONFLICT",
+        "This code cannot be shown. Ask the pro to send a new one.",
+        409,
+      );
+    }
     await tx.booking.update({
       where: { id: booking.id },
       data: { codeRevealedAt: new Date(), completionCodeEnc: null },
@@ -959,6 +1186,12 @@ export async function completeBooking(input: {
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    // Lock first (mirrors cancelBooking): status is re-read under the lock.
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM bookings WHERE id = ${input.bookingId} FOR UPDATE
+    `;
+    if (!locked[0]) throw new AppError("NOT_FOUND", "That job does not exist.", 404);
+
     const worker = await tx.workerProfile.findUnique({
       where: { userId: input.workerUserId },
       select: { id: true, userId: true, isActive: true },
@@ -975,6 +1208,8 @@ export async function completeBooking(input: {
         bookingNo: true,
         status: true,
         completionCodeHash: true,
+        codeRequestedAt: true,
+        createdAt: true,
         estimatePaisa: true,
         discountPaisa: true,
         commissionBps: true,
@@ -990,21 +1225,31 @@ export async function completeBooking(input: {
     }
     // A monthly company is billed later; the pro is paid from the platform.
     const companyCredit = booking.company?.billingMode === "MONTHLY";
-    if (!companyCredit && booking.paymentMethod !== "CASH" && booking.paymentStatus !== "PAID") {
+    if (
+      !companyCredit &&
+      booking.paymentMethod !== "CASH" &&
+      !["PAID", "PARTIALLY_REFUNDED"].includes(booking.paymentStatus)
+    ) {
       throw new AppError("CONFLICT", "The online payment is not confirmed yet.", 409);
     }
 
     // DB-backed abuse guard: CODE_REJECTED rows survive a restart, so the
-    // in-process limiter above is only the fast path.
-    const recentRejects = await tx.bookingEvent.count({
+    // in-process limiter above is only the fast path. Cumulative per code
+    // generation: rejects since this code was minted cap out hard, and only
+    // a legitimate re-mint (new codeRequestedAt) resets the counter.
+    const mintedAt = codeMintedAt(booking);
+    const rejectsForCode = await tx.bookingEvent.count({
       where: {
         bookingId: booking.id,
         type: "CODE_REJECTED",
-        createdAt: { gte: new Date(Date.now() - 10 * 60_000) },
+        createdAt: { gte: mintedAt },
       },
     });
-    if (recentRejects >= 10) {
-      throw new AppError("RATE_LIMITED", "Too many code attempts. Wait a few minutes.", 429);
+    if (rejectsForCode >= MAX_CODE_REJECTS_PER_CODE) {
+      throw new AppError("RATE_LIMITED", "Too many code attempts. Ask the customer to request a new code.", 429);
+    }
+    if (Date.now() - mintedAt.getTime() > CODE_TTL_MS) {
+      throw new AppError("CONFLICT", "This code has expired. Ask the pro to request a new one.", 409);
     }
 
     if (!verifyCompletionCode(input.code, booking.completionCodeHash)) {
@@ -1022,11 +1267,18 @@ export async function completeBooking(input: {
     }
 
     assertTransition(booking.status, "COMPLETED");
+    // Approved parts are billed with the job: they join the net price before
+    // finalPaisa, the commission ledger and rewards are computed.
+    const approvedParts = await tx.bookingPart.aggregate({
+      where: { bookingId: booking.id, status: "APPROVED" },
+      _sum: { amountPaisa: true },
+    });
+    const partsPaisa = approvedParts._sum.amountPaisa ?? 0;
     // Loyalty discounts are platform-funded, so the final charge and
     // commission both follow the net price.
-    const netPaisa = Math.max(0, booking.estimatePaisa - booking.discountPaisa);
-    await tx.booking.update({
-      where: { id: booking.id },
+    const netPaisa = Math.max(0, booking.estimatePaisa - booking.discountPaisa + partsPaisa);
+    const completedRow = await tx.booking.updateMany({
+      where: { id: booking.id, status: "AWAITING_CONFIRMATION" },
       data: {
         status: "COMPLETED",
         completedAt: new Date(),
@@ -1035,13 +1287,28 @@ export async function completeBooking(input: {
         completionCodeEnc: null,
       },
     });
+    if (completedRow.count === 0) {
+      throw new AppError("CONFLICT", "This job changed. Review it again.", 409);
+    }
+    await tx.rescheduleRequest.updateMany({
+      where: { bookingId: booking.id, status: "PENDING" },
+      data: { status: "CANCELLED", resolvedAt: new Date() },
+    });
     // A part nobody approved before completion is not chargeable.
     await tx.bookingPart.updateMany({
       where: { bookingId: booking.id, status: "REQUESTED" },
       data: { status: "DECLINED", decidedAt: new Date() },
     });
     await tx.bookingEvent.create({
-      data: { bookingId: booking.id, type: "COMPLETED", actorUserId: input.workerUserId },
+      data: {
+        bookingId: booking.id,
+        type: "COMPLETED",
+        actorUserId: input.workerUserId,
+        note:
+          booking.paymentStatus === "PARTIALLY_REFUNDED"
+            ? "Completed with a balance still due on the online payment"
+            : null,
+      },
     });
     const finished = await tx.workerProfile.update({
       where: { id: worker.id },
@@ -1069,8 +1336,6 @@ export async function completeBooking(input: {
       bookingId: booking.id,
     });
 
-    const seriesOutcome = await maybeCreateNextInstance(tx, { bookingId: booking.id });
-
     return {
       bookingNo: booking.bookingNo,
       bookingId: booking.id,
@@ -1080,7 +1345,6 @@ export async function completeBooking(input: {
       paymentStatus: booking.paymentStatus,
       workerUserId: worker.userId,
       completedJobs: finished.completedJobs,
-      seriesOutcome,
     };
   });
 
@@ -1090,16 +1354,40 @@ export async function completeBooking(input: {
     });
   }
 
-  const seriesOutcome = result.seriesOutcome;
+  // Series minting runs post-commit in its own transaction: a mint failure
+  // must never roll back a completed job, its ledger or its rewards.
+  let seriesOutcome: Awaited<ReturnType<typeof maybeCreateNextInstance>> = null;
+  try {
+    const settings = await getAdminSettings();
+    seriesOutcome = await prisma.$transaction((tx) =>
+      maybeCreateNextInstance(tx, {
+        bookingId: result.bookingId,
+        commissionBpsFallback: settings.commissionBps,
+      }),
+    );
+  } catch (error) {
+    logger.error("series.mint_failed", { bookingId: result.bookingId, error });
+    await safePostCommit("series_mint_failure_note", async () => {
+      await prisma.bookingEvent.create({
+        data: {
+          bookingId: result.bookingId,
+          type: "NOTE",
+          note: "Weekly repeat: the next instance could not be created. The office will follow up.",
+        },
+      });
+    });
+  }
 
-  await smsCompleted({
+  await safePostCommit("completed_sms", () =>
+    smsCompleted({
     userId: result.customerId,
     phone: result.customerPhone,
     bookingId: result.bookingId,
     bookingNo: result.bookingNo,
     paymentMethod: result.paymentMethod,
     paymentStatus: result.paymentStatus,
-  });
+  }),
+  );
 
   await cancelReminders(result.bookingId);
   await cancelSlaAlarm(result.bookingId);
@@ -1118,6 +1406,7 @@ export async function completeBooking(input: {
         slotStart: true,
         slotEnd: true,
         customer: { select: { phone: true } },
+        address: { select: { contactPhone: true } },
         service: { select: { name: true } },
       },
     });
@@ -1131,30 +1420,34 @@ export async function completeBooking(input: {
         bookingId: seriesOutcome.nextBookingId,
         bookingNo: nextRow.bookingNo,
         serviceName: nextRow.service.name,
-        phone: nextRow.customer.phone,
+        phone: nextRow.address?.contactPhone ?? nextRow.customer.phone,
         slotStart: nextRow.slotStart,
         slotEnd: nextRow.slotEnd,
       });
     }
   } else if (seriesOutcome && "ended" in seriesOutcome) {
-    await notifyUser({
+    await safePostCommit("series_ended_notify", () =>
+      notifyUser({
       userId: seriesOutcome.customerId,
       type: "series_ended",
       title: "Weekly repeat ended",
       body: `The next ${seriesOutcome.serviceName} slot no longer fits the schedule. Start a new repeat from any booking.`,
       href: "/account",
       bookingId: result.bookingId,
-    });
+    }),
+    );
   }
 
   if (milestoneHit(result.completedJobs)) {
-    await notifyUser({
+    await safePostCommit("milestone_notify", () =>
+      notifyUser({
       userId: result.workerUserId,
       type: "milestone",
       title: `${result.completedJobs} jobs done — thank you`,
       body: `You finished ${result.completedJobs} verified jobs in Damak. Customers see your record on every booking.`,
       href: "/worker/earnings",
-    });
+    }),
+    );
   }
 }
 
@@ -1165,7 +1458,9 @@ export async function notifyAssigned(input: {
   bookingNo: string;
   workerName: string;
 }): Promise<void> {
-  await smsWorkerAssigned({ userId: input.customerId, phone: input.customerPhone, ...input });
+  await safePostCommit("worker_assigned_sms", () =>
+    smsWorkerAssigned({ userId: input.customerId, phone: input.customerPhone, ...input }),
+  );
 }
 
 export async function notifyEnRoute(input: {
@@ -1175,6 +1470,8 @@ export async function notifyEnRoute(input: {
   bookingNo: string;
   workerName: string;
 }): Promise<void> {
-  await smsEnRoute({ userId: input.customerId, phone: input.customerPhone, ...input });
+  await safePostCommit("en_route_sms", () =>
+    smsEnRoute({ userId: input.customerId, phone: input.customerPhone, ...input }),
+  );
 }
 

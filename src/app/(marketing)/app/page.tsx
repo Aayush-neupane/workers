@@ -12,6 +12,13 @@ export const metadata: Metadata = {
   title: "Get the app",
   description:
     "Install the Sajilo DMK app today on Android or iPhone. Native App Store and Google Play listings are coming.",
+  alternates: { canonical: "/app" },
+  openGraph: {
+    url: "/app",
+    title: "Get the app",
+    description:
+      "Install the Sajilo DMK app today on Android or iPhone. Native App Store and Google Play listings are coming.",
+  },
 };
 
 function Steps({ steps }: { steps: readonly string[] }) {
@@ -45,7 +52,7 @@ export default async function AppPage() {
       <div className="container-page flex w-full max-w-[760px] flex-col gap-6 py-10 md:py-14">
         <Card className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <h2 className="text-[20px] font-semibold text-ink">{t.appPage.installTitle}</h2>
+            <h2 className="text-title font-semibold text-ink">{t.appPage.installTitle}</h2>
             <p className="text-body-sm text-ink-2">{t.appPage.installBody}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -56,17 +63,17 @@ export default async function AppPage() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="flex flex-col gap-2">
-            <h2 className="text-[20px] font-semibold text-ink">{t.appPage.androidTitle}</h2>
+            <h2 className="text-title font-semibold text-ink">{t.appPage.androidTitle}</h2>
             <Steps steps={t.appPage.androidSteps} />
           </Card>
           <Card className="flex flex-col gap-2">
-            <h2 className="text-[20px] font-semibold text-ink">{t.appPage.iosTitle}</h2>
+            <h2 className="text-title font-semibold text-ink">{t.appPage.iosTitle}</h2>
             <Steps steps={t.appPage.iosSteps} />
           </Card>
         </div>
 
         <Card className="flex flex-col gap-2">
-          <h2 className="text-[20px] font-semibold text-ink">{t.appPage.pwaTitle}</h2>
+          <h2 className="text-title font-semibold text-ink">{t.appPage.pwaTitle}</h2>
           <ul className="flex list-disc flex-col gap-2 pl-5">
             {t.appPage.pwaPoints.map((point) => (
               <li key={point} className="text-body-sm text-ink-2">
@@ -77,7 +84,7 @@ export default async function AppPage() {
         </Card>
 
         <Card className="flex flex-col gap-2 bg-brick-100">
-          <h2 className="text-[20px] font-semibold text-brand-700">{t.appPage.nativeTitle}</h2>
+          <h2 className="text-title font-semibold text-brand-700">{t.appPage.nativeTitle}</h2>
           <p className="text-body-sm text-ink-2">{t.appPage.nativeBody}</p>
           <Link href="/contact" className={buttonClasses("primary", "sm") + " self-start"}>
             {t.appPage.updatesCta}

@@ -17,23 +17,28 @@ export async function POST(request: Request, { params }: Params) {
 
     const accepted = await acceptOffer(id, actor.userId);
 
-    await notifyAssigned({
-      customerId: accepted.customerId,
-      customerPhone: accepted.customerPhone,
-      bookingId: accepted.bookingId,
-      bookingNo: accepted.bookingNo,
-      workerName: accepted.workerName,
-    });
+    // The offer is committed; a notification failure must not mask success.
+    try {
+      await notifyAssigned({
+        customerId: accepted.customerId,
+        customerPhone: accepted.customerPhone,
+        bookingId: accepted.bookingId,
+        bookingNo: accepted.bookingNo,
+        workerName: accepted.workerName,
+      });
 
-    await scheduleReminders({
-      bookingId: accepted.bookingId,
-      bookingNo: accepted.bookingNo,
-      serviceName: accepted.serviceName,
-      phone: accepted.customerPhone,
-      slotStart: accepted.slotStart,
-      slotEnd: accepted.slotEnd,
-    });
-    await cancelSlaAlarm(accepted.bookingId);
+      await scheduleReminders({
+        bookingId: accepted.bookingId,
+        bookingNo: accepted.bookingNo,
+        serviceName: accepted.serviceName,
+        phone: accepted.customerPhone,
+        slotStart: accepted.slotStart,
+        slotEnd: accepted.slotEnd,
+      });
+      await cancelSlaAlarm(accepted.bookingId);
+    } catch {
+      // Post-commit notify failures are non-fatal; the accept already landed.
+    }
 
     return ok({ bookingId: accepted.bookingId, status: "CONFIRMED" });
   } catch (error) {

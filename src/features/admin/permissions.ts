@@ -56,7 +56,9 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "workers.verify",
     "workers.suspend",
   ],
-  ADMIN: PERMISSIONS,
+  // ADMIN keeps every office duty except staff and platform settings,
+  // which stay SUPERADMIN-only.
+  ADMIN: PERMISSIONS.filter((p) => p !== "staff.manage" && p !== "settings.edit"),
   SUPERADMIN: PERMISSIONS,
 };
 

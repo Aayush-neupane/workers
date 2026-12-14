@@ -21,6 +21,7 @@ export async function POST(request: Request, { params }: Params) {
     const result = await decideReschedule({
       bookingId: id,
       actorUserId: actor.userId,
+      roles: actor.roles,
       payload: parsed.data,
     });
     return ok(result);

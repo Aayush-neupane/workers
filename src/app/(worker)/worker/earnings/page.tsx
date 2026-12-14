@@ -72,7 +72,7 @@ export default async function WorkerEarningsPage() {
           <>
             <div className="rounded-card bg-brand-900 p-5 text-white md:p-6">
               <p className="mono-label text-brick-300">{t.portal.netEarnings}</p>
-              <p className="mt-1 font-display text-[44px] leading-none font-semibold text-white md:text-[52px]">
+              <p className="mt-1 font-display text-display-xl leading-none font-semibold text-white">
                 {formatNpr(earnings.netPaisa)}
               </p>
               <p className="mt-3 max-w-[52ch] text-body-sm text-white/70">
@@ -104,6 +104,7 @@ export default async function WorkerEarningsPage() {
               <PortalStat label={t.worker.jobsDone} value={String(earnings.jobs)} />
               <PortalStat
                 label={t.worker.averagePerJob}
+                hint={`(${t.worker.grossTotal})`}
                 value={formatNpr(Math.round(earnings.grossPaisa / Math.max(1, earnings.jobs)))}
               />
             </dl>

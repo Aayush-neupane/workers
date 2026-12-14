@@ -31,8 +31,8 @@ export async function TrustRail() {
               </svg>
             </span>
             <span className="flex flex-col gap-0.5">
-              <span className="text-[14px] leading-[19px] font-semibold text-ink">{item.title}</span>
-              <span className="text-[13px] leading-[19px] text-ink-2">{item.body}</span>
+              <span className="text-body-sm leading-[19px] font-semibold text-ink">{item.title}</span>
+              <span className="text-body-sm leading-[19px] text-ink-2">{item.body}</span>
             </span>
           </li>
         ))}

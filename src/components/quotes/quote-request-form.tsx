@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AddressView } from "@/features/auth/addresses";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -49,18 +49,27 @@ export function QuoteRequestForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const seqRef = useRef(0);
+
   async function changeDate(day: string) {
+    const seq = ++seqRef.current;
     setLoading(true);
     setSlotStart(null);
     setDate(day);
-    const result = await getJson<SlotsResponse>(`/api/v1/services/${service.slug}/slots?date=${day}`);
-    setLoading(false);
-    if (!result.ok) {
-      setSlots([]);
-      return;
+    try {
+      const result = await getJson<SlotsResponse>(`/api/v1/services/${service.slug}/slots?date=${day}`);
+      if (seq !== seqRef.current) return;
+      if (!result.ok) {
+        setSlots([]);
+        return;
+      }
+      setDates(result.data.dates);
+      setSlots(result.data.slots);
+    } catch {
+      if (seq === seqRef.current) setSlots([]);
+    } finally {
+      if (seq === seqRef.current) setLoading(false);
     }
-    setDates(result.data.dates);
-    setSlots(result.data.slots);
   }
 
   async function submit() {

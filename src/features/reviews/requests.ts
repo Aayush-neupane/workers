@@ -16,9 +16,11 @@ export async function requestCustomerReview(input: {
   const prisma = getPrisma();
   const worker = await prisma.workerProfile.findUnique({
     where: { userId: input.workerUserId },
-    select: { id: true, displayName: true },
+    select: { id: true, displayName: true, isActive: true, verificationState: true },
   });
-  if (!worker) throw new AppError("FORBIDDEN", "Only pros can ask for reviews.", 403);
+  if (!worker || !worker.isActive || worker.verificationState !== "VERIFIED") {
+    throw new AppError("FORBIDDEN", "Only verified pros can ask for reviews.", 403);
+  }
 
   const booking = await prisma.booking.findFirst({
     where: { id: input.bookingId, workerId: worker.id },
@@ -55,6 +57,7 @@ export async function requestCustomerReview(input: {
     body: `Rate ${booking.bookingNo} while it is fresh — it takes a few seconds.`,
     href: `/bookings/${booking.id}`,
     bookingId: booking.id,
+    dedupeKey: `review_request:${booking.id}`,
   });
 
   return { requested: true, already: false };

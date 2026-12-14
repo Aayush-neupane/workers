@@ -43,7 +43,18 @@ export function SettingsForm({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
+  const commissionValue = (() => {
+    const trimmed = commission.trim();
+    if (!/^-?\d+$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return Number.isSafeInteger(n) && n >= 0 && n <= 10000 ? n : null;
+  })();
+
   async function submit() {
+    if (commissionValue === null) {
+      setError("Check the fields and try again.");
+      return;
+    }
     let quoteThresholdPaisaValue: number;
     try {
       quoteThresholdPaisaValue = parseRupeesToPaisa(threshold);
@@ -55,21 +66,26 @@ export function SettingsForm({
     setBusy(true);
     setError(null);
     setDone(false);
-    const result = await patchJson<{ updated: boolean }>("/api/v1/admin/settings", {
-      commissionBps: Number(commission),
-      quoteThresholdPaisa: quoteThresholdPaisaValue,
-      featureFlags: flags,
-      coverage: { name: cityName.trim(), wards: wardsSelected },
-      reason: reason.trim(),
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await patchJson<{ updated: boolean }>("/api/v1/admin/settings", {
+        commissionBps: commissionValue,
+        quoteThresholdPaisa: quoteThresholdPaisaValue,
+        featureFlags: flags,
+        coverage: { name: cityName.trim(), wards: wardsSelected },
+        reason: reason.trim(),
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setReason("");
+      setDone(true);
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
     }
-    setReason("");
-    setDone(true);
-    router.refresh();
   }
 
   return (
@@ -81,7 +97,7 @@ export function SettingsForm({
             value={commission}
             inputMode="numeric"
             onChange={(event) => setCommission(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
           <span className="text-caption text-muted">{t.admin.settingsCommissionHint}</span>
         </label>
@@ -92,7 +108,7 @@ export function SettingsForm({
             value={threshold}
             inputMode="decimal"
             onChange={(event) => setThreshold(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
 
@@ -122,7 +138,7 @@ export function SettingsForm({
               value={cityName}
               maxLength={80}
               onChange={(event) => setCityName(event.target.value)}
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
             />
           </label>
           <span className="text-caption text-muted">{t.admin.settingsWards}</span>
@@ -154,7 +170,7 @@ export function SettingsForm({
             value={reason}
             maxLength={300}
             onChange={(event) => setReason(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
 
@@ -169,6 +185,7 @@ export function SettingsForm({
           size="sm"
           disabled={
             busy ||
+            commissionValue === null ||
             reason.trim().length < 5 ||
             cityName.trim().length < 2 ||
             wardsSelected.length === 0

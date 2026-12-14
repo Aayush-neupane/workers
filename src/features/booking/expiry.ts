@@ -5,7 +5,7 @@ import { notifyUser } from "@/features/notifications/notifications";
 import { returnRedeemedPoints, reverseEarnBonus } from "@/features/rewards/rewards";
 import { cancelReminders } from "./reminders";
 import { cancelSlaAlarm } from "./sla";
-import { shouldExpireBooking } from "./expiry-rules";
+import { EXPIRY_WINDOW_MINUTES, shouldExpireBooking } from "./expiry-rules";
 import { offerNext } from "./dispatch";
 import { notifyOffice, smsEscalated } from "./notify";
 
@@ -29,19 +29,37 @@ const STUCK_JOB_STATUSES = [
  * goes through `offerNext`, which locks the booking row (FOR UPDATE) and
  * re-checks state — a pro accepting at the same moment always wins.
  */
+/** An unassigned booking with no offer at all for this long is orphaned. */
+export const ORPHAN_OFFER_MINUTES = 15;
+
 export async function sweepDispatchOffers(now = new Date()): Promise<{ advanced: number }> {
-  const rows = await getPrisma().booking.findMany({
+  const prisma = getPrisma();
+  const rows = await prisma.booking.findMany({
     where: {
       status: "AWAITING_WORKER",
       offers: { some: { status: "OFFERED", expiresAt: { lte: now } } },
       slotStart: { gt: now },
     },
     select: { id: true },
+    orderBy: [{ slotStart: "asc" }, { createdAt: "asc" }],
+    take: 50,
+  });
+  // Orphans: waiting bookings that never got a first offer (e.g. dispatch
+  // crashed at creation) also advance through offerNext.
+  const orphans = await prisma.booking.findMany({
+    where: {
+      status: "AWAITING_WORKER",
+      offers: { none: {} },
+      createdAt: { lte: new Date(now.getTime() - ORPHAN_OFFER_MINUTES * 60_000) },
+      slotStart: { gt: now },
+    },
+    select: { id: true },
+    orderBy: [{ slotStart: "asc" }, { createdAt: "asc" }],
     take: 50,
   });
 
   let advanced = 0;
-  for (const row of rows) {
+  for (const row of [...rows, ...orphans]) {
     try {
       await offerNext(row.id);
       advanced += 1;
@@ -63,7 +81,7 @@ export async function expireStaleBookings(now = new Date()): Promise<{ expired: 
   const candidates = await prisma.booking.findMany({
     where: {
       status: "AWAITING_WORKER",
-      slotStart: { lte: new Date(now.getTime() + 120 * 60_000) },
+      slotStart: { lte: new Date(now.getTime() + EXPIRY_WINDOW_MINUTES * 60_000) },
       OR: [
         { paymentMethod: "CASH" },
         { paymentStatus: { notIn: ["PAID", "PARTIALLY_REFUNDED"] } },
@@ -78,6 +96,7 @@ export async function expireStaleBookings(now = new Date()): Promise<{ expired: 
       paymentMethod: true,
       paymentStatus: true,
     },
+    orderBy: [{ slotStart: "asc" }, { createdAt: "asc" }],
     take: 100,
   });
 
@@ -105,7 +124,16 @@ export async function expireStaleBookings(now = new Date()): Promise<{ expired: 
 
         await tx.booking.update({
           where: { id: candidate.id },
-          data: { status: "EXPIRED", cancelReason: "No pro found before the slot" },
+          data: {
+            status: "EXPIRED",
+            cancelReason: "No pro found before the slot",
+            completionCodeHash: null,
+            completionCodeEnc: null,
+          },
+        });
+        await tx.rescheduleRequest.updateMany({
+          where: { bookingId: candidate.id, status: "PENDING" },
+          data: { status: "CANCELLED", resolvedAt: now },
         });
         await tx.bookingOffer.updateMany({
           where: { bookingId: candidate.id, status: "OFFERED" },
@@ -167,9 +195,13 @@ export async function escalateStuckPaidOnline(now = new Date()): Promise<{ escal
       status: "AWAITING_WORKER",
       paymentMethod: { not: "CASH" },
       paymentStatus: { in: ["PAID", "PARTIALLY_REFUNDED"] },
-      createdAt: { lte: new Date(now.getTime() - STUCK_PAID_ONLINE_MINUTES * 60_000) },
-      events: { none: { type: "ESCALATED" } },
+      // Stuck by age, or past its slot entirely (refund task, never silent).
+      OR: [
+        { createdAt: { lte: new Date(now.getTime() - STUCK_PAID_ONLINE_MINUTES * 60_000) } },
+        { slotStart: { lte: now } },
+      ],
     },
+    orderBy: [{ slotStart: "asc" }, { createdAt: "asc" }],
     select: {
       id: true,
       bookingNo: true,
@@ -187,11 +219,13 @@ export async function escalateStuckPaidOnline(now = new Date()): Promise<{ escal
           SELECT id, status FROM bookings WHERE id = ${candidate.id} FOR UPDATE
         `;
         if (!locked[0] || locked[0].status !== "AWAITING_WORKER") return false;
-        const already = await tx.bookingEvent.findFirst({
+        const last = await tx.bookingEvent.findFirst({
           where: { bookingId: candidate.id, type: "ESCALATED" },
-          select: { id: true },
+          orderBy: { createdAt: "desc" },
+          select: { createdAt: true },
         });
-        if (already) return false;
+        // Re-alert at most once a day instead of "first escalation only".
+        if (last && now.getTime() - last.createdAt.getTime() <= 24 * 60 * 60_000) return false;
         await tx.bookingEvent.create({
           data: {
             bookingId: candidate.id,
@@ -235,8 +269,8 @@ export async function sweepStuckJobs(now = new Date()): Promise<{ escalated: num
     where: {
       status: { in: [...STUCK_JOB_STATUSES] },
       slotEnd: { lte: new Date(now.getTime() - STUCK_JOB_MINUTES * 60_000) },
-      events: { none: { type: "ESCALATED" } },
     },
+    orderBy: [{ slotEnd: "asc" }, { createdAt: "asc" }],
     select: {
       id: true,
       bookingNo: true,
@@ -250,22 +284,25 @@ export async function sweepStuckJobs(now = new Date()): Promise<{ escalated: num
   let escalated = 0;
   for (const candidate of candidates) {
     try {
+      let lockedStatus: string = candidate.status;
       const first = await prisma.$transaction(async (tx) => {
         const locked = await tx.$queryRaw<{ id: string; status: string }[]>`
           SELECT id, status FROM bookings WHERE id = ${candidate.id} FOR UPDATE
         `;
         if (!locked[0]) return false;
+        lockedStatus = locked[0].status;
         if (!(STUCK_JOB_STATUSES as readonly string[]).includes(locked[0].status)) return false;
-        const already = await tx.bookingEvent.findFirst({
+        const last = await tx.bookingEvent.findFirst({
           where: { bookingId: candidate.id, type: "ESCALATED" },
-          select: { id: true },
+          orderBy: { createdAt: "desc" },
+          select: { createdAt: true },
         });
-        if (already) return false;
+        if (last && now.getTime() - last.createdAt.getTime() <= 24 * 60 * 60_000) return false;
         await tx.bookingEvent.create({
           data: {
             bookingId: candidate.id,
             type: "ESCALATED",
-            note: `Job stuck in ${candidate.status} past the slot — office to follow up`,
+            note: `Job stuck in ${locked[0].status} past the slot — office to follow up`,
           },
         });
         return true;
@@ -288,7 +325,7 @@ export async function sweepStuckJobs(now = new Date()): Promise<{ escalated: num
         bookingId: candidate.id,
         bookingNo: candidate.bookingNo,
         title: "Stuck job needs the office",
-        body: `Stuck in ${candidate.status} past the slot (Ward ${candidate.ward}). Follow up with the pro.`,
+        body: `Stuck in ${lockedStatus} past the slot (Ward ${candidate.ward}). Follow up with the pro.`,
       });
     } catch (error) {
       logger.warn("booking.sweep_stuck_failed", { bookingId: candidate.id, error });

@@ -14,6 +14,10 @@ import { generateCompletionCode, hashCompletionCode, sealCompletionCode } from "
 import { nextBookingNumber } from "@/features/booking/booking";
 import { resolveBookableSlot } from "@/features/booking/slots";
 import { scheduleReminders } from "@/features/booking/reminders";
+import { sha256Hex } from "@/lib/crypto";
+import { scrubPII } from "@/contracts/quotes";
+
+export { scrubPII };
 
 const QUOTE_PRICING: PricingModel[] = ["INSPECTION_QUOTE", "CUSTOM_QUOTE"];
 
@@ -46,6 +50,7 @@ async function notifyOffice(input: { href: string; title: string; body: string }
 export async function createQuoteRequest(input: {
   userId: string;
   payload: CreateQuoteInput;
+  idempotencyKey?: string;
 }): Promise<{ quoteId: string }> {
   const settings = await getAdminSettings();
   if (!settings.featureFlags.quotes) {
@@ -76,18 +81,52 @@ export async function createQuoteRequest(input: {
     throw new AppError("VALIDATION", slot.message, 422, { slotStart: [slot.message] });
   }
 
-  const quote = await prisma.quoteRequest.create({
-    data: {
-      customerId: input.userId,
-      serviceId: service.id,
-      title: input.payload.title,
-      description: input.payload.description,
-      slotStart,
-      slotEnd: slot.end,
-      ward: address.ward,
-      addressText: addressLine(address),
-    },
-    select: { id: true },
+  // Idempotency-Key dedupe, mirroring the booking pattern (IdempotencyKey row
+  // scoped by user + endpoint, replay returns the stored response).
+  const idemKey = input.idempotencyKey?.trim() ?? "";
+  const fingerprint = sha256Hex(JSON.stringify(input.payload));
+  if (idemKey) {
+    const replay = await prisma.idempotencyKey.findUnique({
+      where: { userId_key: { userId: input.userId, key: idemKey } },
+      select: { userId: true, requestHash: true, response: true },
+    });
+    if (replay) {
+      if (replay.userId !== input.userId || replay.requestHash !== fingerprint) {
+        throw new AppError("CONFLICT", "This request key was already used.", 409);
+      }
+      const stored = replay.response as { quoteId?: string } | null;
+      if (!stored?.quoteId) throw new AppError("CONFLICT", "That request is still processing.", 409);
+      return { quoteId: stored.quoteId };
+    }
+  }
+
+  const quote = await prisma.$transaction(async (tx) => {
+    const created = await tx.quoteRequest.create({
+      data: {
+        customerId: input.userId,
+        serviceId: service.id,
+        title: input.payload.title,
+        description: input.payload.description,
+        slotStart,
+        slotEnd: slot.end,
+        ward: address.ward,
+        addressText: addressLine(address),
+      },
+      select: { id: true },
+    });
+    if (idemKey) {
+      await tx.idempotencyKey.create({
+        data: {
+          key: idemKey,
+          userId: input.userId,
+          endpoint: "POST /api/v1/quotes",
+          requestHash: fingerprint,
+          response: { quoteId: created.id },
+          expiresAt: new Date(Date.now() + 24 * 60 * 60_000),
+        },
+      });
+    }
+    return created;
   });
 
   await notifyOffice({
@@ -155,6 +194,7 @@ export type CustomerQuoteDetail = {
     scope: string;
     availability: string;
     status: string;
+    createdAt: string;
     workerName: string;
     ratingAvg: number | null;
     ratingCount: number;
@@ -188,6 +228,7 @@ export async function getCustomerQuote(
           scope: true,
           availability: true,
           status: true,
+          createdAt: true,
           worker: {
             select: {
               displayName: true,
@@ -218,6 +259,7 @@ export async function getCustomerQuote(
       scope: proposal.scope,
       availability: proposal.availability,
       status: proposal.status,
+      createdAt: proposal.createdAt.toISOString(),
       workerName: proposal.worker.displayName,
       ratingAvg: proposal.worker.ratingAvg,
       ratingCount: proposal.worker.ratingCount,
@@ -283,9 +325,9 @@ export async function listWorkerQuoteRequests(userId: string): Promise<WorkerQuo
   return rows.map((row) => ({
     id: row.id,
     title: row.title,
-    description: row.description,
+    // Pre-hire preview: scrub phones/emails from free text; street stays private.
+    description: scrubPII(row.description),
     ward: row.ward,
-    // Pros are not hired yet; the street and landmark stay private.
     addressText: `Ward ${row.ward}`,
     slotStart: row.slotStart.toISOString(),
     slotEnd: row.slotEnd.toISOString(),
@@ -322,7 +364,7 @@ export async function submitQuoteProposal(input: {
       serviceId: true,
       title: true,
       status: true,
-      service: { select: { name: true } },
+      service: { select: { name: true, basePricePaisa: true, pricingModel: true } },
     },
   });
   if (!quote) throw new AppError("NOT_FOUND", "That quote request does not exist.", 404);
@@ -341,7 +383,17 @@ export async function submitQuoteProposal(input: {
     throw new AppError("FORBIDDEN", "This service is not on your profile.", 403);
   }
 
-  const status = input.payload.pricePaisa > settings.quoteThresholdPaisa ? "PENDING" : "APPROVED";
+  // Office review floor: above the settings threshold, or implausibly below
+  // half the service base price when a FIXED base is known. PENDING is the
+  // existing review flag — no new field needed.
+  const belowPlausible =
+    quote.service.pricingModel === "FIXED" &&
+    quote.service.basePricePaisa > 0 &&
+    input.payload.pricePaisa < Math.floor(quote.service.basePricePaisa / 2);
+  const status =
+    input.payload.pricePaisa > settings.quoteThresholdPaisa || belowPlausible
+      ? "PENDING"
+      : "APPROVED";
   let proposal: { id: string };
   try {
     proposal = await prisma.$transaction(async (tx) => {
@@ -356,7 +408,14 @@ export async function submitQuoteProposal(input: {
         },
         select: { id: true },
       });
-      await tx.quoteRequest.update({ where: { id: quote.id }, data: { status: "QUOTED" } });
+      // Conditional claim: a cancelled/accepted request can never resurrect.
+      const claimed = await tx.quoteRequest.updateMany({
+        where: { id: quote.id, status: { in: ["OPEN", "QUOTED"] } },
+        data: { status: "QUOTED" },
+      });
+      if (claimed.count !== 1) {
+        throw new AppError("CONFLICT", "That request is closed.", 409);
+      }
       return created;
     });
   } catch (error) {
@@ -464,21 +523,26 @@ export async function decideQuoteProposal(input: {
   }
 
   const approve = input.payload.action === "approve";
-  await prisma.quoteProposal.update({
-    where: { id: proposal.id },
-    data: {
-      status: approve ? "APPROVED" : "REJECTED",
-      approvedByUserId: input.actorUserId,
-    },
-  });
-
-  await writeAudit(prisma, {
-    actorUserId: input.actorUserId,
-    action: "QUOTE_PROPOSAL_DECIDE",
-    entityType: "quote_proposal",
-    entityId: proposal.id,
-    reason: input.payload.note ?? null,
-    metadata: { decision: approve ? "approved" : "rejected" },
+  // Single tx: conditional PENDING claim + audit. Notify only after the win.
+  await prisma.$transaction(async (tx) => {
+    const claimed = await tx.quoteProposal.updateMany({
+      where: { id: proposal.id, status: "PENDING" },
+      data: {
+        status: approve ? "APPROVED" : "REJECTED",
+        approvedByUserId: input.actorUserId,
+      },
+    });
+    if (claimed.count !== 1) {
+      throw new AppError("CONFLICT", "That proposal was already decided.", 409);
+    }
+    await writeAudit(tx, {
+      actorUserId: input.actorUserId,
+      action: "QUOTE_PROPOSAL_DECIDE",
+      entityType: "quote_proposal",
+      entityId: proposal.id,
+      reason: input.payload.note ?? null,
+      metadata: { decision: approve ? "approved" : "rejected" },
+    });
   });
 
   if (approve) {
@@ -563,19 +627,6 @@ export async function acceptQuoteProposal(input: {
     throw new AppError("CONFLICT", "That time has passed. Ask the office for a new time.", 422);
   }
 
-  const clash = await prisma.booking.findFirst({
-    where: {
-      status: { in: [...BUSY_STATUSES] },
-      slotStart: { lt: quote.slotEnd },
-      slotEnd: { gt: quote.slotStart },
-      OR: [{ customerId: input.userId }, { workerId: proposal.workerId }],
-    },
-    select: { bookingNo: true },
-  });
-  if (clash) {
-    throw new AppError("CONFLICT", "That time is no longer free. Ask the office for a new time.", 422);
-  }
-
   const completionCode = generateCompletionCode();
   const settings = await getAdminSettings();
   const commissionBps = quote.service.category.commissionBps ?? settings.commissionBps;
@@ -599,6 +650,36 @@ export async function acceptQuoteProposal(input: {
       where: { quoteRequestId: quote.id, id: { not: proposal.id }, status: { in: ["PENDING", "APPROVED"] } },
       data: { status: "REJECTED" },
     });
+
+    // After the claims, inside the same tx: lock both user rows (id order
+    // avoids deadlock), recheck worker eligibility and the calendar clash.
+    const lockIds = [input.userId, proposal.worker.userId].sort();
+    await tx.$queryRaw`SELECT id FROM users WHERE id IN (${lockIds[0] ?? ""}, ${lockIds[1] ?? ""}) ORDER BY id FOR UPDATE`;
+    const worker = await tx.workerProfile.findUnique({
+      where: { id: proposal.workerId },
+      select: { isActive: true, verificationState: true },
+    });
+    const offers = worker
+      ? await tx.workerService.findUnique({
+          where: { workerId_serviceId: { workerId: proposal.workerId, serviceId: quote.serviceId } },
+          select: { id: true },
+        })
+      : null;
+    if (!worker?.isActive || worker.verificationState !== "VERIFIED" || !offers) {
+      throw new AppError("CONFLICT", "That pro is no longer available for this job.", 409);
+    }
+    const clash = await tx.booking.findFirst({
+      where: {
+        status: { in: [...BUSY_STATUSES] },
+        slotStart: { lt: quote.slotEnd },
+        slotEnd: { gt: quote.slotStart },
+        OR: [{ customerId: input.userId }, { workerId: proposal.workerId }],
+      },
+      select: { bookingNo: true },
+    });
+    if (clash) {
+      throw new AppError("CONFLICT", "That time is no longer free. Ask the office for a new time.", 422);
+    }
 
     const bookingNo = await nextBookingNumber(tx);
     const customerNote = [quote.title, quote.description, proposal.scope ? `Scope: ${proposal.scope}` : null]
@@ -693,7 +774,13 @@ export async function cancelQuoteRequest(input: {
       where: { quoteRequestId: quote.id, status: { in: ["PENDING", "APPROVED"] } },
       data: { status: "REJECTED" },
     });
-    await tx.quoteRequest.update({ where: { id: quote.id }, data: { status: "CANCELLED" } });
+    const claimed = await tx.quoteRequest.updateMany({
+      where: { id: quote.id, status: { in: ["OPEN", "QUOTED"] } },
+      data: { status: "CANCELLED" },
+    });
+    if (claimed.count !== 1) {
+      throw new AppError("CONFLICT", "That request was already decided.", 409);
+    }
     return quote;
   });
 

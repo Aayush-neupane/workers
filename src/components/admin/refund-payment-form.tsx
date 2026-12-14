@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { fill } from "@/i18n/en";
 import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
-import { formatNpr } from "@/lib/money";
+import { formatNpr, paisaToRupees, parseRupeesToPaisa } from "@/lib/money";
 
 export function RefundPaymentForm({
   paymentId,
@@ -17,14 +17,30 @@ export function RefundPaymentForm({
 }) {
   const t = useDict();
   const router = useRouter();
-  const [amount, setAmount] = useState(String(remainingPaisa / 100));
+  const [amount, setAmount] = useState(paisaToRupees(remainingPaisa));
   const [reason, setReason] = useState("");
+  const [paidVia, setPaidVia] = useState("");
+  const [idemKey, setIdemKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
+  const [prevRemaining, setPrevRemaining] = useState(remainingPaisa);
+  if (remainingPaisa !== prevRemaining) {
+    setPrevRemaining(remainingPaisa);
+    setAmount(paisaToRupees(remainingPaisa));
+    setDone(false);
+    setIdemKey(crypto.randomUUID());
+  }
+
   async function submit() {
-    const amountPaisa = Math.round(Number(amount) * 100);
+    let amountPaisa: number;
+    try {
+      amountPaisa = parseRupeesToPaisa(amount);
+    } catch (parseError) {
+      setError(parseError instanceof Error ? parseError.message : "Check the amount.");
+      return;
+    }
     if (!Number.isInteger(amountPaisa) || amountPaisa <= 0 || amountPaisa > remainingPaisa) {
       setError(fill(t.admin.refundRemaining, { amount: formatNpr(remainingPaisa) }));
       return;
@@ -32,18 +48,30 @@ export function RefundPaymentForm({
 
     setBusy(true);
     setError(null);
-    const result = await postJson(`/api/v1/admin/payments/${paymentId}/refund`, {
-      amountPaisa,
-      reason: reason.trim(),
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson(
+        `/api/v1/admin/payments/${paymentId}/refund`,
+        {
+          amountPaisa,
+          reason: reason.trim(),
+          paidVia: paidVia.trim(),
+        },
+        { "Idempotency-Key": idemKey },
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setDone(true);
+      setReason("");
+      setPaidVia("");
+      setIdemKey(crypto.randomUUID());
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
     }
-    setDone(true);
-    setReason("");
-    router.refresh();
   }
 
   return (
@@ -54,13 +82,11 @@ export function RefundPaymentForm({
       <label className="flex flex-col gap-1">
         <span className="text-caption text-muted">{t.admin.refundAmount}</span>
         <input
-          type="number"
-          min="1"
-          step="1"
+          type="text"
           inputMode="decimal"
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
       <label className="flex flex-col gap-1">
@@ -69,7 +95,17 @@ export function RefundPaymentForm({
           value={reason}
           onChange={(event) => setReason(event.target.value)}
           maxLength={200}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-caption text-muted">{t.admin.paidViaLabel}</span>
+        <input
+          required
+          value={paidVia}
+          onChange={(event) => setPaidVia(event.target.value)}
+          maxLength={120}
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
       {error ? (
@@ -85,7 +121,7 @@ export function RefundPaymentForm({
       <Button
         size="sm"
         variant="danger"
-        disabled={busy || reason.trim().length < 3 || remainingPaisa <= 0}
+        disabled={busy || reason.trim().length < 3 || paidVia.trim().length < 3 || remainingPaisa <= 0}
         onClick={() => void submit()}
       >
         {t.admin.refundAction}

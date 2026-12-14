@@ -19,6 +19,7 @@ import {
 } from "@/features/admin/finance";
 import { pageActor } from "@/features/admin/guard";
 import { can } from "@/features/admin/permissions";
+import { effectiveCommissionPaisa } from "@/features/admin/settlement";
 import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 import { formatDateTime, formatDay } from "@/lib/time";
@@ -111,6 +112,9 @@ export default async function AdminFinancePage() {
           <EmptyState title={t.admin.ledgerTitle} body={t.admin.ledgerEmpty} />
         ) : (
           <>
+            <p className="text-caption text-muted">
+              {t.admin.showingLatest.replace("{count}", String(ledger.length))}
+            </p>
             <Table label={t.admin.ledgerTitle}>
               <thead>
                 <tr>
@@ -138,7 +142,9 @@ export default async function AdminFinancePage() {
                       {formatNpr(entry.grossPaisa)}
                     </Td>
                     <Td mono right>
-                      {formatNpr(entry.commissionPaisa + entry.adjustmentPaisa)}
+                      {formatNpr(
+                        effectiveCommissionPaisa(entry.commissionPaisa, entry.adjustmentPaisa),
+                      )}
                     </Td>
                     <Td>
                       <Badge tone={entry.isSettled ? "success" : "accent"}>
@@ -163,8 +169,10 @@ export default async function AdminFinancePage() {
                   <p className="text-body-sm text-ink">{entry.workerName}</p>
                   <p className="flex items-center justify-between gap-2 text-caption text-muted">
                     <span>
-                      {formatNpr(entry.commissionPaisa + entry.adjustmentPaisa)} of{" "}
-                      {formatNpr(entry.grossPaisa)}
+                      {formatNpr(
+                        effectiveCommissionPaisa(entry.commissionPaisa, entry.adjustmentPaisa),
+                      )}{" "}
+                      · {formatNpr(entry.grossPaisa)}
                     </span>
                     <Badge tone={entry.isSettled ? "success" : "accent"}>
                       {entry.isSettled ? t.admin.ledgerSettled : t.admin.ledgerOpen}
@@ -220,7 +228,8 @@ export default async function AdminFinancePage() {
                 <li key={day.date} className="rounded-card border border-line bg-surface p-3">
                   <p className="text-body-sm text-ink">{formatDay(day.date, "long")}</p>
                   <p className="text-caption text-muted">
-                    {day.jobs} jobs · {formatNpr(day.grossPaisa)} · fee {formatNpr(day.commissionPaisa)}
+{day.jobs} {t.admin.cashJobs.toLowerCase()} · {formatNpr(day.grossPaisa)} ·{" "}
+                    {t.admin.detailCommission.toLowerCase()} {formatNpr(day.commissionPaisa)}
                   </p>
                   <p className="text-caption text-muted">
                     {t.admin.cashNet}: {formatNpr(day.netPaisa)}
@@ -282,8 +291,8 @@ export default async function AdminFinancePage() {
                     <span className="font-mono tabular">{formatNpr(payout.netPaisa)}</span>
                   </p>
                   <p className="text-caption text-muted">
-                    {payout.jobs} jobs · {formatNpr(payout.grossPaisa)} · fee{" "}
-                    {formatNpr(payout.commissionPaisa)}
+{payout.jobs} {t.admin.payoutsJobs.toLowerCase()} · {formatNpr(payout.grossPaisa)} ·{" "}
+                    {t.admin.payoutsCommission.toLowerCase()} {formatNpr(payout.commissionPaisa)}
                   </p>
                 </li>
               ))}
@@ -298,6 +307,9 @@ export default async function AdminFinancePage() {
           <EmptyState title={t.admin.settlementsTitle} body={t.admin.settlementsEmpty} />
         ) : (
           <>
+            <p className="text-caption text-muted">
+              {t.admin.showingLatest.replace("{count}", String(settlements.length))}
+            </p>
             <Table label={t.admin.settlementsTitle}>
               <thead>
                 <tr>
@@ -341,7 +353,7 @@ export default async function AdminFinancePage() {
                     <span className="font-mono tabular">{formatNpr(settlement.amountPaisa)}</span>
                   </p>
                   <p className="text-caption text-muted">
-                    {settlement.rows} rows · {settlement.note}
+{settlement.rows} {t.admin.settlementRows.toLowerCase()} · {settlement.note}
                   </p>
                 </li>
               ))}

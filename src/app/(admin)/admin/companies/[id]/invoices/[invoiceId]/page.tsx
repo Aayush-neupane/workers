@@ -37,6 +37,9 @@ export default async function CompanyInvoicePage({ params }: { params: Params })
         <PrintButton />
       </div>
 
+      <h1 className="sr-only">
+        {t.admin.companyInvoice} {invoice.invoiceNo}
+      </h1>
       <Card className="mx-auto flex w-full max-w-[46rem] flex-col gap-6 p-6 print:border-0 print:shadow-none">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
           <div className="flex flex-col gap-1">
@@ -82,8 +85,8 @@ export default async function CompanyInvoicePage({ params }: { params: Params })
         <table className="w-full text-body-sm">
           <thead>
             <tr className="border-b border-line text-left mono-label text-muted">
-              <th className="py-2">{t.admin.companyInvoice}</th>
-              <th className="py-2 text-right">{t.admin.detailAmount}</th>
+              <th scope="col" className="py-2">{t.admin.companyInvoice}</th>
+              <th scope="col" className="py-2 text-right">{t.admin.detailAmount}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">

@@ -41,7 +41,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Sea
               <li key={entry.slug}>
                 <Card>
                   <Link
-                    href={`/quotes/new?service=${entry.slug}` as never}
+                    href={`/quotes/new?service=${entry.slug}`}
                     className="flex min-h-11 items-center justify-between gap-3 p-4"
                   >
                     <span className="font-display text-heading text-ink">{entry.name}</span>
@@ -69,7 +69,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="container-page flex max-w-[42rem] flex-col gap-4 py-8">
-      <Link href={`/services/${service.slug}`} className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
+      <Link href={`/services/${service.slug}`} className="inline-flex min-h-11 items-center text-body-sm text-ink-2 underline underline-offset-4">
         {t.booking.backToService}
       </Link>
       <h1 className="font-display text-display-lg text-ink">{t.quotes.cta}</h1>
@@ -86,7 +86,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Sea
         <Card className="flex flex-col gap-3">
           <h2 className="font-display text-heading text-ink">{t.auth.signInTitle}</h2>
           <p className="text-body-sm text-ink-2">{t.account.signedOut}</p>
-          <Link href="/signin" className={buttonClasses("primary", "sm")}>
+          <Link href={`/signin?next=${encodeURIComponent(`/quotes/new?service=${service.slug}`)}`} className={buttonClasses("primary", "sm")}>
             {t.account.signIn}
           </Link>
         </Card>

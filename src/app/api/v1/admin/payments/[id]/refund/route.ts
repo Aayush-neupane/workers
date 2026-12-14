@@ -18,6 +18,11 @@ export async function POST(request: Request, { params }: Params) {
     }
     const { id } = await params;
 
+    const key = request.headers.get("idempotency-key")?.trim() ?? "";
+    if (key.length < 8 || key.length > 128) {
+      return fail(400, "VALIDATION", "Send an Idempotency-Key header.");
+    }
+
     const parsed = refundSchema.safeParse(await readJson(request));
     if (!parsed.success) {
       return fail(422, "VALIDATION", "Check the refund details.", parsed.error.flatten().fieldErrors);
@@ -27,10 +32,13 @@ export async function POST(request: Request, { params }: Params) {
       paymentId: id,
       amountPaisa: parsed.data.amountPaisa,
       reason: parsed.data.reason,
+      paidVia: parsed.data.paidVia,
+      idempotencyKey: key,
       actorUserId: actor.userId,
+      actorRoles: actor.roles,
     });
 
-    return ok({ refund }, { status: 201 });
+    return ok({ refund }, { status: refund.replayed ? 200 : 201 });
   } catch (error) {
     return handleRouteError(error, request);
   }

@@ -16,17 +16,24 @@ export async function GET(request: Request, { params }: Params) {
   try {
     const actor = await requireActor(request);
     const { key: parts } = await params;
-    const key = parts.map(decodeURIComponent).join("/");
+    let key: string;
+    try {
+      key = parts.map(decodeURIComponent).join("/");
+    } catch {
+      return fail(400, "VALIDATION", "That file link is not valid.");
+    }
 
     const url = new URL(request.url);
     verifyReadSignature(key, url.searchParams.get("exp") ?? "", url.searchParams.get("sig") ?? "");
 
     const prisma = getPrisma();
-    const canReview = actor.roles.some((role) =>
-      ["VERIFICATION", "ADMIN", "SUPERADMIN", "SUPPORT"].includes(role),
-    );
-    // KYC files are stricter: only the owning pro or workers.verify holders
-    // (SUPPORT excluded). The signed URL above is the explicit ticket.
+    // Participant-or-permission, never a bare role list. The signature above
+    // is necessary but not sufficient.
+    const officeReview =
+      can(actor.roles, "reviews.moderate") ||
+      can(actor.roles, "bookings.view") ||
+      can(actor.roles, "finance.view");
+    const officeBooking = can(actor.roles, "bookings.view") || can(actor.roles, "finance.view");
 
     const photo = await prisma.bookingPhoto.findFirst({
       where: { storageKey: key },
@@ -39,7 +46,7 @@ export async function GET(request: Request, { params }: Params) {
 
     if (photo) {
       const allowed =
-        canReview ||
+        officeBooking ||
         photo.worker.userId === actor.userId ||
         photo.booking.customerId === actor.userId;
       if (!allowed) return fail(404, "NOT_FOUND", "That file does not exist.");
@@ -60,11 +67,11 @@ export async function GET(request: Request, { params }: Params) {
       },
     });
     if (reviewPhoto) {
-      // Photos follow the review: pending/rejected stay office-only, approved
-      // are visible to the customer, the pro and the office.
+      // Photos follow the review owner/pro, or office with a relevant
+      // permission. An unrelated signed-in user never gets an approved photo
+      // just for holding a valid signature.
       const allowed =
-        canReview ||
-        reviewPhoto.review.status === "APPROVED" ||
+        officeReview ||
         reviewPhoto.review.customerId === actor.userId ||
         reviewPhoto.review.worker.userId === actor.userId;
       if (!allowed) return fail(404, "NOT_FOUND", "That file does not exist.");
@@ -76,7 +83,8 @@ export async function GET(request: Request, { params }: Params) {
       select: { ticket: { select: { customerId: true } } },
     });
     if (supportMessage) {
-      if (!canReview && supportMessage.ticket.customerId !== actor.userId) {
+      const officeSupport = can(actor.roles, "support.reply") || can(actor.roles, "bookings.view");
+      if (!officeSupport && supportMessage.ticket.customerId !== actor.userId) {
         return fail(404, "NOT_FOUND", "That file does not exist.");
       }
       // Support uploads do not store a content type; download instead of render.
@@ -112,11 +120,15 @@ async function serve(
   disposition: "inline" | "attachment" = "inline",
 ): Promise<Response> {
   const body = await readObject(key);
+  // PDFs always download; images may render inline, sandboxed either way.
+  const finalDisposition =
+    contentType === "application/pdf" ? "attachment" : disposition;
   return new Response(new Uint8Array(body), {
     headers: {
       "content-type": contentType,
       "cache-control": "private, no-store",
-      "content-disposition": disposition,
+      "content-disposition": finalDisposition,
+      "content-security-policy": "default-src 'none'; sandbox",
       "x-content-type-options": "nosniff",
     },
   });

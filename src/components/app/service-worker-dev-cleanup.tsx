@@ -16,7 +16,12 @@ export function ServiceWorkerDevCleanup() {
     if (!("serviceWorker" in navigator)) return;
 
     void (async () => {
-      const registrations = await navigator.serviceWorker.getRegistrations();
+      const allRegistrations = await navigator.serviceWorker.getRegistrations();
+      const registrations = allRegistrations.filter((registration) => {
+        const script =
+          registration.active?.scriptURL ?? registration.waiting?.scriptURL ?? registration.installing?.scriptURL ?? "";
+        return script.endsWith("/sw.js") || registration.scope === `${window.location.origin}/`;
+      });
       const cacheNames = "caches" in window ? await caches.keys() : [];
       const ownCaches = cacheNames.filter((name) => name.startsWith("sajilo"));
       if (registrations.length === 0 && ownCaches.length === 0) return;

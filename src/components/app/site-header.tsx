@@ -54,7 +54,7 @@ export async function SiteHeader({
             <path d="M12 21s6-5.2 6-10a6 6 0 1 0-12 0c0 4.8 6 10 6 10Z" />
             <circle cx="12" cy="11" r="2" />
           </svg>
-          <span className="font-display text-[22px] font-semibold tracking-[-0.03em] text-ink">
+          <span className="font-display text-title font-semibold tracking-[-0.03em] text-ink">
             {brand.name}
           </span>
         </Link>
@@ -67,7 +67,7 @@ export async function SiteHeader({
             <Link
               key={item.href}
               href={item.href as never}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center text-[15px] font-medium text-ink-2 transition-colors duration-[var(--motion-fast)] hover:text-ink"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center text-body-sm font-medium text-ink-2 transition-colors duration-[var(--motion-fast)] hover:text-ink"
             >
               {item.label}
             </Link>
@@ -80,7 +80,7 @@ export async function SiteHeader({
           <Link
             href="/services"
             prefetch={false}
-            className="press inline-flex min-h-11 items-center justify-center rounded-pill bg-brick-100 px-5 text-[15px] font-semibold text-brand-700 transition-colors duration-[var(--motion-fast)] hover:bg-brand-700 hover:text-brick-300"
+            className="press inline-flex min-h-11 items-center justify-center rounded-pill bg-brick-100 px-5 text-body-sm font-semibold text-brand-700 transition-colors duration-[var(--motion-fast)] hover:bg-brand-700 hover:text-brick-300"
           >
             {t.nav.bookService}
           </Link>

@@ -1,4 +1,6 @@
 import type { Prisma } from "@prisma/client";
+import { AppError } from "./errors.ts";
+import { REDACTED, isSensitiveKey, scrubText } from "./logger.ts";
 
 /**
  * Append-only office action log. Call from inside the same transaction as the
@@ -30,7 +32,8 @@ export const AUDIT_ACTIONS = [
   "STAFF_CREATE",
   "STAFF_UPDATE",
   "COUPON_CREATE",
-  "COUPON_DEACTIVATE",  "STAFF_SUSPEND",
+  "COUPON_DEACTIVATE",
+  "STAFF_SUSPEND",
   "STAFF_RESTORE",
   "STAFF_REMOVE",
   "REVIEW_APPROVE",
@@ -47,6 +50,18 @@ export const AUDIT_ACTIONS = [
   "BOOKING_NO_SHOW",
   "COMPANY_REQUEST",
   "QUOTE_ACCEPT",
+  "MFA_SETUP_START",
+  "MFA_SETUP_CONFIRM",
+  "MFA_SETUP_FAIL",
+  "WORKER_DOCUMENT_READ",
+  "WORKER_PROFILE_UPDATE",
+  "WORKER_SUBMIT_REVIEW",
+  "WORKER_AVAILABILITY_UPDATE",
+  "PAYMENT_INITIATE",
+  "PAYMENT_WEBHOOK_MISMATCH",
+  "PAYMENT_WEBHOOK_FAILED",
+  "PAYMENT_WEBHOOK_CONFLICT",
+  "FINANCE_EXPORT",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -62,15 +77,48 @@ export type AuditEntry = {
   metadata?: Prisma.InputJsonValue;
 };
 
+/** Keys that must never reach the append-only log at all. */
+const HARD_SENSITIVE_KEY =
+  /(phone|msisdn|otp|password|passwd|secret|token|authorization|cookie|card|signature|session|kyc|completioncode)/i;
+
+/**
+ * Write-boundary scrub for audit rows: hard secrets are rejected outright,
+ * other logger-sensitive values (names, codes, recipients, ...) are
+ * redacted, and free text in string values is scrubbed for phones/tokens.
+ * Existing callers pass only soft keys (workerName, code, documentId), so
+ * their rows still write — with those values redacted.
+ */
+function scrubAuditValue(value: unknown, depth: number): unknown {
+  if (depth > 8) return "[truncated]";
+  if (typeof value === "string") return scrubText(value);
+  if (typeof value === "bigint") return value.toString();
+  if (Array.isArray(value)) return value.map((item) => scrubAuditValue(item, depth + 1));
+  if (value !== null && typeof value === "object") {
+    const output: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      if (HARD_SENSITIVE_KEY.test(key)) {
+        throw new AppError("VALIDATION", "Audit metadata contains a sensitive field.", 422);
+      }
+      output[key] = isSensitiveKey(key) ? REDACTED : scrubAuditValue(entry, depth + 1);
+    }
+    return output;
+  }
+  return value;
+}
+
 export async function writeAudit(db: AuditDb, entry: AuditEntry): Promise<void> {
+  const metadata =
+    entry.metadata === undefined
+      ? undefined
+      : (scrubAuditValue(entry.metadata, 0) as Prisma.InputJsonValue);
   await db.auditLog.create({
     data: {
       actorUserId: entry.actorUserId,
       action: entry.action,
       entityType: entry.entityType,
       entityId: entry.entityId,
-      reason: entry.reason ?? null,
-      ...(entry.metadata === undefined ? {} : { metadata: entry.metadata }),
+      reason: entry.reason ? scrubText(entry.reason) : null,
+      ...(metadata === undefined ? {} : { metadata }),
     },
   });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useDict } from "@/i18n/client";
@@ -16,37 +16,42 @@ export function BookingPhotoUpload({ bookingId }: { bookingId: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [fileKey, setFileKey] = useState(0);
+  const fileId = useId();
 
   async function upload() {
     if (!file) return;
     setPending(true);
     setError(null);
     setDone(false);
-
-    const ticket = await postJson<Ticket>(`/api/v1/worker/jobs/${bookingId}/photos`, {
-      kind,
-      contentType: file.type,
-      sizeBytes: file.size,
-    });
-    if (!ticket.ok) {
-      setPending(false);
-      setError(ticket.message);
-      return;
-    }
-
-    const response = await fetch(ticket.data.uploadUrl, {
-      method: "PUT",
-      headers: { "content-type": file.type },
-      body: file,
-    });
-    setPending(false);
-    if (!response.ok) {
+    try {
+      const ticket = await postJson<Ticket>(`/api/v1/worker/jobs/${bookingId}/photos`, {
+        kind,
+        contentType: file.type,
+        sizeBytes: file.size,
+      });
+      if (!ticket.ok) {
+        setError(ticket.message);
+        return;
+      }
+      const response = await fetch(ticket.data.uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": file.type },
+        body: file,
+      });
+      if (!response.ok) {
+        setError(t.worker.photoFailed);
+        return;
+      }
+      setFile(null);
+      setFileKey((value) => value + 1);
+      setDone(true);
+      router.refresh();
+    } catch {
       setError(t.worker.photoFailed);
-      return;
+    } finally {
+      setPending(false);
     }
-    setFile(null);
-    setDone(true);
-    router.refresh();
   }
 
   return (
@@ -69,7 +74,10 @@ export function BookingPhotoUpload({ bookingId }: { bookingId: string }) {
           </button>
         ))}
       </div>
+      <label htmlFor={fileId} className="sr-only">{t.worker.photoTitle}</label>
       <input
+        key={fileKey}
+        id={fileId}
         type="file"
         accept="image/jpeg,image/png,image/webp"
         onChange={(event) => setFile(event.target.files?.[0] ?? null)}

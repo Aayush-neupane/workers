@@ -62,21 +62,24 @@ export function AvailabilityEditor({
         endMinute: Math.max(row.endMinute, row.startMinute + 60),
       }));
 
-    const result = await fetch("/api/v1/worker/availability", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ rows: payload }),
-    });
-    setBusy(false);
-
-    if (!result.ok) {
-      const body: unknown = await result.json().catch(() => null);
-      setError((body as { error?: { message?: string } })?.error?.message ?? t.auth.errorGeneric);
-      return;
+    try {
+      const result = await fetch("/api/v1/worker/availability", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ rows: payload }),
+      });
+      if (!result.ok) {
+        const body: unknown = await result.json().catch(() => null);
+        setError((body as { error?: { message?: string } })?.error?.message ?? t.auth.errorGeneric);
+        return;
+      }
+      setSaved(true);
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
     }
-
-    setSaved(true);
-    router.refresh();
   }
 
   return (
@@ -112,24 +115,32 @@ export function AvailabilityEditor({
                   onChange={(event) => update(weekday, { startMinute: Number(event.target.value) })}
                   className="min-h-11 rounded-control border border-control-line bg-surface px-2 text-body-sm text-ink"
                 >
-                  {HOURS.slice(0, -1).map((hour) => (
-                    <option key={hour} value={hour * 60}>
-                      {hour}:00
-                    </option>
-                  ))}
+                  {[...new Set([row.startMinute, ...HOURS.slice(0, -1).map((hour) => hour * 60)])]
+                    .sort((a, b) => a - b)
+                    .map((minute) => (
+                      <option key={minute} value={minute}>
+                        {Math.floor(minute / 60)}:{String(minute % 60).padStart(2, "0")}
+                      </option>
+                    ))}
                 </select>
-                <span className="text-caption text-muted">{t.worker.to}</span>
+                <label className="sr-only" htmlFor={`end-${weekday}`}>
+                  {t.worker.to}
+                </label>
+                <span aria-hidden="true" className="text-caption text-muted">{t.worker.to}</span>
                 <select
+                  id={`end-${weekday}`}
                   value={row.endMinute}
                   disabled={locked}
                   onChange={(event) => update(weekday, { endMinute: Number(event.target.value) })}
                   className="min-h-11 rounded-control border border-control-line bg-surface px-2 text-body-sm text-ink"
                 >
-                  {HOURS.slice(1).map((hour) => (
-                    <option key={hour} value={hour * 60}>
-                      {hour}:00
-                    </option>
-                  ))}
+                  {[...new Set([row.endMinute, ...HOURS.slice(1).map((hour) => hour * 60)])]
+                    .sort((a, b) => a - b)
+                    .map((minute) => (
+                      <option key={minute} value={minute}>
+                        {Math.floor(minute / 60)}:{String(minute % 60).padStart(2, "0")}
+                      </option>
+                    ))}
                 </select>
               </div>
             ) : null}

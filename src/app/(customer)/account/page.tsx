@@ -24,6 +24,7 @@ import {
   getRewardBalance,
   listRewardTransactions,
 } from "@/features/rewards/rewards";
+import { fill } from "@/i18n/en";
 import { dict } from "@/i18n/server";
 import { brand } from "@/config/brand";
 import { maskPhone } from "@/lib/format";
@@ -50,7 +51,7 @@ export default async function AccountPage() {
         <div className="container-page max-w-[34rem] py-8">
           <Card className="flex flex-col gap-3">
             <p className="text-body text-ink-2">{t.account.signedOut}</p>
-            <Link href="/signin" className={buttonClasses("primary", "md") + " self-start"}>
+            <Link href="/signin?next=/account" className={buttonClasses("primary", "md") + " self-start"}>
               {t.account.signIn}
             </Link>
           </Card>
@@ -85,7 +86,7 @@ export default async function AccountPage() {
         meta={
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="info">{t.portal.roleCustomer}</Badge>
-            <span className="font-mono text-[12px] text-muted">{maskPhone(profile.phone)}</span>
+            <span className="font-mono text-caption text-muted">{maskPhone(profile.phone)}</span>
           </div>
         }
         actions={<SignOutButton />}
@@ -96,11 +97,11 @@ export default async function AccountPage() {
           <div className="flex min-w-0 flex-col gap-8">
             <Card className="flex flex-col gap-4 p-4 md:p-5">
               <div>
-                <h2 className="font-display text-[20px] font-semibold text-ink">
+                <h2 className="font-display text-title font-semibold text-ink">
                   {t.account.detailsTitle}
                 </h2>
                 <p className="mt-0.5 text-caption text-muted">
-                  Your name appears on every booking and receipt.
+                  {t.account.detailsHint}
                 </p>
               </div>
               <ProfileForm name={profile.name} email={profile.email} />
@@ -108,10 +109,10 @@ export default async function AccountPage() {
 
             <section className="flex flex-col gap-3" id="addresses">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <h2 className="font-display text-[24px] font-semibold text-ink">
+                <h2 className="font-display text-title font-semibold text-ink">
                   {t.account.addressesTitle}
                 </h2>
-                <span className="mono-label text-muted">{addresses.length} saved</span>
+                <span className="mono-label text-muted">{fill(t.favorites.savedCount, { count: addresses.length })}</span>
               </div>
 
               {addresses.length === 0 ? (
@@ -138,7 +139,7 @@ export default async function AccountPage() {
                                 <circle cx="12" cy="11" r="2" />
                               </svg>
                             </span>
-                            <p className="truncate font-display text-[18px] font-semibold text-ink">
+                            <p className="truncate font-display text-heading font-semibold text-ink">
                               {address.label}
                             </p>
                           </div>
@@ -179,10 +180,10 @@ export default async function AccountPage() {
               <Card flush className="overflow-hidden">
                 <details className="group" open={addresses.length === 0}>
                   <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 md:px-5 [&::-webkit-details-marker]:hidden">
-                    <span className="font-display text-[18px] font-semibold text-ink">
+                    <span className="font-display text-heading font-semibold text-ink">
                       {t.address.addTitle}
                     </span>
-                    <span className="flex size-8 items-center justify-center rounded-full border border-line bg-surface-2 text-[18px] leading-none text-ink-2 transition-transform duration-[var(--motion-fast)] group-open:rotate-45">
+                    <span className="flex size-8 items-center justify-center rounded-full border border-line bg-surface-2 text-heading leading-none text-ink-2 transition-transform duration-[var(--motion-fast)] group-open:rotate-45">
                       +
                     </span>
                   </summary>
@@ -197,7 +198,7 @@ export default async function AccountPage() {
 
             <section className="flex flex-col gap-3">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <h2 className="font-display text-[24px] font-semibold text-ink">
+                <h2 className="font-display text-title font-semibold text-ink">
                   {t.favorites.title}
                 </h2>
                 {favorites.length > 0 ? (
@@ -214,11 +215,11 @@ export default async function AccountPage() {
                     <li key={pro.workerId} className="flex">
                       <Card className="flex h-full w-full flex-col gap-3 p-4">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="font-display text-[18px] font-semibold text-ink">
+                          <p className="font-display text-heading font-semibold text-ink">
                             {pro.name}
                           </p>
                           {pro.ratingCount > 0 ? (
-                            <span className="text-body-sm text-ink-2">
+                            <span role="img" aria-label={`${pro.ratingAvg?.toFixed(1)} / 5`} className="text-body-sm text-ink-2">
                               ★ {pro.ratingAvg?.toFixed(1)} ({pro.ratingCount})
                             </span>
                           ) : null}
@@ -250,14 +251,14 @@ export default async function AccountPage() {
           <aside className="flex flex-col gap-4 lg:sticky lg:top-24" id="rewards">
             <Card className="flex flex-col gap-4 p-5">
               <div className="flex items-center gap-3">
-                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-900 font-display text-[20px] font-semibold text-brick-300">
+                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-900 font-display text-title font-semibold text-brick-300">
                   {initial}
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate font-display text-[20px] font-semibold text-ink">
+                  <p className="truncate font-display text-title font-semibold text-ink">
                     {profile.name || t.account.nameEmpty}
                   </p>
-                  <p className="font-mono text-[12px] text-muted">{maskPhone(profile.phone)}</p>
+                  <p className="font-mono text-caption text-muted">{maskPhone(profile.phone)}</p>
                 </div>
               </div>
               <div className="flex flex-col border-t border-line pt-1">
@@ -285,7 +286,7 @@ export default async function AccountPage() {
               <p className="mono-label text-muted">{t.footer.phoneLabel}</p>
               <a
                 href={`tel:+977${brand.supportPhone}`}
-                className="inline-flex min-h-11 items-center font-display text-[22px] font-semibold text-ink"
+                className="inline-flex min-h-11 items-center font-display text-title font-semibold text-ink"
               >
                 {brand.supportPhone}
               </a>
@@ -302,8 +303,8 @@ export default async function AccountPage() {
 function AccountLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
-      href={href as never}
-      className="group flex min-h-11 items-center justify-between gap-3 border-b border-line/70 py-1 text-[13.5px] font-medium text-ink last:border-b-0"
+      href={href}
+      className="group flex min-h-11 items-center justify-between gap-3 border-b border-line/70 py-1 text-body-sm font-medium text-ink last:border-b-0"
     >
       {label}
       <svg

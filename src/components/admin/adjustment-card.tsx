@@ -15,6 +15,7 @@ export function AdjustmentCard() {
   const [bookingId, setBookingId] = useState("");
   const [amount, setAmount] = useState("0");
   const [reason, setReason] = useState("");
+  const [idemKey, setIdemKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -33,17 +34,22 @@ export function AdjustmentCard() {
     }
     setBusy(true);
     setError(null);
-    const result = await postJson<{ bookingId: string }>("/api/v1/admin/finance/adjustments", {
-      bookingId: bookingId.trim(),
-      amountPaisa,
-      reason: reason.trim(),
-    });
+    const result = await postJson<{ bookingId: string }>(
+      "/api/v1/admin/finance/adjustments",
+      {
+        bookingId: bookingId.trim(),
+        amountPaisa,
+        reason: reason.trim(),
+      },
+      { "Idempotency-Key": idemKey },
+    );
     setBusy(false);
     if (!result.ok) {
       setError(result.message);
       return;
     }
     setDone(true);
+    setIdemKey(crypto.randomUUID());
     router.refresh();
   }
 
@@ -60,7 +66,7 @@ export function AdjustmentCard() {
               value={bookingId}
               onChange={(event) => setBookingId(event.target.value)}
               placeholder="Booking UUID"
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 font-mono text-[14px] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 font-mono text-body-sm text-ink"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -69,7 +75,7 @@ export function AdjustmentCard() {
               value={amount}
               inputMode="decimal"
               onChange={(event) => setAmount(event.target.value)}
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -78,7 +84,7 @@ export function AdjustmentCard() {
               value={reason}
               maxLength={200}
               onChange={(event) => setReason(event.target.value)}
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
             />
           </label>
           {error ? (

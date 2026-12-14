@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { brand } from "@/config/brand";
 import { useDict } from "@/i18n/client";
@@ -27,26 +27,56 @@ export function MobileNav({
 }) {
   const t = useDict();
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const inerted: HTMLElement[] = [];
+    const root = rootRef.current;
+    if (root) {
+      let node: HTMLElement | null = root;
+      // Inert siblings of the trigger's ancestors up to body.
+      const path: HTMLElement[] = [];
+      while (node && node !== document.body) {
+        path.push(node);
+        node = node.parentElement;
+      }
+      for (const ancestor of path) {
+        for (const sibling of Array.from(ancestor.children) as HTMLElement[]) {
+          if (!path.includes(sibling) && sibling !== ancestor) {
+            sibling.inert = true;
+            sibling.setAttribute("aria-hidden", "true");
+            inerted.push(sibling);
+          }
+        }
+      }
+    }
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
 
     return () => {
       document.body.style.overflow = previous;
       document.removeEventListener("keydown", onKey);
+      for (const el of inerted) {
+        el.inert = false;
+        el.removeAttribute("aria-hidden");
+      }
     };
   }, [open]);
 
   return (
-    <div className="md:hidden">
+    <div ref={rootRef} className="md:hidden">
       <button
+        ref={triggerRef}
         type="button"
         aria-expanded={open}
         aria-controls="mobile-menu"
@@ -107,17 +137,17 @@ export function MobileNav({
           </nav>
 
           <div className="mt-auto flex flex-col gap-1 pt-10">
-            <p className="text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
+            <p className="text-caption font-semibold tracking-[0.08em] text-muted uppercase">
               {t.footer.phoneLabel}
             </p>
             <a
               href={`tel:+977${brand.supportPhone}`}
-              className="flex min-h-11 items-center text-[15px] font-semibold tabular text-ink"
+              className="flex min-h-11 items-center text-body font-semibold tabular text-ink"
             >
               {brand.supportPhone}
             </a>
-            <p className="text-[13px] text-muted">{t.footer.hours}</p>
-            <p className="text-[13px] text-muted">{areaLabel}</p>
+            <p className="text-body-sm text-muted">{t.footer.hours}</p>
+            <p className="text-body-sm text-muted">{areaLabel}</p>
           </div>
         </div>
       ) : null}

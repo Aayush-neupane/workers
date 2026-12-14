@@ -13,7 +13,7 @@ export default function ServicesLoading() {
         </div>
       </section>
       <div className="container-page flex flex-col gap-5 py-8 md:py-12">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {Array.from({ length: 5 }).map((_, index) => (
             <Skeleton key={index} className="h-11 w-24 rounded-pill" />
           ))}

@@ -1,5 +1,5 @@
 import "server-only";
-import type { Role } from "@prisma/client";
+import type { Prisma, Role } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
@@ -92,21 +92,31 @@ export async function createStaff(input: {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.user.findUnique({
       where: { phone },
-      select: { id: true, name: true, isActive: true, roles: { select: { role: true } } },
+      select: {
+        id: true,
+        name: true,
+        isActive: true,
+        phoneVerifiedAt: true,
+        roles: { select: { role: true } },
+      },
     });
     if (existing && !existing.isActive) {
       throw new AppError("CONFLICT", "That account is suspended. Restore it instead.", 409);
     }
-    // Adding someone by phone replaces their office roles. Never let that
-    // silently demote a superadmin unless the actor is one too.
+    // Never silently strip office roles someone already holds: the granted
+    // role is added to their current set, and the audit records what they had.
     if (existing?.roles.some((entry) => entry.role === "SUPERADMIN")) {
       if (!input.actorRoles.includes("SUPERADMIN")) {
         throw new AppError("FORBIDDEN", "Only a superadmin can change a superadmin.", 403);
       }
-      if (input.role !== "SUPERADMIN") {
-        await assertNotLastSuperadmin(existing.id);
-      }
     }
+
+    const previousRoles = (existing?.roles ?? [])
+      .map((entry) => entry.role)
+      .filter((role) => STAFF_ROLES.includes(role));
+    const barePhoneAccount = Boolean(
+      existing && !existing.phoneVerifiedAt && existing.roles.length === 0,
+    );
 
     const user =
       existing ??
@@ -118,26 +128,36 @@ export async function createStaff(input: {
       await tx.user.update({ where: { id: user.id }, data: { name: input.name.trim() } });
     }
 
-    await tx.userRole.deleteMany({
-      where: { userId: user.id, role: { in: STAFF_ROLES } },
+    const roles = [...new Set([...previousRoles, input.role])];
+    await tx.userRole.createMany({
+      data: roles.map((role) => ({ userId: user.id, role })),
+      skipDuplicates: true,
     });
-    await tx.userRole.create({ data: { userId: user.id, role: input.role } });
 
     await writeAudit(tx, {
       actorUserId: input.actorUserId,
       action: "STAFF_CREATE",
       entityType: "user",
       entityId: user.id,
-      metadata: { role: input.role, existingAccount: Boolean(existing) },
+      metadata: {
+        role: input.role,
+        previousRoles: barePhoneAccount ? [] : previousRoles,
+        roles,
+        existingAccount: Boolean(existing),
+        barePhoneAccount,
+      },
     });
 
     return { userId: user.id, created: !existing };
   });
 }
 
-async function assertNotLastSuperadmin(userId: string): Promise<void> {
-  const remaining = await getPrisma().userRole.count({
-    where: { role: "SUPERADMIN", NOT: { userId } },
+async function assertNotLastSuperadmin(
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<void> {
+  const remaining = await tx.userRole.count({
+    where: { role: "SUPERADMIN", user: { isActive: true }, NOT: { userId } },
   });
   if (remaining === 0) {
     throw new AppError("CONFLICT", "The office needs at least one superadmin.", 409);
@@ -156,18 +176,22 @@ export async function setStaffActive(input: {
   }
 
   const prisma = getPrisma();
-  const target = await prisma.user.findUnique({
-    where: { id: input.targetUserId },
-    select: { id: true, roles: { select: { role: true } } },
-  });
-  if (!target) throw new AppError("NOT_FOUND", "That account does not exist.", 404);
-  const isSuper = target.roles.some((entry) => entry.role === "SUPERADMIN");
-  if (isSuper && !input.actorRoles.includes("SUPERADMIN")) {
-    throw new AppError("FORBIDDEN", "Only a superadmin can change a superadmin.", 403);
-  }
-  if (!input.active && isSuper) await assertNotLastSuperadmin(target.id);
-
   await prisma.$transaction(async (tx) => {
+    const target = await tx.user.findUnique({
+      where: { id: input.targetUserId },
+      select: { id: true, roles: { select: { role: true } } },
+    });
+    if (!target) throw new AppError("NOT_FOUND", "That account does not exist.", 404);
+    const officeRoles = target.roles.filter((entry) => STAFF_ROLES.includes(entry.role));
+    if (officeRoles.length === 0) {
+      throw new AppError("CONFLICT", "That account has no office access.", 409);
+    }
+    const isSuper = officeRoles.some((entry) => entry.role === "SUPERADMIN");
+    if (isSuper && !input.actorRoles.includes("SUPERADMIN")) {
+      throw new AppError("FORBIDDEN", "Only a superadmin can change a superadmin.", 403);
+    }
+    if (!input.active && isSuper) await assertNotLastSuperadmin(tx, target.id);
+
     await tx.user.update({
       where: { id: target.id },
       data: { isActive: input.active },
@@ -213,9 +237,10 @@ export async function removeStaffAccess(input: {
   if (isSuper && !input.actorRoles.includes("SUPERADMIN")) {
     throw new AppError("FORBIDDEN", "Only a superadmin can remove a superadmin.", 403);
   }
-  if (isSuper) await assertNotLastSuperadmin(target.id);
 
   await prisma.$transaction(async (tx) => {
+    if (isSuper) await assertNotLastSuperadmin(tx, target.id);
+
     await tx.userRole.deleteMany({
       where: { userId: target.id, role: { in: STAFF_ROLES } },
     });
@@ -244,6 +269,7 @@ export async function setStaffRoles(input: {
   actorUserId: string;
   actorRoles: readonly Role[];
   roles: Role[];
+  reason: string;
 }): Promise<void> {
   const wanted = [...new Set(input.roles)].filter((role) => STAFF_ROLES.includes(role));
   const prisma = getPrisma();
@@ -262,6 +288,9 @@ export async function setStaffRoles(input: {
     if (wanted.includes("SUPERADMIN") && !actorSuper) {
       throw new AppError("FORBIDDEN", "Only a superadmin can grant that role.", 403);
     }
+    if (current.includes("SUPERADMIN") && !wanted.includes("SUPERADMIN") && !actorSuper) {
+      throw new AppError("FORBIDDEN", "Only a superadmin can remove that role.", 403);
+    }
     if (isSelf && current.some((role) => STAFF_ROLES.includes(role))) {
       const keepsOffice = wanted.some((role) =>
         ["ADMIN", "SUPERADMIN", "SUPPORT", "VERIFICATION"].includes(role),
@@ -271,12 +300,7 @@ export async function setStaffRoles(input: {
       }
     }
     if (current.includes("SUPERADMIN") && !wanted.includes("SUPERADMIN")) {
-      const remaining = await tx.userRole.count({
-        where: { role: "SUPERADMIN", NOT: { userId: target.id } },
-      });
-      if (remaining === 0) {
-        throw new AppError("CONFLICT", "The office needs at least one superadmin.", 409);
-      }
+      await assertNotLastSuperadmin(tx, target.id);
     }
 
     await tx.userRole.deleteMany({
@@ -293,7 +317,11 @@ export async function setStaffRoles(input: {
       action: "STAFF_UPDATE",
       entityType: "user",
       entityId: target.id,
-      metadata: { roles: wanted },
+      reason: input.reason,
+      metadata: {
+        previousRoles: current.filter((role) => STAFF_ROLES.includes(role)),
+        roles: wanted,
+      },
     });
   });
 }

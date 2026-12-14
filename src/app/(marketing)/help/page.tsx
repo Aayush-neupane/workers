@@ -13,6 +13,12 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Help and support",
   description: "Answers about Sajilo DMK services, bookings, payments, rewards and support.",
+  alternates: { canonical: "/help" },
+  openGraph: {
+    url: "/help",
+    title: "Help and support",
+    description: "Answers about Sajilo DMK services, bookings, payments, rewards and support.",
+  },
 };
 
 export default async function HelpPage() {
@@ -36,7 +42,7 @@ export default async function HelpPage() {
         {settings.featureFlags.assistant ? (
           <Card className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
-              <h2 className="text-[20px] font-semibold text-ink">{t.help.assistantTitle}</h2>
+              <h2 className="text-title font-semibold text-ink">{t.help.assistantTitle}</h2>
               <p className="text-body-sm text-ink-2">{t.help.assistantIntro}</p>
             </div>
             <AssistantChat />
@@ -44,7 +50,7 @@ export default async function HelpPage() {
         ) : null}
 
         <section className="flex flex-col gap-3">
-          <h2 className="text-[22px] font-semibold text-ink">{t.help.faqTitle}</h2>
+          <h2 className="text-title font-semibold text-ink">{t.help.faqTitle}</h2>
           <div className="flex flex-col gap-2">
             {t.help.faq.map((item) => (
               <details key={item.q} className="rounded-card border border-line bg-surface p-4">
@@ -58,7 +64,7 @@ export default async function HelpPage() {
         </section>
 
         <Card className="flex flex-col gap-2 bg-brick-100">
-          <h2 className="text-[20px] font-semibold text-brand-700">{t.help.contactTitle}</h2>
+          <h2 className="text-title font-semibold text-brand-700">{t.help.contactTitle}</h2>
           <p className="text-body-sm text-ink-2">{t.help.contactBody}</p>
           <Link href="/support" className={buttonClasses("primary", "sm") + " self-start"}>
             {t.help.supportCta}

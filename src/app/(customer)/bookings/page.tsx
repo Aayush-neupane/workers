@@ -15,9 +15,14 @@ import { listNotifications } from "@/features/notifications/notifications";
 import { listCustomerQuotes } from "@/features/quotes/quotes";
 import { getRewardBalance } from "@/features/rewards/rewards";
 import { dict } from "@/i18n/server";
+import { fill } from "@/i18n/en";
+import { safeInternalPath } from "@/lib/paths";
 import { formatSlotRange } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Bookings" };
+export const metadata: Metadata = {
+  title: "Bookings",
+  robots: { index: false, follow: false },
+};
 export const dynamic = "force-dynamic";
 
 const CLOSED = new Set(["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW"]);
@@ -111,7 +116,7 @@ export default async function BookingsPage() {
           <div className="flex min-w-0 flex-col gap-8">
             <section className="flex flex-col gap-3">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <h2 className="font-display text-[24px] font-semibold text-ink">
+                <h2 className="font-display text-title font-semibold text-ink">
                   {t.portal.upcoming}
                 </h2>
                 <span className="mono-label text-muted">
@@ -138,7 +143,7 @@ export default async function BookingsPage() {
                             <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
                               <div className="min-w-0">
                                 <p className="mono-label text-muted">{booking.bookingNo}</p>
-                                <p className="font-display text-[17px] font-semibold text-ink">
+                                <p className="font-display text-heading font-semibold text-ink">
                                   {booking.service.name}
                                 </p>
                                 <p className="text-caption text-ink-2">
@@ -172,7 +177,7 @@ export default async function BookingsPage() {
             {activeQuotes.length > 0 ? (
               <section className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-end justify-between gap-2">
-                  <h2 className="font-display text-[24px] font-semibold text-ink">
+                  <h2 className="font-display text-title font-semibold text-ink">
                     {t.portal.activeQuotes}
                   </h2>
                   <span className="mono-label text-muted">
@@ -186,7 +191,7 @@ export default async function BookingsPage() {
                         <Card className="flex flex-wrap items-center justify-between gap-3 p-4 transition-colors hover:border-line-strong">
                           <div className="min-w-0">
                             <p className="mono-label text-muted">{quote.serviceName}</p>
-                            <p className="mt-1 font-display text-[18px] font-semibold text-ink">
+                            <p className="mt-1 font-display text-heading font-semibold text-ink">
                               {quote.title}
                             </p>
                             <p className="text-caption text-ink-2">
@@ -213,7 +218,7 @@ export default async function BookingsPage() {
 
             {pastQuotes.length > 0 ? (
               <details className="flex flex-col gap-3">
-                <summary className="flex min-h-11 cursor-pointer items-center font-display text-[20px] font-semibold text-ink">
+                <summary className="flex min-h-11 cursor-pointer items-center font-display text-title font-semibold text-ink">
                   {t.bookings.pastQuotes.replace("{count}", String(pastQuotes.length))}
                 </summary>
                 <ul className="mt-3 flex flex-col gap-3">
@@ -222,7 +227,7 @@ export default async function BookingsPage() {
                       <Link href={`/quotes/${quote.id}`} className="block">
                         <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
                           <div>
-                            <p className="font-display text-[16px] font-semibold text-ink">{quote.title}</p>
+                            <p className="font-display text-body font-semibold text-ink">{quote.title}</p>
                             <p className="text-caption text-ink-2">
                               {quote.proposalCount === 1
                                 ? t.bookings.proposalCountOne
@@ -246,7 +251,7 @@ export default async function BookingsPage() {
             {history.length > 0 ? (
               <section className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-end justify-between gap-2">
-                  <h2 className="font-display text-[24px] font-semibold text-ink">
+                  <h2 className="font-display text-title font-semibold text-ink">
                     {t.portal.history}
                   </h2>
                   <span className="mono-label text-muted">
@@ -272,7 +277,7 @@ export default async function BookingsPage() {
                             {statusLabel(t, booking.status)}
                           </Badge>
                           <span className="text-caption font-medium text-brand-700 underline underline-offset-4">
-                            Receipt
+                            {t.bookings.track}
                           </span>
                         </span>
                       </Link>
@@ -286,9 +291,9 @@ export default async function BookingsPage() {
           <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
             <div className="rounded-sheet bg-brand-900 p-5 text-white shadow-[0_24px_56px_-40px_rgb(11_31_22/0.85)]">
               <p className="mono-label text-brick-300">{t.portal.loyalty}</p>
-              <p className="mt-1 font-display text-[42px] leading-none font-semibold text-white">
+              <p className="mt-1 font-display text-display-xl leading-none font-semibold text-white">
                 {balance}
-                <span className="ml-1 text-[18px] font-medium text-white/70">
+                <span className="ml-1 text-heading font-medium text-white/70">
                   {t.bookings.pointsUnit}
                 </span>
               </p>
@@ -303,7 +308,7 @@ export default async function BookingsPage() {
 
             <Card className="flex flex-col gap-2 p-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-[18px] font-semibold text-ink">
+                <h2 className="font-display text-heading font-semibold text-ink">
                   {t.portal.notifications}
                 </h2>
                 <Link href="/alerts" className="inline-flex min-h-11 items-center text-caption text-brand-700 underline underline-offset-4">
@@ -317,7 +322,7 @@ export default async function BookingsPage() {
                   {notifications.slice(0, 4).map((notification) => (
                     <li key={notification.id}>
                       <Link
-                        href={notification.href as never}
+                        href={safeInternalPath(notification.href, "/alerts")}
                         className="flex min-h-11 flex-col gap-0.5 py-2.5 hover:text-brand-700"
                       >
                         <span className="text-body-sm font-medium text-ink">{notification.title}</span>
@@ -328,20 +333,18 @@ export default async function BookingsPage() {
                 </ul>
               )}
               {unread > 0 ? (
-                <p className="text-caption text-muted">{unread} unread</p>
+                <p className="text-caption text-muted">{fill(t.alerts.unread, { count: unread })}</p>
               ) : null}
             </Card>
 
             <Card className="flex flex-col gap-2 p-4">
-              <h2 className="font-display text-[18px] font-semibold text-ink">{t.portal.support}</h2>
-              <p className="text-body-sm text-ink-2">
-                Need a hand with a booking, address or payment? The office replies from here.
-              </p>
+              <h2 className="font-display text-heading font-semibold text-ink">{t.portal.support}</h2>
+              <p className="text-body-sm text-ink-2">{t.bookings.supportCardBody}</p>
               <Link
                 href="/support"
                 className="inline-flex min-h-11 items-center text-body-sm font-medium text-brand-700 underline underline-offset-4"
               >
-                Open support
+                {t.help.supportCta}
               </Link>
             </Card>
 
@@ -349,7 +352,7 @@ export default async function BookingsPage() {
               href="/account"
               className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-4 text-body-sm font-medium text-ink transition-colors hover:border-line-strong"
             >
-              {t.account.heading} &amp; addresses
+              {t.account.heading} · {t.account.addressesTitle}
             </Link>
           </aside>
         </div>

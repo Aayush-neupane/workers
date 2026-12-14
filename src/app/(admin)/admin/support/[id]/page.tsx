@@ -71,7 +71,7 @@ export default async function AdminTicketPage({
                         <span>{formatDateTime(new Date(message.createdAt))}</span>
                       </span>
                       <p className="whitespace-pre-line text-body-sm text-ink">{message.body}</p>
-                      {message.attachmentUrl ? (
+                      {message.attachmentUrl?.startsWith("/api/v1/files/") ? (
                         <a
                           href={message.attachmentUrl}
                           target="_blank"
@@ -90,7 +90,12 @@ export default async function AdminTicketPage({
 
           {canReply || canResolve ? (
             <Card className="flex flex-col gap-3">
-              {canReply ? <SupportTicketActions ticketId={ticket.id} resolved={ticket.status === "RESOLVED"} /> : null}
+              <SupportTicketActions
+                ticketId={ticket.id}
+                resolved={ticket.status === "RESOLVED"}
+                canReply={canReply}
+                canResolve={canResolve}
+              />
             </Card>
           ) : null}
         </div>

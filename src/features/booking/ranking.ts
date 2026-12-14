@@ -16,7 +16,16 @@ export function rankCandidates<T extends WorkerCandidate>(
   now: Date,
   seed = "",
 ): T[] {
-  return [...candidates].sort((left, right) => score(right, now, seed) - score(left, now, seed));
+  return [...candidates].sort((left, right) => {
+    const byScore = score(right, now, seed) - score(left, now, seed);
+    if (byScore !== 0) return byScore;
+    // Explicit tie-breakers: least-recently-assigned first (never assigned
+    // counts as longest-waiting), then id for a stable total order.
+    const leftWait = left.lastAssignedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
+    const rightWait = right.lastAssignedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
+    if (leftWait !== rightWait) return leftWait - rightWait;
+    return left.id.localeCompare(right.id);
+  });
 }
 
 function score(worker: WorkerCandidate, now: Date, seed: string): number {
@@ -29,7 +38,7 @@ function score(worker: WorkerCandidate, now: Date, seed: string): number {
   const completed = Math.min(worker.completedJobs, 100) / 100;
 
   const hours = worker.lastAssignedAt
-    ? Math.min((now.getTime() - worker.lastAssignedAt.getTime()) / 3_600_000, 168) / 168
+    ? Math.max(0, Math.min((now.getTime() - worker.lastAssignedAt.getTime()) / 3_600_000, 168)) / 168
     : 1;
 
   return smoothed * 0.5 + completed * 0.25 + hours * 0.2 + jitter(worker.id, seed) * 0.05;

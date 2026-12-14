@@ -16,7 +16,7 @@ export function adminNav(roles: readonly Role[], t: Dict): AdminNavItem[] {
     { href: "/admin", label: t.admin.nav.dashboard, permission: "dashboard.view", group: "overview" },
     { href: "/admin/bookings", label: t.admin.nav.bookings, permission: "bookings.view", group: "operations" },
     { href: "/admin/dispatch", label: t.admin.nav.dispatch, permission: "bookings.assign", group: "operations" },
-    { href: "/admin/quotes", label: t.admin.nav.quotes, permission: "bookings.view", group: "operations" },
+    { href: "/admin/quotes", label: t.admin.nav.quotes, permission: "bookings.assign", group: "operations" },
     { href: "/admin/support", label: t.admin.nav.support, permission: "support.view", group: "operations" },
     { href: "/admin/workers", label: t.admin.nav.workers, permission: "workers.view", group: "people" },
     { href: "/admin/verification", label: t.admin.nav.verification, permission: "workers.verify", group: "people" },

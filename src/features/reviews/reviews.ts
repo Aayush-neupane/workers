@@ -70,16 +70,25 @@ export async function createReview(input: {
       throw new AppError("CONFLICT", "This booking has no pro to review.", 409);
     }
 
-    const review = await tx.review.create({
-      data: {
-        bookingId: booking.id,
-        workerId: booking.workerId,
-        customerId: input.customerId,
-        rating: input.payload.rating,
-        text: input.payload.text ?? "",
-      },
-      select: { id: true },
-    });
+    let review: { id: string };
+    try {
+      review = await tx.review.create({
+        data: {
+          bookingId: booking.id,
+          workerId: booking.workerId,
+          customerId: input.customerId,
+          rating: input.payload.rating,
+          text: input.payload.text ?? "",
+        },
+        select: { id: true },
+      });
+    } catch (error) {
+      // Unique bookingId: a racing double-submit is a conflict, not a 500.
+      if ((error as { code?: string }).code === "P2002") {
+        throw new AppError("CONFLICT", "You already reviewed this booking.", 409);
+      }
+      throw error;
+    }
 
     return { reviewId: review.id };
   });
@@ -211,14 +220,16 @@ export async function decideReview(input: {
       throw new AppError("CONFLICT", "That review is already decided.", 409);
     }
 
-    await tx.review.update({
-      where: { id: review.id },
+    const claimed = await tx.review.updateMany({
+      where: { id: review.id, status: "PENDING" },
       data: { status: input.decision === "approve" ? "APPROVED" : "REJECTED", reviewedAt: new Date() },
     });
-
-    if (input.decision === "approve") {
-      await recomputeWorkerRating(tx, review.workerId);
+    if (claimed.count !== 1) {
+      throw new AppError("CONFLICT", "That review is already decided.", 409);
     }
+
+    // Recompute on both decisions: aggregates derive from APPROVED rows only.
+    await recomputeWorkerRating(tx, review.workerId);
 
     await writeAudit(tx, {
       actorUserId: input.actorUserId,

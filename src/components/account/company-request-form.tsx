@@ -56,7 +56,7 @@ export function CompanyRequestForm() {
           value={name}
           maxLength={120}
           onChange={(event) => setName(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
       <label className="flex flex-col gap-1">
@@ -65,7 +65,7 @@ export function CompanyRequestForm() {
           value={panVat}
           maxLength={20}
           onChange={(event) => setPanVat(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
       <label className="flex flex-col gap-1">
@@ -73,7 +73,7 @@ export function CompanyRequestForm() {
         <select
           value={billingMode}
           onChange={(event) => setBillingMode(event.target.value as "CASH" | "MONTHLY")}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         >
           <option value="CASH">{t.account.companyBillingCash}</option>
           <option value="MONTHLY">{t.account.companyBillingMonthly}</option>
@@ -85,7 +85,7 @@ export function CompanyRequestForm() {
           value={address}
           maxLength={200}
           onChange={(event) => setAddress(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
 

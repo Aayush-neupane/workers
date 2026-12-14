@@ -18,26 +18,37 @@ export function PartRequestForm({ bookingId }: { bookingId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
-    const amountPaisa = parseRupeesToPaisa(amount);
+    let amountPaisa: number;
+    try {
+      amountPaisa = parseRupeesToPaisa(amount);
+    } catch (parseError) {
+      setError(parseError instanceof Error ? parseError.message : t.booking.partInvalid);
+      return;
+    }
     if (!name.trim() || !amountPaisa || amountPaisa <= 0) {
       setError(t.booking.partInvalid);
       return;
     }
     setBusy(true);
     setError(null);
-    const result = await postJson<{ part: { id: string } }>(
-      `/api/v1/bookings/${bookingId}/parts`,
-      { name: name.trim(), amountPaisa },
-    );
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ part: { id: string } }>(
+        `/api/v1/bookings/${bookingId}/parts`,
+        { name: name.trim(), amountPaisa },
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setName("");
+      setAmount("");
+      setOpen(false);
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
     }
-    setName("");
-    setAmount("");
-    setOpen(false);
-    router.refresh();
   }
 
   if (!open) {
@@ -56,7 +67,7 @@ export function PartRequestForm({ bookingId }: { bookingId: string }) {
           value={name}
           maxLength={80}
           onChange={(event) => setName(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
       <label className="flex flex-col gap-1">
@@ -65,7 +76,7 @@ export function PartRequestForm({ bookingId }: { bookingId: string }) {
           inputMode="decimal"
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 font-mono text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 font-mono text-body text-ink"
         />
       </label>
       <p className="text-caption text-muted">{t.booking.partsIntro}</p>

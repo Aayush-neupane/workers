@@ -12,7 +12,7 @@ export async function HeroSearch() {
       role="search"
       action="/services"
       method="get"
-      className="hero-search w-full max-w-[600px] p-3 md:p-4"
+      className="hero-search w-full max-w-[600px] p-3 focus-within:ring-2 focus-within:ring-brand-700 focus-within:ring-offset-2 md:p-4"
     >
       <label htmlFor="hero-search" className="sr-only">
         {t.home.searchLabel}
@@ -36,12 +36,12 @@ export async function HeroSearch() {
           rows={2}
           autoComplete="off"
           placeholder={t.home.heroSearchPlaceholder}
-          className="w-full min-w-0 resize-none bg-transparent py-3 pr-2 pl-9 text-[16px] leading-[24px] text-ink placeholder:text-muted focus:outline-none md:h-14 md:text-[17px]"
+          className="w-full min-w-0 resize-none bg-transparent py-3 pr-2 pl-9 text-body leading-[24px] text-ink placeholder:text-muted focus:outline-none md:h-14 md:text-heading"
         />
       </div>
 
       <div className="mt-3 flex items-center gap-2 md:mt-4 md:gap-3">
-        <span className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-pill border border-line px-4 text-[15px] text-ink-2">
+        <span className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-pill border border-line px-4 text-body-sm text-ink-2">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -59,7 +59,7 @@ export async function HeroSearch() {
         </span>
         <button
           type="submit"
-          className="press group inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-pill bg-brand-700 py-1.5 pr-1.5 pl-6 text-[15px] font-semibold text-brick-300 transition-colors duration-[var(--motion-fast)] hover:bg-brand-900"
+          className="press group inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-pill bg-brand-700 py-1.5 pr-1.5 pl-6 text-body-sm font-semibold text-brick-300 transition-colors duration-[var(--motion-fast)] hover:bg-brand-900"
         >
           {t.home.searchAction}
           <span className="flex size-9 items-center justify-center rounded-full bg-white/10 transition-transform duration-[var(--motion-fast)] group-hover:translate-x-0.5">

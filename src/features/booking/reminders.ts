@@ -21,9 +21,9 @@ export async function scheduleReminders(input: {
   slotStart: Date;
   slotEnd: Date;
 }): Promise<void> {
-  try {
-    const when = formatSlotRange(input.slotStart, input.slotEnd);
-    for (const { kind, hours } of REMINDER_KINDS) {
+  const when = formatSlotRange(input.slotStart, input.slotEnd);
+  for (const { kind, hours } of REMINDER_KINDS) {
+    try {
       const sendAfter = reminderSendAt(input.slotStart, hours);
       if (!sendAfter) continue;
       const body =
@@ -38,9 +38,9 @@ export async function scheduleReminders(input: {
         dedupeKey: reminderDedupeKey(input.bookingId, kind, input.slotStart),
         sendAfter,
       });
+    } catch (error) {
+      logger.warn("reminder.schedule_failed", { bookingId: input.bookingId, kind, error });
     }
-  } catch (error) {
-    logger.warn("reminder.schedule_failed", { bookingId: input.bookingId, error });
   }
 }
 

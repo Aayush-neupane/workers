@@ -34,7 +34,7 @@ export default async function SupportPage() {
         <div className="container-page max-w-[34rem] py-8">
           <Card className="flex flex-col gap-3">
             <p className="text-body text-ink-2">{t.account.signedOut}</p>
-            <Link href="/signin" className={buttonClasses("primary", "md") + " self-start"}>
+            <Link href="/signin?next=/support" className={buttonClasses("primary", "md") + " self-start"}>
               {t.account.signIn}
             </Link>
           </Card>

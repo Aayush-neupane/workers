@@ -1,14 +1,26 @@
 import "server-only";
-import type { BookingEventType, BookingStatus, Prisma } from "@prisma/client";
+import type { BookingEventType, BookingStatus, Prisma, Role } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { nepalInstant, nepalDateKey } from "@/lib/time";
 import { smsCompleted } from "@/features/booking/notify";
-import { cancelReminders } from "@/features/booking/reminders";
-import { cancelSlaAlarm } from "@/features/booking/sla";
+import { cancelReminders, scheduleReminders } from "@/features/booking/reminders";
+import { cancelSlaAlarm, scheduleSlaAlarm } from "@/features/booking/sla";
+import { offerNext } from "@/features/booking/dispatch";
+import { maybeCreateNextInstance } from "@/features/booking/series";
+import {
+  awardBookingCompletion,
+  rewardReferralOnFirstCompletion,
+} from "@/features/rewards/rewards";
+import { notifyUser } from "@/features/notifications/notifications";
+import { createLogger } from "@/lib/logger";
 import { openCommissionPaisa } from "./finance";
+import { can } from "./permissions";
+import { remainingCommissionPaisa } from "@/features/payments/refund";
 import { assertTransition } from "@/features/booking/state";
+
+const logger = createLogger();
 
 export const BOOKING_STATUSES: BookingStatus[] = [
   "AWAITING_WORKER",
@@ -68,6 +80,8 @@ export type AdminBookingListItem = {
   slotStart: string;
   slotEnd: string;
   estimatePaisa: number;
+  finalPaisa: number | null;
+  discountPaisa: number;
   createdAt: string;
 };
 
@@ -97,6 +111,8 @@ export async function listAdminBookings(filters: AdminBookingFilters): Promise<A
       slotStart: true,
       slotEnd: true,
       estimatePaisa: true,
+      finalPaisa: true,
+      discountPaisa: true,
       createdAt: true,
       service: { select: { name: true } },
       customer: { select: { name: true, phone: true } },
@@ -116,12 +132,17 @@ export async function listAdminBookings(filters: AdminBookingFilters): Promise<A
     slotStart: row.slotStart.toISOString(),
     slotEnd: row.slotEnd.toISOString(),
     estimatePaisa: row.estimatePaisa,
+    finalPaisa: row.finalPaisa,
+    discountPaisa: row.discountPaisa,
     createdAt: row.createdAt.toISOString(),
   }));
 }
 
 /** Verified pros who offer the booking's service, for the manual assign form. */
-export async function listAssignableWorkers(serviceId: string): Promise<{ id: string; name: string }[]> {
+export async function listAssignableWorkers(
+  serviceId: string,
+  limit = 100,
+): Promise<{ id: string; name: string }[]> {
   const rows = await getPrisma().workerProfile.findMany({
     where: {
       isActive: true,
@@ -130,6 +151,7 @@ export async function listAssignableWorkers(serviceId: string): Promise<{ id: st
       services: { some: { serviceId } },
     },
     orderBy: { displayName: "asc" },
+    take: Math.min(Math.max(Math.trunc(limit) || 1, 1), 500),
     select: { id: true, displayName: true },
   });
   return rows.map((row) => ({ id: row.id, name: row.displayName }));
@@ -163,6 +185,7 @@ export type AdminBookingDetail = {
   surchargePaisa: number;
   urgency: "STANDARD" | "SAME_DAY";
   finalPaisa: number | null;
+  discountPaisa: number;
   commissionBps: number;
   paymentMethod: string;
   paymentStatus: string;
@@ -223,6 +246,7 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
       surchargePaisa: true,
       urgency: true,
       finalPaisa: true,
+      discountPaisa: true,
       commissionBps: true,
       paymentMethod: true,
       paymentStatus: true,
@@ -317,6 +341,7 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
     surchargePaisa: row.surchargePaisa,
     urgency: row.urgency,
     finalPaisa: row.finalPaisa,
+    discountPaisa: row.discountPaisa,
     commissionBps: row.commissionBps,
     paymentMethod: row.paymentMethod,
     paymentStatus: row.paymentStatus,
@@ -422,15 +447,30 @@ export async function overrideCompleteBooking(input: {
         commissionBps: true,
         paymentMethod: true,
         paymentStatus: true,
+        company: { select: { billingMode: true } },
         customer: { select: { id: true, phone: true } },
         ledger: { select: { id: true } },
       },
     });
 
+    // Mirror the pro completion path: an online-paid job cannot close (and
+    // earn commission) until the payment is actually PAID. Cash jobs and
+    // monthly company credit are exempt.
+    const companyCredit = booking.company?.billingMode === "MONTHLY";
+    if (!companyCredit && booking.paymentMethod !== "CASH" && booking.paymentStatus !== "PAID") {
+      throw new AppError("CONFLICT", "The online payment is not confirmed yet.", 409);
+    }
+
     const netPaisa = Math.max(0, booking.estimatePaisa - booking.discountPaisa);
     await tx.booking.update({
       where: { id: booking.id },
-      data: { status: "COMPLETED", completedAt: new Date(), finalPaisa: netPaisa },
+      data: {
+        status: "COMPLETED",
+        completedAt: new Date(),
+        finalPaisa: netPaisa,
+        completionCodeHash: null,
+        completionCodeEnc: null,
+      },
     });
     await tx.bookingPart.updateMany({
       where: { bookingId: booking.id, status: "REQUESTED" },
@@ -460,6 +500,19 @@ export async function overrideCompleteBooking(input: {
       });
     }
 
+    // Same loyalty/referral/series side effects as a pro-entered completion,
+    // via the booking feature's exported transaction helpers.
+    await awardBookingCompletion(tx, {
+      userId: booking.customer.id,
+      bookingId: booking.id,
+      totalPaisa: netPaisa,
+    });
+    await rewardReferralOnFirstCompletion(tx, {
+      userId: booking.customer.id,
+      bookingId: booking.id,
+    });
+    const seriesOutcome = await maybeCreateNextInstance(tx, { bookingId: booking.id });
+
     await writeAudit(tx, {
       actorUserId: input.actorUserId,
       action: "BOOKING_OVERRIDE_COMPLETE",
@@ -479,6 +532,7 @@ export async function overrideCompleteBooking(input: {
       customerPhone: booking.customer.phone,
       paymentMethod: booking.paymentMethod,
       paymentStatus: booking.paymentStatus,
+      seriesOutcome,
     };
   });
 
@@ -490,34 +544,120 @@ export async function overrideCompleteBooking(input: {
     paymentMethod: result.paymentMethod,
     paymentStatus: result.paymentStatus,
   });
+  await cancelReminders(result.bookingId);
+  await cancelSlaAlarm(result.bookingId);
+
+  const seriesOutcome = result.seriesOutcome;
+  if (seriesOutcome && "nextBookingId" in seriesOutcome) {
+    try {
+      await offerNext(seriesOutcome.nextBookingId);
+    } catch (error) {
+      logger.error("dispatch.failed", { bookingId: seriesOutcome.nextBookingId, error });
+    }
+    const nextRow = await prisma.booking.findUnique({
+      where: { id: seriesOutcome.nextBookingId },
+      select: {
+        bookingNo: true,
+        ward: true,
+        slotStart: true,
+        slotEnd: true,
+        customer: { select: { phone: true } },
+        service: { select: { name: true } },
+      },
+    });
+    if (nextRow) {
+      await scheduleSlaAlarm({
+        bookingId: seriesOutcome.nextBookingId,
+        bookingNo: nextRow.bookingNo,
+        ward: nextRow.ward,
+      });
+      await scheduleReminders({
+        bookingId: seriesOutcome.nextBookingId,
+        bookingNo: nextRow.bookingNo,
+        serviceName: nextRow.service.name,
+        phone: nextRow.customer.phone,
+        slotStart: nextRow.slotStart,
+        slotEnd: nextRow.slotEnd,
+      });
+    }
+  } else if (seriesOutcome && "ended" in seriesOutcome) {
+    await notifyUser({
+      userId: seriesOutcome.customerId,
+      type: "series_ended",
+      title: "Weekly repeat ended",
+      body: `The next ${seriesOutcome.serviceName} slot no longer fits the schedule. Start a new repeat from any booking.`,
+      href: "/account",
+      bookingId: result.bookingId,
+    });
+  }
+
   return result;
 }
 
 /**
- * A customer or pro did not turn up. Status only: no money moves, because the
- * office decides refunds. Reminders are dropped so nobody is told to expect a
- * visit that will not happen.
+ * A customer or pro did not turn up. No refund moves (the office decides
+ * refunds), but any commission is reversed like a cancel. Reminders are
+ * dropped so nobody is told to expect a visit that will not happen.
  */
 export async function markBookingNoShow(input: {
   bookingId: string;
   actorUserId: string;
   reason: string;
 }): Promise<void> {
-  await getPrisma().$transaction(async (tx) => {
+  const prisma = getPrisma();
+  const notified = await prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string; status: BookingStatus }[]>`
       SELECT id, status FROM bookings WHERE id = ${input.bookingId} FOR UPDATE
     `;
     const row = locked[0];
     if (!row) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
-    if (!["CONFIRMED", "EN_ROUTE", "IN_PROGRESS"].includes(row.status)) {
+    if (!["CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION"].includes(row.status)) {
       throw new AppError("CONFLICT", "Only a confirmed or started job can be marked no show.", 409);
     }
     assertTransition(row.status, "NO_SHOW");
 
+    const ledgerRow = await tx.booking.findUniqueOrThrow({
+      where: { id: row.id },
+      select: {
+        ledger: { select: { id: true, workerId: true, commissionPaisa: true, isSettled: true } },
+        adjustments: { select: { amountPaisa: true } },
+      },
+    });
+
     await tx.booking.update({
       where: { id: row.id },
-      data: { status: "NO_SHOW", cancelReason: input.reason },
+      data: {
+        status: "NO_SHOW",
+        cancelReason: input.reason,
+        completionCodeHash: null,
+        completionCodeEnc: null,
+      },
     });
+
+    // Mirror cancelBooking's reversal: zero any remaining commission with an
+    // append-only adjustment and close an unsettled ledger.
+    if (ledgerRow.ledger) {
+      const reversal = remainingCommissionPaisa(
+        ledgerRow.ledger.commissionPaisa,
+        ledgerRow.adjustments.reduce((sum, adjustment) => sum + adjustment.amountPaisa, 0),
+      );
+      if (reversal > 0) {
+        await tx.commissionAdjustment.create({
+          data: {
+            workerId: ledgerRow.ledger.workerId,
+            bookingId: row.id,
+            amountPaisa: -reversal,
+            reason: `Booking no show: ${input.reason}`,
+          },
+        });
+      }
+      if (!ledgerRow.ledger.isSettled) {
+        await tx.commissionLedger.update({
+          where: { id: ledgerRow.ledger.id },
+          data: { isSettled: true, settledAt: new Date() },
+        });
+      }
+    }
     await tx.bookingEvent.create({
       data: {
         bookingId: row.id,
@@ -534,14 +674,58 @@ export async function markBookingNoShow(input: {
       reason: input.reason,
       metadata: { previousStatus: row.status },
     });
+
+    return tx.booking.findUniqueOrThrow({
+      where: { id: row.id },
+      select: {
+        bookingNo: true,
+        customer: { select: { id: true, phone: true } },
+        worker: {
+          select: { userId: true, user: { select: { phone: true } } },
+        },
+      },
+    });
   });
+
+  await notifyUser({
+    userId: notified.customer.id,
+    type: "no_show",
+    title: "Booking marked as no show",
+    body: `We marked ${notified.bookingNo} as a no show. Contact support if this is wrong.`,
+    href: `/bookings/${input.bookingId}`,
+    bookingId: input.bookingId,
+    sms: {
+      phone: notified.customer.phone,
+      body: `Sajilo DMK: ${notified.bookingNo} was marked as a no show. Reply to support if this is a mistake.`,
+    },
+  });
+  if (notified.worker) {
+    await notifyUser({
+      userId: notified.worker.userId,
+      type: "no_show",
+      title: "Job marked as no show",
+      body: `${notified.bookingNo} was marked as a no show by the office.`,
+      href: "/worker/jobs",
+      bookingId: input.bookingId,
+      sms: {
+        phone: notified.worker.user.phone,
+        body: `Sajilo DMK: ${notified.bookingNo} was marked as a no show by our office.`,
+      },
+    });
+  }
 
   await cancelReminders(input.bookingId);
   await cancelSlaAlarm(input.bookingId);
 }
 
 /** Today's operational numbers plus a seven-day trend and recent office activity. */
-export async function getDashboard() {  const prisma = getPrisma();
+export async function getDashboard(actorRoles?: readonly Role[]) {  const prisma = getPrisma();
+  // When roles are supplied, ungated slices are not fetched and come back
+  // null. Omitting roles keeps the legacy full fetch for existing callers.
+  const canFinance = actorRoles === undefined || can(actorRoles, "finance.view");
+  const canVerify = actorRoles === undefined || can(actorRoles, "workers.verify");
+  const canReview = actorRoles === undefined || can(actorRoles, "reviews.moderate");
+  const canAudit = actorRoles === undefined || can(actorRoles, "audit.view");
   const today = nepalDateKey(new Date());
   const todayStart = nepalInstant(today, 0);
   const todayEnd = new Date(todayStart.getTime() + 24 * 60 * 60_000);
@@ -566,7 +750,7 @@ export async function getDashboard() {  const prisma = getPrisma();
     prisma.booking.count({ where: { status: "AWAITING_WORKER" } }),
     prisma.booking.count({ where: { status: { in: ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS"] } } }),
     prisma.booking.count({ where: { status: "DISPUTED" } }),
-    openCommissionPaisa(),
+    canFinance ? openCommissionPaisa() : Promise.resolve(null),
     prisma.booking.findMany({
       where: { slotStart: { gte: todayStart, lt: todayEnd } },
       orderBy: { slotStart: "asc" },
@@ -596,24 +780,28 @@ export async function getDashboard() {  const prisma = getPrisma();
       },
     }),
     prisma.supportTicket.count({ where: { status: "OPEN" } }),
-    prisma.workerProfile.count({ where: { verificationState: "UNDER_REVIEW" } }),
-    prisma.review.count({ where: { status: "PENDING" } }),
+    canVerify
+      ? prisma.workerProfile.count({ where: { verificationState: "UNDER_REVIEW" } })
+      : Promise.resolve(null),
+    canReview ? prisma.review.count({ where: { status: "PENDING" } }) : Promise.resolve(null),
     prisma.booking.count({ where: { status: "AWAITING_CONFIRMATION" } }),
     prisma.booking.findMany({
       where: { createdAt: { gte: trendStart } },
       select: { createdAt: true },
     }),
-    prisma.auditLog.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 8,
-      select: {
-        id: true,
-        action: true,
-        entityType: true,
-        createdAt: true,
-        actorUserId: true,
-      },
-    }),
+    canAudit
+      ? prisma.auditLog.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 8,
+          select: {
+            id: true,
+            action: true,
+            entityType: true,
+            createdAt: true,
+            actorUserId: true,
+          },
+        })
+      : Promise.resolve([]),
   ]);
 
   const actorIds = [
@@ -643,19 +831,21 @@ export async function getDashboard() {  const prisma = getPrisma();
     unassigned,
     inProgress,
     disputes,
-    commissionDuePaisa: commissionDue,
+    commissionDuePaisa: canFinance ? commissionDue : null,
     openTickets,
-    pendingVerifications,
-    pendingReviews,
+    pendingVerifications: canVerify ? pendingVerifications : null,
+    pendingReviews: canReview ? pendingReviews : null,
     awaitingCode,
     trend,
-    activity: activityRows.map((row) => ({
-      id: row.id,
-      action: row.action,
-      entityType: row.entityType,
-      actorName: row.actorUserId ? actorNames.get(row.actorUserId) ?? null : null,
-      createdAt: row.createdAt.toISOString(),
-    })),
+    activity: canAudit
+      ? activityRows.map((row) => ({
+          id: row.id,
+          action: row.action,
+          entityType: row.entityType,
+          actorName: row.actorUserId ? actorNames.get(row.actorUserId) ?? null : null,
+          createdAt: row.createdAt.toISOString(),
+        }))
+      : null,
     todayBookings: todayBookings.map((row) => ({
       ...row,
       slotStart: row.slotStart.toISOString(),

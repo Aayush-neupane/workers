@@ -18,10 +18,10 @@ export function StoreBadges({ t }: { t: Dict }) {
           <path d="M16.36 12.76c0-2.31 1.89-3.42 1.98-3.48-1.08-1.58-2.76-1.8-3.36-1.82-1.43-.15-2.79.84-3.51.84-.72 0-1.84-.82-3.03-.8-1.56.02-3 .9-3.8 2.3-1.63 2.83-.42 7.02 1.17 9.32.78 1.13 1.71 2.4 2.93 2.35 1.18-.05 1.62-.76 3.04-.76s1.82.76 3.06.74c1.26-.02 2.06-1.15 2.83-2.29.89-1.3 1.26-2.56 1.28-2.62-.03-.02-2.46-.95-2.59-3.76ZM14.16 4.1c.64-.78 1.07-1.86.95-2.94-.92.04-2.03.61-2.69 1.39-.59.68-1.11 1.77-.97 2.82 1.02.08 2.07-.52 2.71-1.27Z" />
         </svg>
         <span className="flex flex-col leading-tight">
-          <span className="text-[10px] font-medium tracking-[0.08em] uppercase opacity-70">
+          <span className="text-caption font-medium tracking-[0.08em] uppercase opacity-70">
             {t.home.app.downloadOn}
           </span>
-          <span className="text-[17px] font-semibold">{t.home.app.appStore}</span>
+          <span className="text-heading font-semibold">{t.home.app.appStore}</span>
         </span>
       </Link>
 
@@ -49,10 +49,10 @@ export function StoreBadges({ t }: { t: Dict }) {
           />
         </svg>
         <span className="flex flex-col leading-tight">
-          <span className="text-[10px] font-medium tracking-[0.08em] uppercase opacity-70">
+          <span className="text-caption font-medium tracking-[0.08em] uppercase opacity-70">
             {t.home.app.getItOn}
           </span>
-          <span className="text-[17px] font-semibold">{t.home.app.googlePlay}</span>
+          <span className="text-heading font-semibold">{t.home.app.googlePlay}</span>
         </span>
       </Link>
     </div>

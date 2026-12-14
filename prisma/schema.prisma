@@ -67,9 +67,28 @@ model User {
   isActive            Boolean             @default(true)
   phoneVerifiedAt     DateTime?
   mfaSecret           String?
+  mfaPendingSecret    String?
+  mfaPendingExpiresAt DateTime?
+  mfaLastTotpStep     Int?
   mfaEnabledAt        DateTime?
+  emailVerifyTokenHash  String?
+  emailVerifyExpiresAt  DateTime?
+  mfaFailedAttempts     Int                 @default(0)
+  mfaLockoutUntil       DateTime?
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
+  idempotencyKeys     IdempotencyKey[]
+  refundsActed        Refund[]            @relation("RefundActor")
+  paymentsCreated     Payment[]           @relation("PaymentCreator")
+  settlementsCreated  Settlement[]        @relation("SettlementCreator")
+  couponsCreated      Coupon[]            @relation("CouponCreator")
+  verifiedWorkers     WorkerProfile[]     @relation("WorkerVerifier")
+  uploadedDocuments   WorkerDocument[]    @relation("DocumentUploader")
+  verifiedDocuments   WorkerDocument[]    @relation("DocumentVerifier")
+  invitesCreated      WorkerInvite[]      @relation("InviteCreator")
+  auditLogs           AuditLog[]          @relation("AuditActor")
+  bookingEvents       BookingEvent[]      @relation("BookingEventActor")
+  quotesApproved      QuoteProposal[]     @relation("QuoteApprover")
   roles               UserRole[]
   sessions            Session[]
   otpCodes            OtpCode[]
@@ -79,6 +98,7 @@ model User {
   worker              WorkerProfile?
   supportTickets      SupportTicket[]
   supportMessages     SupportMessage[]
+  supportAttachments  SupportAttachment[]
   notifications       Notification[]
   pushSubscriptions   PushSubscription[]
   reviewsWritten      Review[]            @relation("CustomerReviews")
@@ -124,6 +144,7 @@ model Session {
   user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, revokedAt])
+  @@index([expiresAt])
   @@map("sessions")
 }
 
@@ -144,6 +165,8 @@ model OtpCode {
 
   @@index([phone, createdAt])
   @@index([ipHash, createdAt])
+  @@index([userId])
+  @@index([expiresAt])
   @@map("otp_codes")
 }
 
@@ -174,6 +197,7 @@ model ConsentRecord {
   userId    String
   kind      ConsentKind
   version   String
+  granted   Boolean     @default(true)
   grantedAt DateTime    @default(now())
   ipHash    String?
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -189,6 +213,7 @@ model Category {
   name          String
   nameNe        String?
   summary       String
+  summaryNe     String?
   commissionBps Int?
   sortOrder     Int            @default(0)
   isActive      Boolean        @default(true)
@@ -202,29 +227,35 @@ model Category {
 }
 
 model Service {
-  id              String          @id @default(uuid())
-  slug            String          @unique
+  id              String           @id @default(uuid())
+  slug            String           @unique
   categoryId      String
   name            String
   nameNe          String?
   summary         String
+  summaryNe       String?
   description     String
-  pricingModel    PricingModel    @default(FIXED)
+  descriptionNe   String?
+  pricingModel    PricingModel     @default(FIXED)
   basePricePaisa  Int
   durationMinutes Int
   inclusions      String[]
   exclusions      String[]
   requiredItems   String[]
-  sortOrder       Int             @default(0)
-  isActive        Boolean         @default(true)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  category        Category        @relation(fields: [categoryId], references: [id])
+  inclusionsNe    String[]         @default([])
+  exclusionsNe    String[]         @default([])
+  requiredItemsNe String[]         @default([])
+  sortOrder       Int              @default(0)
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  category        Category         @relation(fields: [categoryId], references: [id])
   workerServices  WorkerService[]
   bookings        Booking[]
   bookingDrafts   BookingDraft[]
   bookingSeries   BookingSeries[]
   quoteRequests   QuoteRequest[]
+  analyticsDaily  AnalyticsDaily[]
 
   @@index([categoryId, isActive])
   @@index([isActive, sortOrder])
@@ -315,8 +346,8 @@ model WorkerProfile {
   id                String                 @id @default(uuid())
   userId            String                 @unique
   displayName       String
-  verificationState VerificationState      @default(VERIFIED)
-  isActive          Boolean                @default(true)
+  verificationState VerificationState      @default(AWAITING_DOCUMENTS)
+  isActive          Boolean                @default(false)
   dailyCap          Int                    @default(4)
   ratingAvg         Float?
   ratingCount       Int                    @default(0)
@@ -332,6 +363,7 @@ model WorkerProfile {
   createdAt         DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
   user              User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verifiedBy        User?                  @relation("WorkerVerifier", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
   services          WorkerService[]
   bookings          Booking[]
   requestedBookings Booking[]              @relation("RequestedWorker")
@@ -348,6 +380,7 @@ model WorkerProfile {
   bookingPhotos     BookingPhoto[]
 
   @@index([verificationState, isActive])
+  @@index([verifiedByUserId])
   @@map("worker_profiles")
 }
 
@@ -376,10 +409,15 @@ model WorkerDocument {
   uploadedByUserId String?
   verifiedByUserId String?
   verifiedAt       DateTime?
-  uploadedAt       DateTime       @default(now())
+  uploadedAt       DateTime?
+  contentHash      String?
   worker           WorkerProfile  @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  uploadedBy       User?          @relation("DocumentUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  verifiedBy       User?          @relation("DocumentVerifier", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
 
   @@index([workerId, kind])
+  @@index([uploadedByUserId])
+  @@index([verifiedByUserId])
   @@map("worker_documents")
 }
 
@@ -410,8 +448,13 @@ model WorkerInvite {
   category        Category       @relation(fields: [categoryId], references: [id])
   worker          WorkerProfile? @relation(fields: [workerId], references: [id])
   workerId        String?
+  createdBy       User?          @relation("InviteCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
 
   @@index([phone, createdAt])
+  @@index([categoryId])
+  @@index([workerId])
+  @@index([createdByUserId])
+  @@index([expiresAt])
   @@map("worker_invites")
 }
 
@@ -422,6 +465,7 @@ model CommissionLedger {
   workerId        String
   grossPaisa      Int
   commissionPaisa Int
+  settlementKind  String?
   isSettled       Boolean          @default(false)
   settledAt       DateTime?
   createdAt       DateTime         @default(now())
@@ -430,6 +474,7 @@ model CommissionLedger {
   settlementLines SettlementLine[]
 
   @@index([workerId, isSettled])
+  @@index([isSettled, createdAt])
   @@map("commission_ledger")
 }
 
@@ -446,11 +491,14 @@ model Settlement {
   amountPaisa     Int
   note            String
   createdByUserId String?
+  idempotencyKey  String?          @unique
   createdAt       DateTime         @default(now())
   worker          WorkerProfile    @relation(fields: [workerId], references: [id])
+  createdBy       User?            @relation("SettlementCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   lines           SettlementLine[]
 
   @@index([workerId, createdAt])
+  @@index([createdByUserId])
   @@map("settlements")
 }
 
@@ -482,11 +530,14 @@ model SupportTicket {
   resolvedAt DateTime?
   createdAt  DateTime         @default(now())
   updatedAt  DateTime         @updatedAt
-  customer   User             @relation(fields: [customerId], references: [id])
-  booking    Booking?         @relation(fields: [bookingId], references: [id])
+  customer   User                @relation(fields: [customerId], references: [id])
+  booking    Booking?            @relation(fields: [bookingId], references: [id])
   messages   SupportMessage[]
+  attachments SupportAttachment[]
 
   @@index([status, updatedAt])
+  @@index([customerId])
+  @@index([bookingId])
   @@map("support_tickets")
 }
 
@@ -496,12 +547,36 @@ model SupportMessage {
   authorUserId  String
   body          String
   attachmentKey String?
+  externalId    String?       @unique
   createdAt     DateTime      @default(now())
   ticket        SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   author        User          @relation(fields: [authorUserId], references: [id])
 
   @@index([ticketId, createdAt])
+  @@index([authorUserId])
   @@map("support_messages")
+}
+
+/// Reserved support attachment upload. Rows are consumed when the key is
+/// attached to a message; expired unconsumed rows are swept.
+model SupportAttachment {
+  id          String        @id @default(cuid())
+  ticketId    String
+  userId      String
+  key         String        @unique
+  contentType String
+  sizeBytes   Int
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId])
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("support_attachments")
 }
 
 /// Append-only admin and financial action log. Never updated or deleted.
@@ -514,9 +589,11 @@ model AuditLog {
   reason      String?
   metadata    Json?
   createdAt   DateTime @default(now())
+  actor       User?    @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([entityType, entityId, createdAt])
   @@index([action, createdAt])
+  @@index([actorUserId])
   @@map("audit_log")
 }
 
@@ -566,8 +643,8 @@ model Booking {
   updatedAt          DateTime               @updatedAt
   customer           User                   @relation("CustomerBookings", fields: [customerId], references: [id])
   service            Service                @relation(fields: [serviceId], references: [id])
-  worker             WorkerProfile?         @relation(fields: [workerId], references: [id])
-  requestedWorker    WorkerProfile?         @relation("RequestedWorker", fields: [requestedWorkerId], references: [id])
+  worker             WorkerProfile?         @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  requestedWorker    WorkerProfile?         @relation("RequestedWorker", fields: [requestedWorkerId], references: [id], onDelete: Restrict)
   requestedWorkerId  String?
   address            Address?               @relation(fields: [addressId], references: [id])
   events             BookingEvent[]
@@ -583,17 +660,22 @@ model Booking {
   photos             BookingPhoto[]
   quoteRequest       QuoteRequest?
   messages           BookingMessage[]
-  series             BookingSeries?         @relation(fields: [seriesId], references: [id])
+  series             BookingSeries?         @relation(fields: [seriesId], references: [id], onDelete: Restrict)
   seriesId           String?
-  company            Company?               @relation(fields: [companyId], references: [id])
+  company            Company?               @relation(fields: [companyId], references: [id], onDelete: Restrict)
   couponRedemption   CouponRedemption?
   parts              BookingPart[]
   invoiceLines       CompanyInvoiceLine[]
+  rewards            RewardLedger[]
 
   @@index([customerId, slotStart])
   @@index([workerId, slotStart])
   @@index([status, slotStart])
   @@index([companyId, createdAt])
+  @@index([serviceId])
+  @@index([addressId])
+  @@index([seriesId])
+  @@index([requestedWorkerId])
   @@map("bookings")
 }
 
@@ -605,9 +687,11 @@ model BookingEvent {
   actorUserId String?
   note        String?
   createdAt   DateTime         @default(now())
-  booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  actor       User?            @relation("BookingEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([bookingId, createdAt])
+  @@index([actorUserId])
   @@map("booking_events")
 }
 
@@ -631,15 +715,18 @@ model BookingOffer {
 /// Idempotency keys for booking creation. The response is replayed verbatim.
 model IdempotencyKey {
   id          String   @id @default(uuid())
-  key         String   @unique
+  key         String
   userId      String
   endpoint    String
   requestHash String
   response    Json?
   createdAt   DateTime @default(now())
   expiresAt   DateTime
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
 
+  @@unique([userId, key])
   @@index([userId, createdAt])
+  @@index([expiresAt])
   @@map("idempotency_keys")
 }
 
@@ -652,15 +739,18 @@ model Payment {
   amountPaisa     Int
   status          String    @default("PENDING_VERIFICATION")
   redirectUrl     String?
+  providerEventId String?   @unique
   createdByUserId String?
   paidAt          DateTime?
   failedAt        DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   booking         Booking   @relation(fields: [bookingId], references: [id])
+  createdBy       User?     @relation("PaymentCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   refunds         Refund[]
 
   @@index([bookingId, createdAt])
+  @@index([createdByUserId])
   @@map("payments")
 }
 
@@ -673,12 +763,17 @@ model Refund {
   commissionAdjustmentPaisa Int
   reason                    String
   actorUserId               String
+  idempotencyKey            String?               @unique
+  providerRef               String?
   createdAt                 DateTime              @default(now())
   payment                   Payment               @relation(fields: [paymentId], references: [id])
   booking                   Booking               @relation(fields: [bookingId], references: [id])
+  actor                     User                  @relation("RefundActor", fields: [actorUserId], references: [id], onDelete: Restrict)
   adjustment                CommissionAdjustment?
 
   @@index([bookingId, createdAt])
+  @@index([paymentId])
+  @@index([actorUserId])
   @@map("refunds")
 }
 
@@ -696,6 +791,7 @@ model CommissionAdjustment {
   refund      Refund?       @relation(fields: [refundId], references: [id])
 
   @@index([workerId, createdAt])
+  @@index([bookingId])
   @@map("commission_adjustments")
 }
 
@@ -708,12 +804,14 @@ model Notification {
   body      String
   href      String
   bookingId String?
+  dedupeKey String?   @unique
   readAt    DateTime?
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   booking   Booking?  @relation(fields: [bookingId], references: [id])
 
   @@index([userId, createdAt])
+  @@index([bookingId])
   @@map("notifications")
 }
 
@@ -762,6 +860,7 @@ model Favorite {
 
   @@unique([customerId, workerId])
   @@index([customerId])
+  @@index([workerId])
   @@map("favorites")
 }
 
@@ -783,6 +882,8 @@ model BookingSeries {
   bookings      Booking[]
 
   @@index([customerId, status])
+  @@index([serviceId])
+  @@index([addressId])
   @@map("booking_series")
 }
 
@@ -802,8 +903,10 @@ model Coupon {
   expiresAt       DateTime?
   createdByUserId String?
   createdAt       DateTime           @default(now())
+  createdBy       User?              @relation("CouponCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   redemptions     CouponRedemption[]
 
+  @@index([createdByUserId])
   @@map("coupons")
 }
 
@@ -815,11 +918,11 @@ model CouponRedemption {
   amountPaisa Int
   createdAt   DateTime @default(now())
   coupon      Coupon   @relation(fields: [couponId], references: [id], onDelete: Restrict)
-  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
 
+  @@unique([couponId, userId])
   @@index([couponId])
-  @@index([userId, couponId])
   @@map("coupon_redemptions")
 }
 
@@ -851,13 +954,14 @@ model Review {
   status     ReviewStatus  @default(PENDING)
   reviewedAt DateTime?
   createdAt  DateTime      @default(now())
-  booking    Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  worker     WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
-  customer   User          @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Cascade)
+  booking    Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  worker     WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  customer   User          @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Restrict)
   photos     ReviewPhoto[]
 
   @@index([workerId, createdAt])
   @@index([status, createdAt])
+  @@index([customerId])
   @@map("reviews")
 }
 
@@ -884,10 +988,11 @@ model BookingMessage {
   senderId  String
   body      String
   createdAt DateTime @default(now())
-  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   sender    User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
 
   @@index([bookingId, createdAt])
+  @@index([senderId])
   @@map("booking_messages")
 }
 
@@ -917,12 +1022,14 @@ model RescheduleRequest {
   reviewNote        String?
   createdAt         DateTime         @default(now())
   resolvedAt        DateTime?
-  booking           Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  booking           Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   requestedBy       User             @relation("RescheduleRequester", fields: [requestedByUserId], references: [id])
   reviewedBy        User?            @relation("RescheduleReviewer", fields: [reviewedByUserId], references: [id])
 
   @@index([bookingId, status])
   @@index([status, createdAt])
+  @@index([requestedByUserId])
+  @@index([reviewedByUserId])
   @@map("reschedule_requests")
 }
 
@@ -956,6 +1063,7 @@ model QuoteRequest {
 
   @@index([customerId, createdAt])
   @@index([status, createdAt])
+  @@index([serviceId])
   @@map("quote_requests")
 }
 
@@ -978,11 +1086,14 @@ model QuoteProposal {
   status           QuoteProposalStatus @default(PENDING)
   approvedByUserId String?
   createdAt        DateTime            @default(now())
-  quoteRequest     QuoteRequest        @relation(fields: [quoteRequestId], references: [id], onDelete: Cascade)
-  worker           WorkerProfile       @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  quoteRequest     QuoteRequest        @relation(fields: [quoteRequestId], references: [id], onDelete: Restrict)
+  worker           WorkerProfile       @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  approvedBy       User?               @relation("QuoteApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
 
   @@unique([quoteRequestId, workerId])
   @@index([quoteRequestId, status])
+  @@index([workerId])
+  @@index([approvedByUserId])
   @@map("quote_proposals")
 }
 
@@ -999,11 +1110,13 @@ model BookingPhoto {
   kind        BookingPhotoKind
   storageKey  String
   contentType String
+  confirmedAt DateTime?
   createdAt   DateTime         @default(now())
-  booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   worker      WorkerProfile    @relation(fields: [workerId], references: [id], onDelete: Cascade)
 
   @@index([bookingId, kind, createdAt])
+  @@index([workerId])
   @@map("booking_photos")
 }
 
@@ -1012,6 +1125,8 @@ enum RewardKind {
   REDEEM
   REVERSE
   BONUS
+  REVERSE_REDEEM
+  REVERSE_EARN
 }
 
 /// Append-only loyalty ledger. One earn per booking, one redemption per booking.
@@ -1022,11 +1137,14 @@ model RewardLedger {
   kind         RewardKind
   reason       String     @default("")
   refBookingId String?
+  dedupeKey    String?    @unique
   createdAt    DateTime   @default(now())
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  refBooking   Booking?   @relation(fields: [refBookingId], references: [id], onDelete: Restrict)
 
   @@unique([userId, refBookingId, kind])
   @@index([userId, createdAt])
+  @@index([refBookingId])
   @@map("reward_ledger")
 }
 
@@ -1125,7 +1243,7 @@ model CompanyInvoiceLine {
   bookingId   String         @unique
   amountPaisa Int
   description String
-  invoice     CompanyInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice     CompanyInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   booking     Booking        @relation(fields: [bookingId], references: [id])
 
   @@index([invoiceId])
@@ -1142,23 +1260,26 @@ model BookingPart {
   status            BookingPartStatus @default(REQUESTED)
   decidedAt         DateTime?
   createdAt         DateTime          @default(now())
-  booking           Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  booking           Booking           @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   requestedBy       User              @relation("BookingPartsRequested", fields: [requestedByUserId], references: [id])
 
   @@index([bookingId, createdAt])
   @@index([status])
+  @@index([requestedByUserId])
   @@map("booking_parts")
 }
 
 /// Daily counter for anonymous funnel events. No user, session or IP is stored.
 model AnalyticsDaily {
-  id        String  @id @default(uuid())
+  id        String   @id @default(uuid())
   day       String
   name      String
   serviceId String?
-  count     Int     @default(0)
+  count     Int      @default(0)
+  service   Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
 
   @@unique([day, name, serviceId])
   @@index([name, day])
+  @@index([serviceId])
   @@map("analytics_daily")
 }

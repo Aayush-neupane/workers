@@ -7,7 +7,7 @@ export type RewardsOverview = {
   redeemedPoints: number;
   accountsWithPoints: number;
   referrals: { codes: number; uses: number; rewarded: number; pending: number; bonusPoints: number };
-  topReferrers: { name: string; uses: number; rewarded: number }[];
+  topReferrers: { referralCodeId: string; name: string; uses: number; rewarded: number }[];
   recent: {
     id: string;
     points: number;
@@ -63,6 +63,7 @@ export async function getRewardsOverview(): Promise<RewardsOverview> {
   const topReferrers = referrers.map((row) => {
     const code = referrerCodes.find((entry) => entry.id === row.referralCodeId);
     return {
+      referralCodeId: row.referralCodeId,
       name: code?.owner.name || "Customer",
       uses: row._count._all,
       rewarded: code?.uses.filter((use) => use.rewarded).length ?? 0,

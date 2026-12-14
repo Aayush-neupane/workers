@@ -12,6 +12,8 @@ const BACKOFF_MINUTES = [1, 5, 15];
 
 export type OutboxChannel = "SMS" | "EMAIL" | "WHATSAPP";
 
+const LEASE_MS = 5 * 60_000;
+
 export async function enqueueOutbox(input: {
   channel: OutboxChannel;
   recipient: string;
@@ -21,11 +23,21 @@ export async function enqueueOutbox(input: {
   /** Future send time for scheduled messages; due rows are picked up by the cron endpoint. */
   sendAfter?: Date;
 }): Promise<string> {
+  // Intentional requeue of a non-SENT row resets status/attempts; a SENT row
+  // is never resurrected into a duplicate send.
+  const existing = await getPrisma().outbox.findUnique({
+    where: { dedupeKey: input.dedupeKey },
+    select: { status: true },
+  });
+  const requeue =
+    existing && existing.status !== "SENT"
+      ? { status: "PENDING", attempts: 0, sentAt: null as Date | null, lastError: null as string | null }
+      : {};
   const row = await getPrisma().outbox.upsert({
     where: { dedupeKey: input.dedupeKey },
     update: input.sendAfter
-      ? { channel: input.channel, recipient: input.recipient, body: input.body, nextAttemptAt: input.sendAfter }
-      : { channel: input.channel, recipient: input.recipient, body: input.body },
+      ? { channel: input.channel, recipient: input.recipient, body: input.body, nextAttemptAt: input.sendAfter, ...requeue }
+      : { channel: input.channel, recipient: input.recipient, body: input.body, ...requeue },
     create: {
       channel: input.channel,
       recipient: input.recipient,
@@ -48,9 +60,23 @@ function subjectFor(type: string): string {
 /** Sends one row now. Retries are left to the cron endpoint. */
 export async function attemptOutbox(id: string): Promise<boolean> {
   const prisma = getPrisma();
+  // Lease: claiming stamps nextAttemptAt = now+5m (Outbox has no updatedAt
+  // column). A SENDING row whose lease has expired is reclaimable by the
+  // sweep; a live lease is not.
   const claimed = await prisma.outbox.updateMany({
-    where: { id, status: { in: ["PENDING", "FAILED"] }, attempts: { lt: MAX_ATTEMPTS } },
-    data: { status: "SENDING", attempts: { increment: 1 } },
+    where: {
+      id,
+      attempts: { lt: MAX_ATTEMPTS },
+      OR: [
+        { status: { in: ["PENDING", "FAILED"] } },
+        { status: "SENDING", nextAttemptAt: { lte: new Date() } },
+      ],
+    },
+    data: {
+      status: "SENDING",
+      attempts: { increment: 1 },
+      nextAttemptAt: new Date(Date.now() + LEASE_MS),
+    },
   });
   if (claimed.count === 0) return false;
 
@@ -122,11 +148,16 @@ export async function attemptOutbox(id: string): Promise<boolean> {
 
 /** Cron entry point: retries due rows in small batches. */
 export async function sendDueOutbox(limit = 20): Promise<{ sent: number; attempted: number }> {
+  // Includes expired SENDING leases (nextAttemptAt is the lease deadline
+  // while SENDING): reclaim and resend.
   const rows = await getPrisma().outbox.findMany({
     where: {
-      status: { in: ["PENDING", "FAILED"] },
       attempts: { lt: MAX_ATTEMPTS },
       nextAttemptAt: { lte: new Date() },
+      OR: [
+        { status: { in: ["PENDING", "FAILED"] } },
+        { status: "SENDING" },
+      ],
     },
     orderBy: { nextAttemptAt: "asc" },
     take: Math.min(Math.max(limit, 1), 100),

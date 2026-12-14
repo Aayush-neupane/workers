@@ -1,7 +1,29 @@
 import { recordInboundWhatsApp } from "@/features/support/inbound";
 import { getEnv } from "@/lib/env";
-import { handleRouteError, ok } from "@/lib/api";
+import { clientIp, handleRouteError, ok } from "@/lib/api";
+import { limiter } from "@/lib/rate-limit";
 import { parseInboundWhatsApp, verifyWhatsAppSignature } from "@/lib/whatsapp-rules";
+
+const MAX_BODY_BYTES = 64 * 1024;
+
+/** Streaming capped read: abort past 64 KB instead of buffering unbounded. */
+async function readCappedText(request: Request): Promise<string | null> {
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks.map((c) => Buffer.from(c))));
+}
 
 export const dynamic = "force-dynamic";
 
@@ -33,9 +55,16 @@ export async function POST(request: Request) {
       return new Response("WhatsApp inbound is not configured", { status: 503 });
     }
 
-    const raw = await request.text();
+    const raw = await readCappedText(request);
+    if (raw === null) {
+      return new Response("Payload too large", { status: 413 });
+    }
     const signature = request.headers.get("x-hub-signature-256");
     if (!verifyWhatsAppSignature(raw, signature, secret)) {
+      const ip = clientIp(request) ?? "unknown";
+      if (!limiter.check(`wa-sig-fail:${ip}`, 10, 60_000).allowed) {
+        return new Response("Too many attempts", { status: 429 });
+      }
       return new Response("Invalid signature", { status: 401 });
     }
 

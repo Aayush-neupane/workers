@@ -17,6 +17,18 @@ export function verifyWebhookSignature(
   }
 }
 
+/** Canonical `key=value&…` (sorted keys) signed for checkout query params. */
+export function canonicalCheckoutParams(params: Record<string, string>): string {
+  return Object.entries(params)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => `${key}=${value}`)
+    .join("&");
+}
+
+export function signCheckoutParams(params: Record<string, string>, secret: string): string {
+  return createHmac("sha256", secret).update(canonicalCheckoutParams(params)).digest("hex");
+}
+
 export function parsePaymentWebhook(rawBody: string): PaymentWebhookInput {
   let body: unknown;
   try {

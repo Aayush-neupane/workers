@@ -97,10 +97,21 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
     await finishSignIn(result.data.user?.roles ?? []);
   }
 
+  const [consentWarning, setConsentWarning] = useState<string | null>(null);
+
   async function finishSignIn(roles: string[]) {
-    // Consent is recorded separately; a failure here must not block sign-in.
-    await postJson("/api/v1/consent", { kind: "TERMS", version: CONSENT_VERSION, granted: true });
-    await postJson("/api/v1/consent", { kind: "PRIVACY", version: CONSENT_VERSION, granted: true });
+    // Consent failure is surfaced inline and retried on the next attempt;
+    // it does not block sign-in (the server also records consent at verify
+    // where available). See NEEDED-DICT-KEYS: auth.consentWarning.
+    const [terms, privacy] = await Promise.all([
+      postJson("/api/v1/consent", { kind: "TERMS", version: CONSENT_VERSION, granted: true }),
+      postJson("/api/v1/consent", { kind: "PRIVACY", version: CONSENT_VERSION, granted: true }),
+    ]);
+    if (!terms.ok || !privacy.ok) {
+      setConsentWarning("We could not save your consent. It will be retried next time you sign in.");
+    } else {
+      setConsentWarning(null);
+    }
 
     setBusy(false);
     router.replace((isOfficeRoles(roles) ? "/admin" : next) as never);
@@ -147,7 +158,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
               onChange={(event) => setPhone(event.target.value)}
               aria-invalid={Boolean(fieldErrors.phone)}
               aria-describedby={fieldErrors.phone ? `${phoneId}-error` : undefined}
-              className="min-h-13 w-full rounded-control border border-control-line bg-surface px-4 text-[16px] text-ink placeholder:text-muted"
+              className="min-h-13 w-full rounded-control border border-control-line bg-surface px-4 text-body text-ink placeholder:text-muted"
             />
             {fieldErrors.phone ? (
               <p id={`${phoneId}-error`} role="alert" className="text-body-sm text-danger">
@@ -161,7 +172,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
             disabled={busy}
             className="min-h-12 rounded-control bg-brand-700 px-6 text-body font-medium text-white disabled:opacity-60"
           >
-            {busy ? "Sending…" : t.auth.sendCode}
+            {busy ? t.support.sending : t.auth.sendCode}
           </button>
         </form>
       ) : step === "code" ? (
@@ -186,7 +197,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
               value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
               aria-invalid={Boolean(error)}
-              className="min-h-13 w-full rounded-control border border-control-line bg-surface px-4 font-mono text-[20px] tracking-[0.3em] text-ink"
+              className="min-h-13 w-full rounded-control border border-control-line bg-surface px-4 font-mono text-title tracking-[0.3em] text-ink"
             />
           </div>
 
@@ -243,7 +254,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
               value={mfaCode}
               onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ""))}
               aria-invalid={Boolean(error)}
-              className="min-h-13 w-full rounded-control border border-control-line bg-surface px-4 font-mono text-[20px] tracking-[0.3em] text-ink"
+              className="min-h-13 w-full rounded-control border border-control-line bg-surface px-4 font-mono text-title tracking-[0.3em] text-ink"
             />
           </div>
 
@@ -257,6 +268,9 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
         </form>
       )}
 
+      {consentWarning ? (
+        <p role="alert" className="text-body-sm text-danger">{consentWarning}</p>
+      ) : null}
       <div aria-live="polite" className="min-h-6">
         {notice && !error ? <p className="text-body-sm text-ink-2">{notice}</p> : null}
         {error ? (

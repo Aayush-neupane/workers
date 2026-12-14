@@ -1,4 +1,5 @@
 import "server-only";
+import { getEnv } from "@/lib/env";
 import { whatsAppPayload, type WhatsAppMessage } from "./whatsapp-rules";
 
 export type WhatsAppDriver = {
@@ -6,7 +7,8 @@ export type WhatsAppDriver = {
 };
 
 export function isWhatsAppConfigured(): boolean {
-  return Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+  const env = getEnv();
+  return Boolean(env.WHATSAPP_TOKEN?.trim() && env.WHATSAPP_PHONE_NUMBER_ID?.trim());
 }
 
 class CloudWhatsAppDriver implements WhatsAppDriver {
@@ -19,9 +21,9 @@ class CloudWhatsAppDriver implements WhatsAppDriver {
   }
 
   async send(message: WhatsAppMessage): Promise<void> {
-    const version = process.env.WHATSAPP_API_VERSION ?? "v23.0";
+    const version = encodeURIComponent(getEnv().WHATSAPP_API_VERSION?.trim() || "v23.0");
     const response = await fetch(
-      `https://graph.facebook.com/${version}/${this.phoneNumberId}/messages`,
+      `https://graph.facebook.com/${version}/${encodeURIComponent(this.phoneNumberId)}/messages`,
       {
         method: "POST",
         signal: AbortSignal.timeout(10_000),
@@ -32,6 +34,7 @@ class CloudWhatsAppDriver implements WhatsAppDriver {
         body: JSON.stringify(whatsAppPayload(message)),
       },
     );
+    await response.body?.cancel().catch(() => undefined);
 
     if (!response.ok) {
       // Never log the recipient or body; status is enough to retry.
@@ -41,8 +44,9 @@ class CloudWhatsAppDriver implements WhatsAppDriver {
 }
 
 export function getWhatsAppDriver(): WhatsAppDriver {
-  const token = process.env.WHATSAPP_TOKEN;
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const env = getEnv();
+  const token = env.WHATSAPP_TOKEN?.trim();
+  const phoneNumberId = env.WHATSAPP_PHONE_NUMBER_ID?.trim();
   if (!token || !phoneNumberId) {
     throw new Error("WhatsApp is not configured");
   }
@@ -55,8 +59,9 @@ export function preferredMessageChannel(): "WHATSAPP" | "SMS" {
 }
 
 export function templateFor(): { name?: string; lang?: string } {
+  const env = getEnv();
   return {
-    name: process.env.WHATSAPP_TEMPLATE_NAME || undefined,
-    lang: process.env.WHATSAPP_TEMPLATE_LANG || undefined,
+    name: env.WHATSAPP_TEMPLATE_NAME?.trim() || undefined,
+    lang: env.WHATSAPP_TEMPLATE_LANG?.trim() || undefined,
   };
 }

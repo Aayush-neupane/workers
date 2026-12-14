@@ -12,6 +12,7 @@ import {
   parseBookingFilters,
 } from "@/features/admin/bookings";
 import { pageActor } from "@/features/admin/guard";
+import { getAdminSettings } from "@/features/admin/settings";
 import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
@@ -32,7 +33,10 @@ export default async function AdminBookingsPage({
 
   const params = await searchParams;
   const filters = parseBookingFilters(params);
-  const bookings = await listAdminBookings(filters);
+  const [bookings, settings] = await Promise.all([
+    listAdminBookings(filters),
+    getAdminSettings(),
+  ]);
   const wardValue = filters.ward ? String(filters.ward) : "";
 
   return (
@@ -45,7 +49,7 @@ export default async function AdminBookingsPage({
           <select
             name="status"
             defaultValue={filters.status ?? ""}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           >
             <option value="">{t.admin.allStatuses}</option>
             {BOOKING_STATUSES.map((status) => (
@@ -61,12 +65,12 @@ export default async function AdminBookingsPage({
           <select
             name="ward"
             defaultValue={wardValue}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           >
             <option value="">{t.admin.allWards}</option>
-            {Array.from({ length: 10 }, (_, index) => index + 1).map((ward) => (
+            {settings.wards.map((ward) => (
               <option key={ward} value={ward}>
-                Ward {ward}
+                {t.booking.wardLabel} {ward}
               </option>
             ))}
           </select>
@@ -78,7 +82,7 @@ export default async function AdminBookingsPage({
             type="date"
             name="date"
             defaultValue={filters.date ?? ""}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
 
@@ -88,7 +92,7 @@ export default async function AdminBookingsPage({
             name="q"
             defaultValue={filters.q ?? ""}
             placeholder={t.admin.searchPlaceholder}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
 
@@ -112,6 +116,9 @@ export default async function AdminBookingsPage({
         <EmptyState title={t.admin.bookingsTitle} body={t.admin.bookingsEmpty} />
       ) : (
         <>
+          <p className="text-caption text-muted">
+            {t.admin.showingLatest.replace("{count}", String(bookings.length))}
+          </p>
           <Table label={t.admin.bookingsTitle}>
             <thead>
               <tr>
@@ -166,7 +173,7 @@ export default async function AdminBookingsPage({
                   </span>
                   <span className="font-display text-heading text-ink">{booking.serviceName}</span>
                   <span className="text-body-sm text-ink-2">
-                    {formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))} · Ward {booking.ward}
+                    {formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))} · {t.booking.wardLabel} {booking.ward}
                   </span>
                   <span className="flex flex-wrap items-center justify-between gap-2 text-caption text-muted">
                     <span>

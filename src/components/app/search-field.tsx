@@ -1,13 +1,27 @@
+import { useId } from "react";
 import { dict } from "@/i18n/server";
 
 /** Search form: a plain GET form so it works without JavaScript. */
-export async function SearchField({
+export function SearchField(props: {
+  defaultValue?: string;
+  placeholder?: string;
+  label?: string;
+  action?: string;
+  submitLabel?: string;
+  size?: "md" | "lg";
+}) {
+  const searchId = useId();
+  return <SearchFieldInner {...props} searchId={searchId} />;
+}
+
+async function SearchFieldInner({
   defaultValue = "",
   placeholder,
   label,
   action = "/services",
   submitLabel,
   size = "md",
+  searchId,
 }: {
   defaultValue?: string;
   placeholder?: string;
@@ -15,6 +29,7 @@ export async function SearchField({
   action?: string;
   submitLabel?: string;
   size?: "md" | "lg";
+  searchId: string;
 }) {
   const t = await dict();
   const text = {
@@ -31,7 +46,7 @@ export async function SearchField({
       method="get"
       className="flex w-full flex-col gap-2 sm:flex-row sm:items-center"
     >
-      <label htmlFor="catalog-search" className="sr-only">
+      <label htmlFor={searchId} className="sr-only">
         {text.label}
       </label>
       <div className="relative w-full min-w-0">
@@ -48,18 +63,18 @@ export async function SearchField({
           <path d="m16 16 4 4" />
         </svg>
         <input
-          id="catalog-search"
+          id={searchId}
           type="search"
           name="q"
           defaultValue={defaultValue}
           placeholder={text.placeholder}
           autoComplete="off"
-          className={`${height} w-full rounded-pill border border-line bg-surface pr-4 pl-11 text-[16px] text-ink placeholder:text-muted focus-visible:border-brick-500 focus:outline-none`}
+          className={`${height} w-full rounded-pill border border-line bg-surface pr-4 pl-11 text-body text-ink placeholder:text-muted focus-visible:border-brick-500 focus:outline-none`}
         />
       </div>
       <button
         type="submit"
-        className={`${height} press inline-flex shrink-0 items-center justify-center gap-2 rounded-pill bg-brand-700 px-6 text-[15px] font-semibold text-brick-300 transition-colors duration-[var(--motion-fast)] hover:bg-brand-900`}
+        className={`${height} press inline-flex shrink-0 items-center justify-center gap-2 rounded-pill bg-brand-700 px-6 text-body-sm font-semibold text-brick-300 transition-colors duration-[var(--motion-fast)] hover:bg-brand-900`}
       >
         {text.submitLabel}
         <svg

@@ -41,17 +41,20 @@ export type AdminService = {
   isActive: boolean;
 };
 
-export async function listAdminCatalog(): Promise<{
+export async function listAdminCatalog(limit = 500): Promise<{
   categories: AdminCategory[];
   services: AdminService[];
 }> {
   const prisma = getPrisma();
+  const take = Math.min(Math.max(Math.trunc(limit) || 1, 1), 500);
   const [categories, services] = await Promise.all([
     prisma.category.findMany({
+      take,
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       include: { _count: { select: { services: true } } },
     }),
     prisma.service.findMany({
+      take,
       orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }, { name: "asc" }],
       include: { category: { select: { name: true } } },
     }),
@@ -142,8 +145,24 @@ export async function updateCategory(
   actorUserId: string,
 ): Promise<void> {
   await getPrisma().$transaction(async (tx) => {
-    const existing = await tx.category.findUnique({ where: { id: categoryId }, select: { id: true } });
+    const existing = await tx.category.findUnique({
+      where: { id: categoryId },
+      select: { id: true, commissionBps: true, isActive: true },
+    });
     if (!existing) throw new AppError("NOT_FOUND", "That category does not exist.", 404);
+
+    if (input.isActive === false && existing.isActive) {
+      const activeServices = await tx.service.count({
+        where: { categoryId, isActive: true },
+      });
+      if (activeServices > 0) {
+        throw new AppError(
+          "CONFLICT",
+          `This category still has ${activeServices} active service(s). Deactivate those first.`,
+          409,
+        );
+      }
+    }
 
     await tx.category.update({
       where: { id: categoryId },
@@ -161,7 +180,14 @@ export async function updateCategory(
       action: "CATEGORY_UPDATE",
       entityType: "category",
       entityId: categoryId,
-      metadata: { fields: Object.keys(input) },
+      metadata: {
+        fields: Object.keys(input),
+        from: { commissionBps: existing.commissionBps, isActive: existing.isActive },
+        to: {
+          commissionBps: input.commissionBps ?? existing.commissionBps,
+          isActive: input.isActive ?? existing.isActive,
+        },
+      },
     });
   });
 }
@@ -174,9 +200,17 @@ export async function createService(
     return await getPrisma().$transaction(async (tx) => {
       const category = await tx.category.findUnique({
         where: { id: input.categoryId },
-        select: { id: true },
+        select: { id: true, isActive: true },
       });
       if (!category) throw new AppError("VALIDATION", "That category does not exist.", 422);
+      if (!category.isActive && (input.isActive ?? true)) {
+        throw new AppError(
+          "VALIDATION",
+          "That category is inactive. Reactivate it or save this service as inactive.",
+          422,
+          { categoryId: ["Category is inactive."] },
+        );
+      }
 
       const service = await tx.service.create({
         data: {
@@ -222,15 +256,41 @@ export async function updateService(
   actorUserId: string,
 ): Promise<void> {
   await getPrisma().$transaction(async (tx) => {
-    const existing = await tx.service.findUnique({ where: { id: serviceId }, select: { id: true } });
+    const existing = await tx.service.findUnique({
+      where: { id: serviceId },
+      select: { id: true, pricingModel: true, basePricePaisa: true, isActive: true, categoryId: true },
+    });
     if (!existing) throw new AppError("NOT_FOUND", "That service does not exist.", 404);
+
+    const nextPricingModel = input.pricingModel ?? existing.pricingModel;
+    const nextBasePricePaisa = input.basePricePaisa ?? existing.basePricePaisa;
+    if (
+      nextBasePricePaisa <= 0 &&
+      nextPricingModel !== "INSPECTION_QUOTE" &&
+      nextPricingModel !== "CUSTOM_QUOTE"
+    ) {
+      throw new AppError(
+        "VALIDATION",
+        "Set a price above zero unless this service is quoted after inspection.",
+        422,
+        { basePricePaisa: ["Enter a price above zero."] },
+      );
+    }
 
     if (input.categoryId) {
       const category = await tx.category.findUnique({
         where: { id: input.categoryId },
-        select: { id: true },
+        select: { id: true, isActive: true },
       });
       if (!category) throw new AppError("VALIDATION", "That category does not exist.", 422);
+      if (!category.isActive && (input.isActive ?? existing.isActive)) {
+        throw new AppError(
+          "VALIDATION",
+          "That category is inactive. Reactivate it or save this service as inactive.",
+          422,
+          { categoryId: ["Category is inactive."] },
+        );
+      }
     }
 
     await tx.service.update({
@@ -256,7 +316,19 @@ export async function updateService(
       action: "SERVICE_UPDATE",
       entityType: "service",
       entityId: serviceId,
-      metadata: { fields: Object.keys(input) },
+      metadata: {
+        fields: Object.keys(input),
+        from: {
+          basePricePaisa: existing.basePricePaisa,
+          pricingModel: existing.pricingModel,
+          isActive: existing.isActive,
+        },
+        to: {
+          basePricePaisa: nextBasePricePaisa,
+          pricingModel: nextPricingModel,
+          isActive: input.isActive ?? existing.isActive,
+        },
+      },
     });
   });
 }

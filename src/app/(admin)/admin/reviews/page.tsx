@@ -24,13 +24,18 @@ export default async function ReviewsPage() {
       {queue.length === 0 ? (
         <EmptyState title={t.admin.allCaughtUp} body={t.admin.reviewsEmpty} />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <>
+          <p className="text-caption text-muted">
+            {t.admin.showingLatest.replace("{count}", String(queue.length))}
+          </p>
+          <ul className="flex flex-col gap-3">
           {queue.map((review) => (
             <li key={review.id}>
               <ReviewDecisionCard review={review} />
             </li>
           ))}
-        </ul>
+          </ul>
+        </>
       )}
     </div>
   );

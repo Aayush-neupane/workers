@@ -1,6 +1,12 @@
 /**
- * Fixed-window rate limiter for a single PM2 instance. OTP daily caps also
- * count rows in `otp_codes`, so a restart cannot reset the expensive limits.
+ * Sliding-window-log rate limiter for a single PM2 instance. OTP daily caps
+ * also count rows in `otp_codes`, so a restart cannot reset the expensive
+ * limits.
+ *
+ * A fixed window would allow 2x the limit across a window boundary (limit
+ * hits at the end of one window plus a full limit at the start of the
+ * next); the sliding log counts hits in the trailing window instead, so
+ * the burst stays at `limit`. Memory per key is bounded by `limit` hits.
  */
 export type RateLimitResult = {
   allowed: boolean;
@@ -8,7 +14,9 @@ export type RateLimitResult = {
   retryAfterMs: number;
 };
 
-type Entry = { count: number; resetAt: number };
+type Entry = { hits: number[] };
+
+const MAX_ENTRIES = 10_000;
 
 export class FixedWindowLimiter {
   private entries = new Map<string, Entry>();
@@ -20,30 +28,57 @@ export class FixedWindowLimiter {
 
   check(key: string, limit: number, windowMs: number): RateLimitResult {
     const current = this.now();
-    const existing = this.entries.get(key);
 
-    if (!existing || existing.resetAt <= current) {
-      this.entries.set(key, { count: 1, resetAt: current + windowMs });
-      this.prune(current);
-      return { allowed: true, remaining: limit - 1, retryAfterMs: 0 };
+    // A non-positive limit denies everything.
+    if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(windowMs) || windowMs <= 0) {
+      const existing = this.entries.get(key);
+      const retryAfterMs = existing ? Math.max(0, this.oldestRetryMs(existing, current, windowMs)) : 0;
+      return { allowed: false, remaining: 0, retryAfterMs };
     }
 
-    if (existing.count >= limit) {
-      return { allowed: false, remaining: 0, retryAfterMs: existing.resetAt - current };
+    let entry = this.entries.get(key);
+    if (!entry) {
+      entry = { hits: [] };
+      this.entries.set(key, entry);
+      this.boundSize(current, windowMs);
     }
 
-    existing.count += 1;
-    return { allowed: true, remaining: limit - existing.count, retryAfterMs: 0 };
+    const cutoff = current - windowMs;
+    entry.hits = entry.hits.filter((hit) => hit > cutoff);
+
+    if (entry.hits.length >= limit) {
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfterMs: Math.max(0, (entry.hits[0] ?? current) + windowMs - current),
+      };
+    }
+
+    entry.hits.push(current);
+    return { allowed: true, remaining: limit - entry.hits.length, retryAfterMs: 0 };
   }
 
   reset(): void {
     this.entries.clear();
   }
 
-  private prune(current: number): void {
-    if (this.entries.size < 5_000) return;
+  private oldestRetryMs(entry: Entry, current: number, windowMs: number): number {
+    const oldest = entry.hits[0];
+    return oldest === undefined ? 0 : Math.max(0, oldest + windowMs - current);
+  }
+
+  /** Evict expired entries first, then oldest-inserted, once past the cap. */
+  private boundSize(current: number, windowMs: number): void {
+    if (this.entries.size <= MAX_ENTRIES) return;
     for (const [key, entry] of this.entries) {
-      if (entry.resetAt <= current) this.entries.delete(key);
+      if (this.entries.size <= MAX_ENTRIES) return;
+      const newest = entry.hits[entry.hits.length - 1];
+      if (newest === undefined || newest <= current - windowMs) this.entries.delete(key);
+    }
+    while (this.entries.size > MAX_ENTRIES) {
+      const oldest = this.entries.keys().next().value as string | undefined;
+      if (oldest === undefined) return;
+      this.entries.delete(oldest);
     }
   }
 }

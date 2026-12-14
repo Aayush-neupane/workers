@@ -19,11 +19,17 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     const bookingId = await declineOffer(id, actor.userId, parsed.data.reason);
-    // offerNext notifies the next worker, or the office and customer on
-    // escalation — nothing more to send from here.
-    const next = await offerNext(bookingId);
+    // The decline is committed; offerNext (next worker / escalation) is
+    // post-commit notify work and must not mask that success.
+    let dispatch = "unknown";
+    try {
+      const next = await offerNext(bookingId);
+      dispatch = next.kind;
+    } catch {
+      // Post-commit dispatch failures are non-fatal; the decline landed.
+    }
 
-    return ok({ declined: true, dispatch: next.kind });
+    return ok({ declined: true, dispatch });
   } catch (error) {
     return handleRouteError(error, request);
   }

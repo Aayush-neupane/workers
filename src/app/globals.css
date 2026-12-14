@@ -25,30 +25,30 @@
   --color-info-100: var(--info-100);
   --color-gold: var(--gold);
   --color-white: var(--white);
-  --color-pine: #0B1F16;
-  --color-brass: #F2C76A;
-  --color-brass-soft: #FBEECB;
-  --color-paper-warm: #F7F4ED;
+  --color-pine: var(--brand-900);
+  --color-brass: var(--brick-300);
+  --color-brass-soft: var(--brick-100);
+  --color-paper-warm: var(--paper);
 
   --font-display: var(--font-bricolage);
   --font-sans: var(--font-figtree);
   --font-mono: var(--font-jetbrains);
   --font-devanagari: var(--font-mukta);
 
-  --text-display-xl: 32px;
-  --text-display-xl--line-height: 36px;
-  --text-display-lg: 28px;
-  --text-display-lg--line-height: 32px;
-  --text-title: 22px;
-  --text-title--line-height: 28px;
-  --text-heading: 18px;
-  --text-heading--line-height: 24px;
-  --text-body: 16px;
-  --text-body--line-height: 24px;
-  --text-body-sm: 14px;
-  --text-body-sm--line-height: 20px;
-  --text-caption: 12px;
-  --text-caption--line-height: 16px;
+  --text-display-xl: var(--type-display-xl-size);
+  --text-display-xl--line-height: var(--type-display-xl-line);
+  --text-display-lg: var(--type-display-lg-size);
+  --text-display-lg--line-height: var(--type-display-lg-line);
+  --text-title: var(--type-title-size);
+  --text-title--line-height: var(--type-title-line);
+  --text-heading: var(--type-heading-size);
+  --text-heading--line-height: var(--type-heading-line);
+  --text-body: var(--type-body-size);
+  --text-body--line-height: var(--type-body-line);
+  --text-body-sm: var(--type-body-sm-size);
+  --text-body-sm--line-height: var(--type-body-sm-line);
+  --text-caption: var(--type-caption-size);
+  --text-caption--line-height: var(--type-caption-line);
 
   --radius-control: var(--radius-sm);
   --radius-card: var(--radius-md);
@@ -160,6 +160,12 @@
   :focus-visible {
     outline: 2px solid var(--brand-700);
     outline-offset: 2px;
+  }
+
+  /* Dark bands (brand-900) need a light outline to stay visible. */
+  .bg-brand-900 :focus-visible,
+  .bg-brand-900:focus-visible {
+    outline-color: var(--brick-300);
   }
 
   /* Keep focused or targeted controls clear of the fixed bottom nav. */
@@ -410,7 +416,7 @@
   }
 
   .panel-in {
-    animation: sd-panel-in 260ms var(--ease-out) both;
+    animation: sd-panel-in var(--motion-sheet) var(--ease-out) both;
   }
 
   .tab-underline {
@@ -653,7 +659,7 @@
   }
 
   .section-pad {
-    padding-block: 64px;
+    padding-block: var(--space-16);
   }
 
   @media (min-width: 768px) {

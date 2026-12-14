@@ -37,7 +37,7 @@ export default async function AdminCompanyPage({ params }: { params: Params }) {
 
       <div className="flex flex-wrap gap-2">
         <Badge tone={company.isActive ? "success" : "neutral"}>
-          {company.isActive ? "ACTIVE" : "INACTIVE"}
+          {company.isActive ? t.admin.active : t.admin.inactive}
         </Badge>
         <Badge tone="info">
           {company.billingMode === "MONTHLY"
@@ -91,16 +91,17 @@ export default async function AdminCompanyPage({ params }: { params: Params }) {
         {company.bookings.length === 0 ? (
           <EmptyState title={t.admin.companyBookings} body={t.admin.companyNoBookings} />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[40rem] text-body-sm">
               <thead>
                 <tr className="text-left mono-label text-muted">
-                  <th className="py-2 pr-3">Booking</th>
-                  <th className="py-2 pr-3">Service</th>
-                  <th className="py-2 pr-3">Customer</th>
-                  <th className="py-2 pr-3">{t.admin.tableStatus}</th>
-                  <th className="py-2 pr-3">{t.admin.companyInvoice}</th>
-                  <th className="py-2 text-right">{t.admin.detailAmount}</th>
+                  <th scope="col" className="py-2 pr-3">{t.admin.tableBooking}</th>
+                  <th scope="col" className="py-2 pr-3">{t.admin.tableService}</th>
+                  <th scope="col" className="py-2 pr-3">{t.admin.tableCustomer}</th>
+                  <th scope="col" className="py-2 pr-3">{t.admin.tableStatus}</th>
+                  <th scope="col" className="py-2 pr-3">{t.admin.companyInvoice}</th>
+                  <th scope="col" className="py-2 text-right">{t.admin.detailAmount}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -109,14 +110,17 @@ export default async function AdminCompanyPage({ params }: { params: Params }) {
                     <td className="py-2 pr-3 font-mono text-ink-2">
                       <Link
                         href={`/admin/bookings/${booking.id}`}
-                        className="underline underline-offset-4"
+                        className="inline-flex min-h-11 items-center underline underline-offset-4"
                       >
                         {booking.bookingNo}
                       </Link>
                     </td>
                     <td className="py-2 pr-3 text-ink">{booking.serviceName}</td>
                     <td className="py-2 pr-3 text-ink-2">{booking.customerName || "—"}</td>
-                    <td className="py-2 pr-3 text-ink-2">{booking.status}</td>
+                    <td className="py-2 pr-3 text-ink-2">
+                      {t.admin.status[booking.status as keyof typeof t.admin.status] ??
+                        booking.status}
+                    </td>
                     <td className="py-2 pr-3 font-mono text-ink-2">{booking.invoiceNo ?? "—"}</td>
                     <td className="py-2 text-right font-mono tabular text-ink">
                       {formatNpr(booking.amountPaisa)}
@@ -125,7 +129,31 @@ export default async function AdminCompanyPage({ params }: { params: Params }) {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+
+            <ul className="flex flex-col gap-3 md:hidden">
+              {company.bookings.map((booking) => (
+                <li key={booking.id} className="rounded-card border border-line bg-surface p-4">
+                  <Link
+                    href={`/admin/bookings/${booking.id}`}
+                    className="inline-flex min-h-11 items-center font-mono text-body-sm text-ink underline underline-offset-4"
+                  >
+                    {booking.bookingNo}
+                  </Link>
+                  <p className="font-display text-heading text-ink">{booking.serviceName}</p>
+                  <p className="text-body-sm text-ink-2">
+                    {booking.customerName || "—"} ·{" "}
+                    {t.admin.status[booking.status as keyof typeof t.admin.status] ??
+                      booking.status}
+                  </p>
+                  <p className="flex items-center justify-between gap-2 text-caption text-muted">
+                    <span>{booking.invoiceNo ?? "—"}</span>
+                    <span className="font-mono tabular">{formatNpr(booking.amountPaisa)}</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Card>
     </div>

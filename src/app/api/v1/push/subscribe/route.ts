@@ -25,6 +25,15 @@ export async function POST(request: Request) {
       return fail(422, "VALIDATION", "That push service is not supported.");
     }
 
+    // An endpoint already owned by another user is never silently transferred.
+    const existing = await getPrisma().pushSubscription.findUnique({
+      where: { endpoint: parsed.data.endpoint },
+      select: { userId: true },
+    });
+    if (existing && existing.userId !== actor.userId) {
+      return fail(409, "CONFLICT", "That device is already subscribed on another account.");
+    }
+
     await getPrisma().pushSubscription.upsert({
       where: { endpoint: parsed.data.endpoint },
       update: {

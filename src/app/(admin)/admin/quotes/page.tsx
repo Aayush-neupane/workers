@@ -32,7 +32,11 @@ export default async function AdminQuotesPage() {
       {proposals.length === 0 ? (
         <EmptyState title={t.admin.quotesTitle} body={t.admin.quotesEmpty} />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <>
+          <p className="text-caption text-muted">
+            {t.admin.showingLatest.replace("{count}", String(proposals.length))}
+          </p>
+          <ul className="flex flex-col gap-3">
           {proposals.map((proposal) => (
             <li key={proposal.id}>
               <Card className="flex flex-col gap-3">
@@ -61,7 +65,8 @@ export default async function AdminQuotesPage() {
               </Card>
             </li>
           ))}
-        </ul>
+          </ul>
+        </>
       )}
     </div>
   );

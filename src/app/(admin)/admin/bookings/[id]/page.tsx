@@ -19,6 +19,7 @@ import {
 import { pageActor } from "@/features/admin/guard";
 import { getAdminSettings } from "@/features/admin/settings";
 import { can } from "@/features/admin/permissions";
+import { effectiveCommissionPaisa } from "@/features/admin/settlement";
 import { canTransition } from "@/features/booking/state";
 import { dict } from "@/i18n/server";
 import { directionsUrl } from "@/lib/maps";
@@ -52,7 +53,15 @@ export default async function AdminBookingDetailPage({
 
   const canAssign = can(actor.roles, "bookings.assign") && booking.status === "AWAITING_WORKER";
   const workers = canAssign ? await listAssignableWorkers(booking.serviceId) : [];
-  const commissionPaisa = Math.round((booking.estimatePaisa * booking.commissionBps) / 10_000);
+  // Completed jobs bill the final amount; others show the estimate. The
+  // detail fetch has finalPaisa (discountPaisa fallback is feature glue).
+  const amountPaisa =
+    booking.status === "COMPLETED"
+      ? (booking.finalPaisa ?? booking.estimatePaisa)
+      : booking.estimatePaisa;
+  const derivedCommissionPaisa = Math.round((amountPaisa * booking.commissionBps) / 10_000);
+  const canFinance = can(actor.roles, "finance.view");
+  const canDecideReschedule = can(actor.roles, "bookings.assign");
   const canCancel = can(actor.roles, "bookings.cancel") && canTransition(booking.status, "CANCELLED");
   const canNoShow =
     can(actor.roles, "bookings.cancel") &&
@@ -136,7 +145,7 @@ export default async function AdminBookingDetailPage({
                       ] ?? booking.paymentStatus
                     }`}
               </Row>
-              <Row label={t.admin.detailAmount}>{formatNpr(booking.estimatePaisa)}</Row>
+              <Row label={t.admin.detailAmount}>{formatNpr(amountPaisa)}</Row>
               {booking.parts.length > 0 ? (
                 <Row label={t.booking.partsTitle}>
                   <span className="flex flex-col gap-1">
@@ -154,7 +163,9 @@ export default async function AdminBookingDetailPage({
                 </Row>
               ) : null}
               <Row label={t.admin.detailCommission}>
-                {formatNpr(commissionPaisa)} ({booking.commissionBps / 100}%)
+                {booking.ledger
+                  ? `${formatNpr(booking.ledger.commissionPaisa)} (${booking.commissionBps / 100}%)`
+                  : `${formatNpr(derivedCommissionPaisa)} (${booking.commissionBps / 100}%) · ${t.admin.commissionEstimate}`}
               </Row>
               <Row label={t.admin.detailCode}>
                 {booking.completionCodeSet ? t.admin.codeSet : "—"}
@@ -172,7 +183,7 @@ export default async function AdminBookingDetailPage({
                 {booking.events.map((event) => (
                   <li key={event.id} className="flex gap-3 border-l border-line pb-3 pl-4 last:pb-0">
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-body-sm text-ink">{t.booking.eventLabels[event.type]}</span>
+                      <span className="text-body-sm text-ink">{t.booking.eventLabels[event.type] ?? event.type}</span>
                       {event.note ? <span className="text-body-sm text-ink-2">{event.note}</span> : null}
                       <span className="text-caption text-muted">
                         {formatDateTime(new Date(event.createdAt))}
@@ -192,7 +203,7 @@ export default async function AdminBookingDetailPage({
               summary={{
                 title: t.booking.chatAmount,
                 lines: [
-                  `${formatNpr(booking.estimatePaisa)} · ${booking.paymentMethod} · ${booking.paymentStatus.toLowerCase()}`,
+                  `${formatNpr(amountPaisa)} · ${booking.paymentMethod} · ${booking.paymentStatus.toLowerCase()}`,
                 ],
                 href: { path: `/admin/bookings/${booking.id}`, label: booking.bookingNo },
               }}
@@ -226,11 +237,21 @@ export default async function AdminBookingDetailPage({
               {booking.ledger ? (
                 <div className="flex flex-col gap-1">
                   <span className="font-mono tabular text-price text-ink">
-                    {formatNpr(booking.ledger.commissionPaisa + booking.ledger.adjustmentPaisa)}
+                    {formatNpr(
+                      effectiveCommissionPaisa(
+                        booking.ledger.commissionPaisa,
+                        booking.ledger.adjustmentPaisa,
+                      ),
+                    )}
                   </span>
-                  {booking.ledger.adjustmentPaisa !== 0 ? (
+                  {booking.ledger.adjustmentPaisa < 0 ? (
                     <span className="text-caption text-muted">
                       {t.admin.paymentRefunded} {formatNpr(-booking.ledger.adjustmentPaisa)} ·{" "}
+                      {formatNpr(booking.ledger.commissionPaisa)}
+                    </span>
+                  ) : booking.ledger.adjustmentPaisa > 0 ? (
+                    <span className="text-caption text-muted">
+                      {t.admin.adjustmentTitle} +{formatNpr(booking.ledger.adjustmentPaisa)} ·{" "}
                       {formatNpr(booking.ledger.commissionPaisa)}
                     </span>
                   ) : null}
@@ -267,7 +288,9 @@ export default async function AdminBookingDetailPage({
                           <span className="text-body-sm font-medium text-ink">
                             {payment.method} · {formatNpr(payment.amountPaisa)}
                           </span>
-                          <span className="font-mono text-caption text-muted">{payment.providerRef}</span>
+                          {canFinance ? (
+                            <span className="font-mono text-caption text-muted">{payment.providerRef}</span>
+                          ) : null}
                         </div>
                         <Badge
                           tone={
@@ -315,7 +338,9 @@ export default async function AdminBookingDetailPage({
                 )}
               </p>
               <p className="text-body-sm text-ink-2">{booking.reschedule.reason}</p>
-              <RescheduleDecision bookingId={booking.id} requestId={booking.reschedule.id} />
+              {canDecideReschedule ? (
+                <RescheduleDecision bookingId={booking.id} requestId={booking.reschedule.id} />
+              ) : null}
             </Card>
           ) : null}
 

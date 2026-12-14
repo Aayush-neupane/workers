@@ -26,27 +26,59 @@ export function PayOnline({
   const [error, setError] = useState<string | null>(null);
   // A retry (or double tap) must replay the same payment, not create another.
   // The method suffix keeps switching providers from colliding with the replay.
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  // Rotates after a terminal failure so a fresh attempt is a fresh payment.
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+
+  function isAllowedRedirect(raw: string): boolean {
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      return false;
+    }
+    if (url.protocol !== "https:") return false;
+    const envHosts = (process.env.NEXT_PUBLIC_PAYMENT_HOSTS ?? "")
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+    const host = url.hostname.toLowerCase();
+    if (envHosts.length > 0) return envHosts.includes(host);
+    return ["esewa.com.kh", "esewa.com", "khalti.com", "fonepay.com"].some(
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`),
+    );
+  }
 
   async function pay(method: "ESEWA" | "KHALTI") {
     setBusy(method);
     setError(null);
 
-    const result = await postJson<{ payment: Payment }>(
-      "/api/v1/payments/initiate",
-      { bookingId, method },
-      { "idempotency-key": `${idempotencyKey}-${method}` },
-    );
-    setBusy(null);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ payment: Payment }>(
+        "/api/v1/payments/initiate",
+        { bookingId, method },
+        { "idempotency-key": `${idempotencyKey}-${method}` },
+      );
+      if (!result.ok) {
+        setError(result.message);
+        setIdempotencyKey(crypto.randomUUID());
+        return;
+      }
+      if (result.data.payment.redirectUrl) {
+        if (!isAllowedRedirect(result.data.payment.redirectUrl)) {
+          setError("Payment provider returned an unsafe redirect.");
+          setIdempotencyKey(crypto.randomUUID());
+          return;
+        }
+        window.location.assign(result.data.payment.redirectUrl);
+        return;
+      }
+      setStarted(true);
+    } catch {
+      setError(t.auth.errorGeneric);
+      setIdempotencyKey(crypto.randomUUID());
+    } finally {
+      setBusy(null);
     }
-    if (result.data.payment.redirectUrl) {
-      window.location.assign(result.data.payment.redirectUrl);
-      return;
-    }
-    setStarted(true);
   }
 
   return (

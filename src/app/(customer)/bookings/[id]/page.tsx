@@ -84,7 +84,7 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
   return (
     <div className="flex flex-col">
       <PortalPageHero
-        eyebrow="Live job"
+        eyebrow={t.booking.liveJob}
         title={booking.service.name}
         body={`${booking.bookingNo} · ${formatSlotRange(new Date(booking.slotStart), new Date(booking.slotEnd))}`}
         meta={
@@ -159,7 +159,7 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display text-heading text-ink">{booking.worker.name}</h2>
             {booking.worker.ratingCount > 0 ? (
-              <span className="text-body-sm text-ink-2">
+              <span role="img" aria-label={`${booking.worker.ratingAvg?.toFixed(1)} / 5`} className="text-body-sm text-ink-2">
                 ★ {booking.worker.ratingAvg?.toFixed(1)} ({booking.worker.ratingCount})
               </span>
             ) : null}
@@ -314,7 +314,7 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
         <Card className="flex flex-col gap-2">
           <h2 className="font-display text-heading text-ink">{t.booking.reviewYour}</h2>
           {booking.review.status === "APPROVED" ? (
-            <p className="text-[22px] text-gold" aria-label={`${booking.review.rating} / 5`}>
+            <p role="img" className="text-title text-gold" aria-label={`${booking.review.rating} / 5`}>
               {"★".repeat(booking.review.rating)}
               <span className="text-line">{"★".repeat(5 - booking.review.rating)}</span>
             </p>
@@ -377,7 +377,7 @@ export default async function TrackBookingPage({ params }: { params: Params }) {
                   {t.booking.eventLabels[event.type]}
                 </span>
                 <span className="text-caption text-muted">{formatDateTime(new Date(event.createdAt))}</span>
-                {event.note ? <span className="text-caption text-ink-2">{event.note}</span> : null}
+                {role === "admin" && event.note ? <span className="text-caption text-ink-2">{event.note}</span> : null}
               </div>
             </li>
           ))}

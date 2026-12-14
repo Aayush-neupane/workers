@@ -1,15 +1,40 @@
 import "server-only";
-import { cookies } from "next/headers";
-import { LOCALE_COOKIE, pickDict, type Dict } from "./dict";
+import { cookies, headers } from "next/headers";
+import { LOCALE_COOKIE, localeTag, parseAcceptLanguage, pickDict, type Dict, type Locale } from "./dict";
+import { defaultWorkerLocale } from "./locale-default";
 
-/** Request locale from the `sd_locale` cookie. Defaults to English. */
-export async function locale(): Promise<"en" | "ne"> {
+/**
+ * Cookie choice wins. Without one: Nepali default on /worker routes (the
+ * proxy normally injects that cookie already; referer is the fallback),
+ * then Accept-Language, then English.
+ */
+async function resolveLocale(): Promise<Locale> {
   const jar = await cookies();
-  return jar.get(LOCALE_COOKIE)?.value === "ne" ? "ne" : "en";
+  const chosen = localeTag(jar.get(LOCALE_COOKIE)?.value);
+  if (chosen) return chosen;
+
+  const requestHeaders = await headers();
+  let pathname = "";
+  const referer = requestHeaders.get("referer");
+  if (referer) {
+    try {
+      pathname = new URL(referer).pathname;
+    } catch {
+      pathname = "";
+    }
+  }
+  const workerDefault = defaultWorkerLocale(pathname, undefined);
+  if (workerDefault) return workerDefault;
+
+  return parseAcceptLanguage(requestHeaders.get("accept-language")) ?? "en";
+}
+
+/** Request locale from the `sd_locale` cookie, falling back as above. */
+export async function locale(): Promise<"en" | "ne"> {
+  return resolveLocale();
 }
 
 /** Full dictionary for this request, Nepali over an English fallback. */
 export async function dict(): Promise<Dict> {
-  const jar = await cookies();
-  return pickDict(jar.get(LOCALE_COOKIE)?.value);
+  return pickDict(await resolveLocale());
 }

@@ -26,7 +26,7 @@ export function PageHero({
       >
         <div className="flex flex-col gap-4">
           {crumbs ? (
-            <nav aria-label="Breadcrumb" className="text-[13px] text-ink-2">
+            <nav aria-label="Breadcrumb" className="text-body-sm text-ink-2">
               <ol className="flex flex-wrap items-center gap-2">
                 {crumbs.map((crumb, index) => (
                   <li key={crumb.path} className="flex items-center gap-2">
@@ -47,10 +47,10 @@ export function PageHero({
           ) : null}
 
           <div className="flex flex-col gap-2">
-            <h1 className="max-w-[20ch] text-[34px] leading-[1.08] font-semibold tracking-[-0.035em] text-ink md:text-[48px] md:leading-[1.05]">
+            <h1 className="max-w-[20ch] text-display-xl leading-[1.08] font-semibold tracking-[-0.035em] text-ink md:text-display-xl md:leading-[1.05]">
               {title}
             </h1>
-            <p className="max-w-[54ch] text-[16px] leading-[24px] text-ink-2 md:text-[17px] md:leading-[26px]">
+            <p className="max-w-[54ch] text-body leading-[24px] text-ink-2 md:text-heading md:leading-[26px]">
               {intro}
             </p>
           </div>

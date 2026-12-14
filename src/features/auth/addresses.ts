@@ -30,10 +30,14 @@ function toView(address: Address): AddressView {
   };
 }
 
-export async function listAddresses(userId: string): Promise<AddressView[]> {
+export const MAX_ADDRESSES_PER_USER = 10;
+
+export async function listAddresses(userId: string, take = 10): Promise<AddressView[]> {
+  const bounded = Math.min(50, Math.max(1, Math.floor(take) || 10));
   const rows = await getPrisma().address.findMany({
     where: { userId },
     orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+    take: bounded,
   });
   return rows.map(toView);
 }
@@ -62,10 +66,15 @@ export async function createAddress(userId: string, input: AddressInput): Promis
   }
   const prisma = getPrisma();
 
-  const count = await prisma.address.count({ where: { userId } });
-  const shouldDefault = input.isDefault === true || count === 0;
-
   const created = await prisma.$transaction(async (tx) => {
+    // Serialize creates per user so the cap and default switch hold under
+    // concurrent requests.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${"addr:" + userId}))`;
+    const count = await tx.address.count({ where: { userId } });
+    if (count >= MAX_ADDRESSES_PER_USER) {
+      throw new AppError("VALIDATION", "You have reached the address limit for this account.", 422);
+    }
+    const shouldDefault = input.isDefault === true || count === 0;
     if (shouldDefault) {
       await tx.address.updateMany({ where: { userId, isDefault: true }, data: { isDefault: false } });
     }
@@ -109,10 +118,14 @@ export async function updateAddress(
   if (!existing) throw new AppError("NOT_FOUND", "That address does not exist.", 404);
 
   const updated = await prisma.$transaction(async (tx) => {
+    // Recheck inside the transaction: the default may have moved since the
+    // pre-read above.
+    const current = await tx.address.findFirst({ where: { id: addressId, userId }, select: { isDefault: true } });
+    if (!current) throw new AppError("NOT_FOUND", "That address does not exist.", 404);
     if (patch.isDefault === true) {
       await tx.address.updateMany({ where: { userId, isDefault: true }, data: { isDefault: false } });
     }
-    if (patch.isDefault === false && existing.isDefault) {
+    if (patch.isDefault === false && current.isDefault) {
       // Never leave the account without a default address; promote the newest.
       const next = await tx.address.findFirst({
         where: { userId, id: { not: addressId } },

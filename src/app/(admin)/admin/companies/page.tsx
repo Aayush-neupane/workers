@@ -35,7 +35,7 @@ export default async function AdminCompaniesPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-display text-heading text-ink">{company.name}</h2>
                   <Badge tone={company.isActive ? "success" : "accent"}>
-                    {company.isActive ? "ACTIVE" : t.admin.companyPending}
+                    {company.isActive ? t.admin.active : t.admin.companyPending}
                   </Badge>
                   <Badge tone="info">
                     {company.billingMode === "MONTHLY"
@@ -47,11 +47,12 @@ export default async function AdminCompaniesPage() {
                   {company.contactName} · {company.contactPhone}
                 </p>
                 <p className="text-caption text-muted">
-                  {company.members} members · {company.bookings} bookings
+{company.members} {t.admin.companyMembers.toLowerCase()} · {company.bookings}{" "}
+                  {t.admin.companyBookings.toLowerCase()}
                 </p>
                 <Link
                   href={`/admin/companies/${company.id}`}
-                  className="min-h-11 w-fit text-body-sm font-medium text-brand-700 underline underline-offset-4"
+                  className="inline-flex min-h-11 w-fit items-center text-body-sm font-medium text-brand-700 underline underline-offset-4"
                 >
                   {t.admin.companyOpen}
                 </Link>

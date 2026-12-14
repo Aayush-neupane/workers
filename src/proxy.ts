@@ -19,25 +19,34 @@ function officeRedirect(pathname: string): boolean {
   return true;
 }
 
+const UUID_OR_ULID = new RegExp(
+  "^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9A-HJKMNP-TV-Z]{26})$",
+  "i",
+);
+
 export function proxy(request: NextRequest) {
-  const requestId = request.headers.get(REQUEST_ID_HEADER) ?? crypto.randomUUID();
+  // Only a bounded UUID/ULID sent by a trusted hop is echoed back; anything
+  // else (arbitrary client text) is replaced with a fresh id.
+  const inboundId = request.headers.get(REQUEST_ID_HEADER);
+  const requestId =
+    inboundId && UUID_OR_ULID.test(inboundId) ? inboundId : crypto.randomUUID();
   const isDev = process.env.NODE_ENV === "development";
 
-  // The Next runtime injects inline bootstrap scripts, so the enforced policy
-  // allows inline script but no third-party origins. A nonce policy would force
-  // every page to render dynamically; revisit if a CDN edge cache is added.
-  // Inline event-handler attributes are still blocked outright.
-  // Tradeoff, stated plainly: 'unsafe-inline' weakens script-src against an
-  // attacker who finds an HTML injection. Mitigations are default-src 'self',
-  // script-src-attr 'none' (no inline handlers), no object/embed frames, and
-  // reporting below so injected scripts get noticed. The violation collector
-  // POST /api/v1/csp-report does not exist yet; browsers retry silently (a
-  // 404) until that slice lands.
+  // Per-request nonce CSP (Next 16 docs: guides/content-security-policy):
+  // the nonce travels in the request `x-nonce` + CSP headers so Next
+  // attaches it to the framework/inline scripts it emits. Scripts need the
+  // nonce ('strict-dynamic'); styles keep 'unsafe-inline' only because
+  // React inline style attributes (admin charts, hero carousel) are not
+  // nonce-able elements — style-src-attr would otherwise block them.
+  // Nonce enforcement forces dynamic rendering: prerendered pages cannot
+  // carry a per-request nonce, so runtime smoke must confirm pages render
+  // dynamically (see the fix report).
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     "script-src-attr 'none'",
-    "style-src 'self' 'unsafe-inline'",
+    `style-src 'self' 'nonce-${nonce}' 'unsafe-inline'`,
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "connect-src 'self'" + (isDev ? " ws:" : ""),
@@ -54,6 +63,9 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(REQUEST_ID_HEADER, requestId);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+  requestHeaders.set("x-pathname", request.nextUrl.pathname.slice(0, 2048));
 
   // A pro who has never chosen a language lands on Nepali. The choice sticks
   // once they use the header toggle.

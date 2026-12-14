@@ -7,6 +7,8 @@ import type { BookingPhotoKind } from "@prisma/client";
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const UPLOADABLE_STATUSES = ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION", "COMPLETED"];
+const MAX_PHOTOS_PER_BOOKING = 10;
+const COMPLETED_UPLOAD_WINDOW_MS = 24 * 60 * 60_000;
 
 export async function requestBookingPhotoUpload(input: {
   userId: string;
@@ -22,21 +24,42 @@ export async function requestBookingPhotoUpload(input: {
   const prisma = getPrisma();
   const profile = await prisma.workerProfile.findUnique({
     where: { userId: input.userId },
-    select: { id: true },
+    select: { id: true, isActive: true, verificationState: true },
   });
-  if (!profile) throw new AppError("FORBIDDEN", "Only pros can upload job photos.", 403);
+  if (!profile || !profile.isActive || profile.verificationState !== "VERIFIED") {
+    throw new AppError("FORBIDDEN", "Only verified pros can upload job photos.", 403);
+  }
 
   const booking = await prisma.booking.findFirst({
     where: { id: input.bookingId, workerId: profile.id },
-    select: { id: true, status: true },
+    select: { id: true, status: true, completedAt: true },
   });
   if (!booking) throw new AppError("NOT_FOUND", "That job is not yours.", 404);
   if (!UPLOADABLE_STATUSES.includes(booking.status)) {
     throw new AppError("CONFLICT", "Photos cannot be added at this stage.", 409);
   }
+  if (input.kind === "BEFORE" && booking.status === "COMPLETED") {
+    throw new AppError("CONFLICT", "Before photos are taken before the job is finished.", 409);
+  }
+  if (booking.status === "COMPLETED") {
+    const completedAt = booking.completedAt?.getTime();
+    if (!completedAt || Date.now() - completedAt > COMPLETED_UPLOAD_WINDOW_MS) {
+      throw new AppError("CONFLICT", "Photos can only be added within 24 hours of completion.", 409);
+    }
+  }
+
+  const existing = await prisma.bookingPhoto.count({ where: { bookingId: booking.id } });
+  if (existing >= MAX_PHOTOS_PER_BOOKING) {
+    throw new AppError("CONFLICT", "That job already has its photos.", 409);
+  }
 
   const key = `photos/${profile.id}/${booking.id}/${randomToken(12)}.bin`;
-  const ticket = createUploadTicket({ key, contentType: input.contentType, sizeBytes: input.sizeBytes });
+  const ticket = createUploadTicket({
+    key,
+    contentType: input.contentType,
+    sizeBytes: input.sizeBytes,
+    actorId: input.userId,
+  });
   const photo = await prisma.bookingPhoto.create({
     data: {
       bookingId: booking.id,

@@ -4,7 +4,12 @@ import { normalizePhone } from "@/features/auth/phone";
 import type { InboundWhatsApp } from "@/lib/whatsapp-rules";
 
 /**
- * A WhatsApp reply lands in the customer's open support thread, or starts one.
+ * A WhatsApp reply lands in the customer's dedicated WhatsApp thread
+ * (subject "[WhatsApp]"), created on first message. We never guess the
+ * customer's newest unrelated ticket.
+ * BLOCKED (schema): dedupe by Meta message id needs
+ * SupportMessage.externalId @unique — check-then-insert in a tx with a
+ * unique-violation catch once that column exists.
  * Unknown numbers are ignored: the sender must be a signed-up customer.
  */
 export async function recordInboundWhatsApp(message: InboundWhatsApp): Promise<boolean> {
@@ -19,7 +24,7 @@ export async function recordInboundWhatsApp(message: InboundWhatsApp): Promise<b
   if (!user || !user.isActive) return false;
 
   const open = await prisma.supportTicket.findFirst({
-    where: { customerId: user.id, status: "OPEN" },
+    where: { customerId: user.id, status: "OPEN", subject: "[WhatsApp]" },
     orderBy: { updatedAt: "desc" },
     select: { id: true },
   });
@@ -40,7 +45,7 @@ export async function recordInboundWhatsApp(message: InboundWhatsApp): Promise<b
   await prisma.supportTicket.create({
     data: {
       customerId: user.id,
-      subject: "WhatsApp message",
+      subject: "[WhatsApp]",
       messages: { create: { authorUserId: user.id, body: message.text } },
     },
   });

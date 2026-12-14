@@ -9,21 +9,30 @@ export async function GET(request: Request) {
   const logger = createLogger(requestId);
   const startedAt = Date.now();
 
-  const report = await checkHealth();
-  const healthy = report.status === "ok";
+  try {
+    const report = await checkHealth();
+    const healthy = report.status === "ok";
 
-  logger.info("health.checked", {
-    route: "/api/health",
-    status: healthy ? 200 : 503,
-    durationMs: Date.now() - startedAt,
-    db: report.checks.db,
-  });
-
-  return NextResponse.json(
-    { data: report },
-    {
+    logger.info("health.checked", {
+      route: "/api/health",
       status: healthy ? 200 : 503,
-      headers: { "cache-control": "no-store" },
-    },
-  );
+      durationMs: Date.now() - startedAt,
+      db: report.checks.db,
+    });
+
+    // Public minimal shape: version/db detail stays server-side in logs.
+    return NextResponse.json(
+      { data: { ok: healthy } },
+      {
+        status: healthy ? 200 : 503,
+        headers: { "cache-control": "no-store" },
+      },
+    );
+  } catch {
+    logger.error("health.checked", { route: "/api/health", status: 503 });
+    return NextResponse.json(
+      { data: { ok: false } },
+      { status: 503, headers: { "cache-control": "no-store" } },
+    );
+  }
 }

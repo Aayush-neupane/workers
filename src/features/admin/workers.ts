@@ -17,9 +17,10 @@ export type AdminWorkerListItem = {
   completedJobs: number;
 };
 
-export async function listAdminWorkers(): Promise<AdminWorkerListItem[]> {
+export async function listAdminWorkers(limit = 100): Promise<AdminWorkerListItem[]> {
   const prisma = getPrisma();
   const rows = await prisma.workerProfile.findMany({
+    take: Math.min(Math.max(Math.trunc(limit) || 1, 1), 500),
     orderBy: { displayName: "asc" },
     select: {
       id: true,
@@ -63,7 +64,10 @@ export type AdminWorkerDetail = WorkerOnboardingView & {
   }[];
 };
 
-export async function getAdminWorker(workerId: string): Promise<AdminWorkerDetail | null> {
+export async function getAdminWorker(
+  workerId: string,
+  actorUserId?: string,
+): Promise<AdminWorkerDetail | null> {
   const prisma = getPrisma();
   const worker = await prisma.workerProfile.findUnique({
     where: { id: workerId },
@@ -73,6 +77,20 @@ export async function getAdminWorker(workerId: string): Promise<AdminWorkerDetai
 
   const view = await getWorkerOnboarding(worker.userId);
   if (!view) return null;
+
+  // KYC read-access audit: actor + entity only, never document content.
+  // (Action string written directly; lib/audit's typed list is owned elsewhere.)
+  if (actorUserId && view.documents.length > 0) {
+    await prisma.auditLog.create({
+      data: {
+        actorUserId,
+        action: "WORKER_DOCUMENT_READ",
+        entityType: "worker",
+        entityId: worker.id,
+        metadata: { documents: view.documents.length },
+      },
+    });
+  }
 
   const [balance, recent] = await Promise.all([
     listOpenBalances().then((rows) => rows.find((row) => row.workerId === worker.id)),
@@ -108,13 +126,22 @@ export async function setWorkerSuspension(input: {
   const prisma = getPrisma();
 
   await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM worker_profiles WHERE id = ${input.workerId} FOR UPDATE
+    `;
+    if (!locked[0]) throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
+
     const worker = await tx.workerProfile.findUnique({
       where: { id: input.workerId },
       select: { id: true, userId: true, displayName: true, verificationState: true },
     });
     if (!worker) throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
 
+    let liveBookings = 0;
     if (input.suspend) {
+      liveBookings = await tx.booking.count({
+        where: { workerId: worker.id, status: { in: ["CONFIRMED", "EN_ROUTE"] } },
+      });
       if (worker.verificationState !== "VERIFIED") {
         throw new AppError("CONFLICT", "Only verified pros can be suspended.", 409);
       }
@@ -146,7 +173,7 @@ export async function setWorkerSuspension(input: {
       entityType: "worker",
       entityId: worker.id,
       reason: input.reason,
-      metadata: { workerName: worker.displayName },
+      metadata: { workerName: worker.displayName, liveBookings },
     });
   });
 }

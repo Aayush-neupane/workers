@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 import type { Dict } from "./dict";
 import { en } from "./en";
 
-const LocaleDictContext = createContext<Dict>(en);
+const LocaleDictContext = createContext<Dict | null>(null);
 
 /** Server layouts provide the request dictionary; client trees read it here. */
 export function LocaleProvider({
@@ -18,5 +18,10 @@ export function LocaleProvider({
 }
 
 export function useDict(): Dict {
-  return useContext(LocaleDictContext);
+  const dict = useContext(LocaleDictContext);
+  if (dict) return dict;
+  if (process.env.NODE_ENV === "development") {
+    throw new Error("useDict() must be used inside <LocaleProvider>");
+  }
+  return en;
 }

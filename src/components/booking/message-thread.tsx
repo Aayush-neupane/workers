@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useDict } from "@/i18n/client";
@@ -28,11 +28,28 @@ export function MessageThread({
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const seqRef = useRef(0);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
+    const seq = ++seqRef.current;
     void getJson<{ messages: Message[] }>(`/api/v1/bookings/${bookingId}/messages`).then(
       (result) => {
-        if (result.ok) setMessages(result.data.messages);
+        if (seq !== seqRef.current) return;
+        if (!result.ok) return;
+        const el = listRef.current;
+        const nearBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        const prevHeight = el?.scrollHeight ?? 0;
+        setMessages(result.data.messages);
+        if (el && !nearBottom) {
+          requestAnimationFrame(() => {
+            el.scrollTop += el.scrollHeight - prevHeight;
+          });
+        } else if (el) {
+          requestAnimationFrame(() => {
+            el.scrollTop = el.scrollHeight;
+          });
+        }
       },
     );
   }, [bookingId]);
@@ -47,16 +64,21 @@ export function MessageThread({
     if (!draft.trim() || busy) return;
     setBusy(true);
     setError(null);
-    const result = await postJson<{ id: string }>(`/api/v1/bookings/${bookingId}/messages`, {
-      body: draft.trim(),
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ id: string }>(`/api/v1/bookings/${bookingId}/messages`, {
+        body: draft.trim(),
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setDraft("");
+      load();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
     }
-    setDraft("");
-    load();
   }
 
   return (
@@ -79,7 +101,7 @@ export function MessageThread({
           </Link>
         </div>
       ) : null}
-      <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+      <div ref={listRef} aria-live="polite" className="flex max-h-72 flex-col gap-2 overflow-y-auto">
         {messages === null ? (
           <p className="text-body-sm text-muted">{t.booking.messagesLoading}</p>
         ) : messages.length === 0 ? (
@@ -110,7 +132,7 @@ export function MessageThread({
           maxLength={500}
           rows={2}
           placeholder={t.booking.messagePlaceholder}
-          className="rounded-control border border-control-line bg-surface px-3 py-2 text-[16px] text-ink placeholder:text-muted"
+          className="rounded-control border border-control-line bg-surface px-3 py-2 text-body text-ink placeholder:text-muted"
         />
       </label>
       {error ? (

@@ -37,16 +37,12 @@ export async function PATCH(request: Request, { params }: Params) {
     if (!parsed.success) {
       return fail(422, "VALIDATION", "Choose an invoice action.", parsed.error.flatten().fieldErrors);
     }
-    const reason =
-      body !== null && typeof body === "object" && "reason" in body
-        ? String((body as { reason?: unknown }).reason ?? "")
-        : "";
     await setCompanyInvoiceStatus({
       companyId: id,
       invoiceId: parsed.data.invoiceId,
       actorUserId: actor.userId,
       action: parsed.data.action,
-      reason,
+      reason: parsed.data.reason ?? "",
     });
     return ok({ updated: true });
   } catch (error) {

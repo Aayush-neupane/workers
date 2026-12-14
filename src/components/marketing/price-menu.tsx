@@ -15,14 +15,14 @@ export async function PriceMenu({ services }: { services: CatalogService[] }) {
       <div className="container-marketing section-pad grid gap-10 lg:grid-cols-[0.78fr_1.22fr] lg:gap-16">
         <div className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
           <p className="mono-label">{t.home.priceEyebrow}</p>
-          <h2 className="max-w-[12ch] text-[34px] leading-[1.05] font-semibold tracking-[-0.04em] text-ink md:text-[48px]">
+          <h2 className="max-w-[12ch] text-display-xl leading-[1.05] font-semibold tracking-[-0.04em] text-ink md:text-display-xl">
             {t.home.priceTitle}
           </h2>
           <p className="max-w-[42ch] text-body text-ink-2">{t.home.priceBody}</p>
           <Link
             href="/services"
             prefetch={false}
-            className="inline-flex min-h-11 w-fit items-center gap-2 text-[15px] font-semibold text-brick-600 underline underline-offset-4"
+            className="inline-flex min-h-11 w-fit items-center gap-2 text-body-sm font-semibold text-brick-600 underline underline-offset-4"
           >
             {t.home.priceLink}
             <svg
@@ -38,7 +38,7 @@ export async function PriceMenu({ services }: { services: CatalogService[] }) {
               <path d="M4 12h15m0 0-5-5m5 5-5 5" />
             </svg>
           </Link>
-          <p className="max-w-[38ch] text-[13px] leading-[19px] text-muted">{t.home.priceNote}</p>
+          <p className="max-w-[38ch] text-body-sm leading-[19px] text-muted">{t.home.priceNote}</p>
         </div>
 
         <ul className="divide-y divide-line border-y border-line">
@@ -50,19 +50,19 @@ export async function PriceMenu({ services }: { services: CatalogService[] }) {
                 className="group flex min-h-[72px] items-center justify-between gap-4 py-4 transition-colors duration-[var(--motion-fast)] hover:bg-surface/70"
               >
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[16px] leading-[22px] font-semibold text-ink group-hover:underline group-hover:underline-offset-4 md:text-[17px]">
+                  <span className="text-body leading-[22px] font-semibold text-ink group-hover:underline group-hover:underline-offset-4 md:text-heading">
                     {service.name}
                   </span>
-                  <span className="text-[12px] text-muted">
+                  <span className="text-caption text-muted">
                     {service.category.name} · {formatDuration(service.durationMinutes)}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-3">
                   <span className="text-right">
-                    <span className="block font-mono text-[15px] font-medium text-ink md:text-[16px]">
+                    <span className="block font-mono text-body-sm font-medium text-ink md:text-body">
                       {priceLabel(service.pricingModel, service.basePricePaisa)}
                     </span>
-                    <span className="block text-[11px] tracking-[0.04em] text-muted uppercase">
+                    <span className="block text-caption tracking-[0.04em] text-muted uppercase">
                       labour
                     </span>
                   </span>

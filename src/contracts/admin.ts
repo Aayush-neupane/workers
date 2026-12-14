@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { phoneSchema } from "@/contracts/auth";
+import { phoneSchema } from "./auth.ts";
 
 const reason = z.string().trim().min(5, "Give a reason of at least 5 characters.").max(300);
 const slug = z
@@ -35,6 +35,7 @@ export const staffUpdateSchema = z.object({
   roles: z
     .array(z.enum(["SUPPORT", "VERIFICATION", "ADMIN", "SUPERADMIN"]))
     .max(4, "Too many roles."),
+  reason,
 });
 
 export const staffCreateSchema = z.object({
@@ -70,9 +71,21 @@ const companyBase = z.object({
 
 export const companyCreateSchema = companyBase;
 
-export const companyUpdateSchema = companyBase
-  .partial()
-  .extend({ isActive: z.boolean().optional() })
+// No defaults here: a defaulted base + .partial() would fill billingMode etc.
+// on every patch and the non-empty refine would pass for {}. Every field is
+// an explicit optional; the refine counts only keys the caller actually sent.
+export const companyUpdateSchema = z
+  .object({
+    name: z.string().trim().min(2, "Name the company.").max(120).optional(),
+    panVat: z.string().trim().max(20).optional(),
+    contactName: z.string().trim().min(2, "Add a contact name.").max(80).optional(),
+    contactPhone: phoneSchema.optional(),
+    contactEmail: z.union([z.string().trim().email(), z.literal("")]).optional(),
+    addressText: z.string().trim().max(200).optional(),
+    billingMode: z.enum(["CASH", "MONTHLY"]).optional(),
+    paymentTermDays: z.number().int().min(0).max(90).optional(),
+    isActive: z.boolean().optional(),
+  })
   .refine((value) => Object.keys(value).length > 0, { message: "Nothing to update." });
 
 export const companyMemberSchema = z.object({
@@ -88,10 +101,16 @@ export const companyInvoiceSchema = z.object({
   note: z.string().trim().max(300).optional(),
 });
 
-export const companyInvoiceStatusSchema = z.object({
-  invoiceId: z.string().uuid(),
-  action: z.enum(["send", "pay", "void"]),
-});
+export const companyInvoiceStatusSchema = z
+  .object({
+    invoiceId: z.string().uuid(),
+    action: z.enum(["send", "pay", "void"]),
+    reason: z.string().trim().min(5, "Give a reason of at least 5 characters.").max(300).optional(),
+  })
+  .refine((value) => value.action !== "void" || (value.reason !== undefined && value.reason.length >= 5), {
+    message: "Give a reason of at least 5 characters to void an invoice.",
+    path: ["reason"],
+  });
 
 /** Monthly company payout to a pro; the office pays externally. */
 export const payoutSchema = z.object({
@@ -125,7 +144,7 @@ export const categoryUpdateSchema = categoryCreateSchema
 
 const stringList = z.array(z.string().trim().min(1).max(160)).max(20);
 
-export const serviceCreateSchema = z.object({
+const serviceBase = z.object({
   slug,
   categoryId: z.string().uuid("Choose a category."),
   name: z.string().trim().min(2).max(80),
@@ -142,10 +161,30 @@ export const serviceCreateSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
-export const serviceUpdateSchema = serviceCreateSchema
+const quotePriced = (value: { pricingModel: string; basePricePaisa: number }) =>
+  value.basePricePaisa > 0 ||
+  value.pricingModel === "INSPECTION_QUOTE" ||
+  value.pricingModel === "CUSTOM_QUOTE";
+
+export const serviceCreateSchema = serviceBase.refine(quotePriced, {
+  message: "Set a price above zero unless this service is quoted after inspection.",
+  path: ["basePricePaisa"],
+});
+
+export const serviceUpdateSchema = serviceBase
   .omit({ slug: true })
   .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Nothing to update." });
+  .refine((value) => Object.keys(value).length > 0, { message: "Nothing to update." })
+  .refine(
+    (value) =>
+      value.pricingModel === undefined ||
+      value.basePricePaisa === undefined ||
+      quotePriced({ pricingModel: value.pricingModel, basePricePaisa: value.basePricePaisa }),
+    {
+      message: "Set a price above zero unless this service is quoted after inspection.",
+      path: ["basePricePaisa"],
+    },
+  );
 
 const featureFlagsSchema = z.object({
   quotes: z.boolean(),
@@ -163,9 +202,21 @@ export const couponCreateSchema = z.object({
     .refine((value) => /^[A-Z0-9]{4,12}$/.test(value), {
       message: "Codes are 4–12 letters and numbers.",
     }),
-  amountRupees: z.string().trim().min(1, "Enter an amount."),
+  amountRupees: z
+    .string()
+    .trim()
+    .regex(/^\d{1,7}(?:\.\d{1,2})?$/, "Enter an amount like 250 or 250.50.")
+    .refine((value) => Number(value) >= 10 && Number(value) <= 100_000, {
+      message: "Amounts are Rs 10 to Rs 100,000.",
+    }),
   maxUses: z.number().int().min(1).max(10_000).default(100),
-  expiresAt: z.string().datetime({ offset: true }).optional(),
+  expiresAt: z
+    .string()
+    .datetime({ offset: true })
+    .refine((value) => new Date(value).getTime() > Date.now(), {
+      message: "The expiry must be in the future.",
+    })
+    .optional(),
   reason,
 });
 
@@ -179,9 +230,17 @@ export const broadcastSchema = z.object({
     .string()
     .trim()
     .max(200)
-    .refine((value) => value === "" || (value.startsWith("/") && !value.startsWith("//")), {
-      message: "Use an in-app path such as /bookings.",
-    })
+    .refine(
+      (value) =>
+        value === "" ||
+        (value.startsWith("/") &&
+          !value.startsWith("//") &&
+          !/^\/(?:%2f|%5c)/i.test(value) &&
+          !/[\\\u0000-\u001f\u007f]/.test(value)),
+      {
+        message: "Use an in-app path such as /bookings.",
+      },
+    )
     .default(""),
 });
 

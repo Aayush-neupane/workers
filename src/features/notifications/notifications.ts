@@ -8,6 +8,15 @@ import { attemptOutbox, enqueueOutbox } from "./outbox";
 
 const logger = createLogger();
 
+/** Log only the error name/code — provider messages can carry recipients. */
+function errorFields(error: unknown): Record<string, unknown> {
+  if (error instanceof Error) {
+    const code = (error as { code?: unknown }).code;
+    return { errorName: error.name, ...(typeof code === "string" ? { errorCode: code } : {}) };
+  }
+  return { errorName: "UnknownError" };
+}
+
 export type NotifyInput = {
   userId: string;
   type: string;
@@ -15,10 +24,14 @@ export type NotifyInput = {
   body: string;
   href: string;
   bookingId?: string | null;
+  /** Stable per-event key (unique column): a repeat send returns the existing row. */
+  dedupeKey?: string;
   sms?: { phone: string; body: string };
   email?: boolean;
 };
 
+// Return stays void: existing callers type this as Promise<void> (safeNotify
+// wrappers in the booking partition); dedupe is observable via the unique row.
 export async function notifyUser(input: NotifyInput): Promise<void> {
   const prisma = getPrisma();
 
@@ -31,10 +44,16 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
         body: input.body,
         href: input.href,
         bookingId: input.bookingId ?? null,
+        dedupeKey: input.dedupeKey ?? null,
       },
     });
   } catch (error) {
-    logger.error("notification.write_failed", { type: input.type, error });
+    // Already sent under this dedupe key: skip the SMS/email/push channels.
+    if (input.dedupeKey && (error as { code?: unknown }).code === "P2002") {
+      logger.info("notification.deduped", { type: input.type });
+      return;
+    }
+    logger.error("notification.write_failed", { type: input.type, ...errorFields(error) });
   }
 
   if (input.sms) {
@@ -48,9 +67,9 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
         dedupeKey: `${input.type}:${input.bookingId ?? input.userId}:${channel.toLowerCase()}`,
       });
       // Fire-and-forget: cron retries; never block the booking response on SMS latency.
-      void attemptOutbox(id).catch((error) => logger.error("notification.sms_failed", { type: input.type, error }));
+      void attemptOutbox(id).catch((error) => logger.error("notification.sms_failed", { type: input.type, ...errorFields(error) }));
     } catch (error) {
-      logger.error("notification.sms_failed", { type: input.type, error });
+      logger.error("notification.sms_failed", { type: input.type, ...errorFields(error) });
     }
   }
 
@@ -68,10 +87,10 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
           type: input.type,
           dedupeKey: `${input.type}:${input.bookingId ?? input.userId}:email`,
         });
-        void attemptOutbox(id).catch((error) => logger.error("notification.email_failed", { type: input.type, error }));
+        void attemptOutbox(id).catch((error) => logger.error("notification.email_failed", { type: input.type, ...errorFields(error) }));
       }
     } catch (error) {
-      logger.error("notification.email_failed", { type: input.type, error });
+      logger.error("notification.email_failed", { type: input.type, ...errorFields(error) });
     }
   }
 
@@ -83,10 +102,10 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
         title: input.title,
         body: input.body,
         href: input.href,
-      }).catch((error) => logger.error("notification.push_failed", { type: input.type, error }));
+      }).catch((error) => logger.error("notification.push_failed", { type: input.type, ...errorFields(error) }));
     }
   } catch (error) {
-    logger.error("notification.push_failed", { type: input.type, error });
+    logger.error("notification.push_failed", { type: input.type, ...errorFields(error) });
   }
 }
 

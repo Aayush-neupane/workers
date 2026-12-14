@@ -59,7 +59,7 @@ export default async function BookPage({
           </Link>
           <Link
             href={`/services/${service.slug}`}
-            className="min-h-11 self-start text-body-sm text-ink-2 underline underline-offset-4"
+            className="inline-flex min-h-11 items-center self-start text-body-sm text-ink-2 underline underline-offset-4"
           >
             {t.booking.backToService}
           </Link>
@@ -70,6 +70,8 @@ export default async function BookPage({
 
   const actor = await getActor();
   const { pro } = await searchParams;
+  const proParam = typeof pro === "string" ? pro : Array.isArray(pro) ? pro[0] : undefined;
+  const nextPath = `/book/${service.slug}${proParam ? `?pro=${proParam}` : ""}`;
   const initialPro =
     actor && typeof pro === "string" ? await getPreferredProForService(pro, service.slug) : null;
   const now = new Date();
@@ -108,12 +110,12 @@ export default async function BookPage({
           <Card className="flex flex-col gap-3">
             <h2 className="font-display text-heading text-ink">{t.auth.signInTitle}</h2>
             <p className="text-body-sm text-ink-2">{t.account.signedOut}</p>
-            <Link href="/signin" className={buttonClasses("primary", "sm")}>
+            <Link href={`/signin?next=${encodeURIComponent(nextPath)}`} className={buttonClasses("primary", "sm")}>
               {t.account.signIn}
             </Link>
             <Link
               href={`/services/${service.slug}`}
-              className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4"
+              className="inline-flex min-h-11 items-center text-body-sm text-ink-2 underline underline-offset-4"
             >
               {t.booking.backToService}
             </Link>

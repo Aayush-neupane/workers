@@ -1,9 +1,24 @@
 /** Deep-merges a partial dictionary over a full fallback. */
 export function mergeDict(primary: unknown, fallback: unknown): unknown {
-  if (typeof primary === "string" && primary.length > 0) return primary;
+  if (process.env.NODE_ENV === "development") {
+    const mismatch =
+      primary !== undefined &&
+      fallback !== undefined &&
+      primary !== null &&
+      fallback !== null &&
+      (typeof primary !== typeof fallback ||
+        Array.isArray(primary) !== Array.isArray(fallback));
+    if (mismatch) {
+      console.assert(false, "mergeDict type mismatch", typeof primary, typeof fallback);
+    }
+  }
+  if (typeof primary === "string" && primary.trim().length > 0) return primary;
   if (Array.isArray(primary) && Array.isArray(fallback)) {
-    return fallback.map((item, index) =>
-      index < primary.length ? mergeDict(primary[index], item) : item,
+    const length = Math.max(primary.length, fallback.length);
+    return Array.from({ length }, (_unused, index) =>
+      index < primary.length && index < fallback.length
+        ? mergeDict(primary[index], fallback[index])
+        : (primary[index] ?? fallback[index]),
     );
   }
   if (
@@ -17,6 +32,7 @@ export function mergeDict(primary: unknown, fallback: unknown): unknown {
     const base = (fallback ?? {}) as Record<string, unknown>;
     const out: Record<string, unknown> = {};
     for (const key of new Set([...Object.keys(base), ...Object.keys(source)])) {
+      if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
       out[key] = mergeDict(source[key], base[key]);
     }
     return out;

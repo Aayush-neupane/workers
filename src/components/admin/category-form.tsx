@@ -17,6 +17,13 @@ export type CategoryFormValue = {
   isActive: boolean;
 };
 
+function parseStrictInt(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^-?\d+$/.test(trimmed)) return null;
+  const n = Number(trimmed);
+  return Number.isSafeInteger(n) ? n : null;
+}
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export function CategoryForm({ category }: { category?: CategoryFormValue }) {
   const t = useDict();
   const router = useRouter();
@@ -34,30 +41,46 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const commissionValue = commission.trim() === "" ? null : parseStrictInt(commission);
+  const sortOrderValue = parseStrictInt(sortOrder);
+  const formValid =
+    name.trim().length >= 2 &&
+    summary.trim().length >= 2 &&
+    (category !== undefined || SLUG_RE.test(slug.trim())) &&
+    (commission.trim() === "" ||
+      (commissionValue !== null && commissionValue >= 0 && commissionValue <= 10000)) &&
+    sortOrderValue !== null;
+
   async function submit() {
-    setBusy(true);
-    setError(null);
-
-    const payload = {
-      name: name.trim(),
-      nameNe: nameNe.trim() || undefined,
-      summary: summary.trim(),
-      commissionBps: commission.trim() === "" ? null : Number(commission),
-      sortOrder: Number(sortOrder),
-      isActive,
-    };
-
-    const result = category
-      ? await patchJson<{ updated: boolean }>(`/api/v1/admin/catalog/categories/${category.id}`, payload)
-      : await postJson<{ id: string }>("/api/v1/admin/catalog/categories", { ...payload, slug: slug.trim() });
-
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
+    if (!formValid) {
+      setError("Check the fields and try again.");
       return;
     }
-    router.push("/admin/catalog");
-    router.refresh();
+    setBusy(true);
+    setError(null);
+    try {
+      const payload = {
+        name: name.trim(),
+        nameNe: nameNe.trim() || undefined,
+        summary: summary.trim(),
+        commissionBps: commissionValue,
+        sortOrder: sortOrderValue,
+        isActive,
+      };
+      const result = category
+        ? await patchJson<{ updated: boolean }>(`/api/v1/admin/catalog/categories/${category.id}`, payload)
+        : await postJson<{ id: string }>("/api/v1/admin/catalog/categories", { ...payload, slug: slug.trim() });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      router.push("/admin/catalog");
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -68,7 +91,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
           <input
             value={slug}
             onChange={(event) => setSlug(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
       ) : null}
@@ -78,7 +101,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
 
@@ -87,7 +110,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
         <input
           value={nameNe}
           onChange={(event) => setNameNe(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
 
@@ -96,7 +119,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
         <input
           value={summary}
           onChange={(event) => setSummary(event.target.value)}
-          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
 
@@ -107,7 +130,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
             value={commission}
             inputMode="numeric"
             onChange={(event) => setCommission(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
           <span className="text-caption text-muted">{t.admin.commissionDefault}</span>
         </label>
@@ -118,7 +141,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
             value={sortOrder}
             inputMode="numeric"
             onChange={(event) => setSortOrder(event.target.value)}
-            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+            className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
           />
         </label>
       </div>
@@ -139,7 +162,7 @@ export function CategoryForm({ category }: { category?: CategoryFormValue }) {
         </p>
       ) : null}
 
-      <Button size="sm" disabled={busy || name.trim().length < 2 || summary.trim().length < 2} onClick={() => void submit()}>
+      <Button size="sm" disabled={busy || !formValid} onClick={() => void submit()}>
         {busy ? t.admin.saving : t.admin.save}
       </Button>
     </Card>

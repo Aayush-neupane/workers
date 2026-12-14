@@ -46,6 +46,7 @@ export function StickySearch() {
 
   return (
     <div
+      inert={!visible}
       aria-hidden={!visible}
       className={`fixed inset-x-0 top-0 z-40 border-b border-line/70 bg-paper/95 backdrop-blur-md transition-[transform,opacity] duration-200 ease-[var(--ease-out)] ${
         visible ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-full opacity-0"
@@ -80,9 +81,9 @@ export function StickySearch() {
           autoComplete="off"
           placeholder="Search a service"
           tabIndex={visible ? undefined : -1}
-          className="h-11 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none"
+          className="h-11 min-w-0 flex-1 bg-transparent text-body-sm text-ink placeholder:text-muted focus:outline-none"
         />
-        <span className="hidden h-11 items-center gap-1.5 rounded-pill border border-line px-3 text-[13px] text-ink-2 sm:flex">
+        <span className="hidden h-11 items-center gap-1.5 rounded-pill border border-line px-3 text-body-sm text-ink-2 sm:flex">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -101,7 +102,7 @@ export function StickySearch() {
         <button
           type="submit"
           tabIndex={visible ? undefined : -1}
-          className="press inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-pill bg-brand-700 px-4 text-[14px] font-semibold text-brick-300 transition-colors duration-150 hover:bg-brand-900"
+          className="press inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-pill bg-brand-700 px-4 text-body-sm font-semibold text-brick-300 transition-colors duration-150 hover:bg-brand-900"
         >
           Search
           <svg

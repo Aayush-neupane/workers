@@ -27,19 +27,24 @@ export default async function AdminStaffPage() {
       />
 
       <div id="add-staff" className="scroll-mt-6">
-        <StaffCreateForm />
+        <StaffCreateForm canGrantSuperadmin={actor.roles.includes("SUPERADMIN")} />
       </div>
 
       {staff.length === 0 ? (
         <EmptyState title={t.admin.staffTitle} body={t.admin.staffEmpty} />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <>
+          <p className="text-caption text-muted">
+            {t.admin.showingLatest.replace("{count}", String(staff.length))}
+          </p>
+          <ul className="flex flex-col gap-3">
           {staff.map((member) => (
             <li key={member.id}>
               <StaffRoleForm staff={member} />
             </li>
           ))}
-        </ul>
+          </ul>
+        </>
       )}
     </div>
   );

@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { photos } from "@/config/photos";
 import { breadcrumbJsonLd, jsonLdHtml } from "@/features/catalog/json-ld";
 import { dict } from "@/i18n/server";
+import { appOrigin } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "How booking works",
@@ -15,10 +16,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/how-it-works" },
 };
 
-const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
-
 export default async function HowItWorksPage() {
   const t = await dict();
+  const origin = appOrigin();
   const details = [
     { title: t.howItWorks.codeTitle, body: t.howItWorks.codeBody },
     { title: t.howItWorks.paymentTitle, body: t.howItWorks.paymentBody },

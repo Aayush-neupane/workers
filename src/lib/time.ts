@@ -33,12 +33,6 @@ export function nepalDateKey(instant: Date): string {
   return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
 }
 
-/** Nepal-local clock, HH:MM. */
-export function nepalClock(instant: Date): string {
-  const shifted = new Date(instant.getTime() + NEPAL_OFFSET_MINUTES * 60_000);
-  return `${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}`;
-}
-
 /** 0 = Sunday … 6 = Saturday, in Nepal. */
 export function nepalWeekday(instant: Date): number {
   const shifted = new Date(instant.getTime() + NEPAL_OFFSET_MINUTES * 60_000);
@@ -49,8 +43,20 @@ export function nepalWeekday(instant: Date): number {
 export function nepalInstant(dateKey: string, minutesFromMidnight: number): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
   if (!match) throw new Error(`Invalid date key: ${dateKey}`);
+  if (!Number.isInteger(minutesFromMidnight) || minutesFromMidnight < 0 || minutesFromMidnight >= DAY_MINUTES) {
+    throw new Error(`Invalid minutes from midnight: ${minutesFromMidnight}`);
+  }
   const [, year, month, day] = match;
   const midnightUtc = Date.UTC(Number(year), Number(month) - 1, Number(day));
+  // Date.UTC rolls Feb 30 into March; reject anything that is not a real date.
+  const check = new Date(midnightUtc);
+  if (
+    check.getUTCFullYear() !== Number(year) ||
+    check.getUTCMonth() + 1 !== Number(month) ||
+    check.getUTCDate() !== Number(day)
+  ) {
+    throw new Error(`Invalid calendar date: ${dateKey}`);
+  }
   return new Date(midnightUtc + (minutesFromMidnight - NEPAL_OFFSET_MINUTES) * 60_000);
 }
 
@@ -61,8 +67,8 @@ export function slotLabel(start: Date, end: Date): string {
   const startHour = startShifted.getUTCHours();
   const endHour = endShifted.getUTCHours();
 
-  const startText = `${startHour % 12 === 0 ? 12 : startHour % 12}:00 ${startHour < 12 ? "AM" : "PM"}`;
-  const endText = `${endHour % 12 === 0 ? 12 : endHour % 12}:00 ${endHour < 12 ? "AM" : "PM"}`;
+  const startText = `${startHour % 12 === 0 ? 12 : startHour % 12}:${pad(startShifted.getUTCMinutes())} ${startHour < 12 ? "AM" : "PM"}`;
+  const endText = `${endHour % 12 === 0 ? 12 : endHour % 12}:${pad(endShifted.getUTCMinutes())} ${endHour < 12 ? "AM" : "PM"}`;
   return `${startText} – ${endText}`;
 }
 
@@ -148,6 +154,7 @@ export function bookableDates(now: Date, count = BOOKING_HORIZON_DAYS): string[]
  * Guards against a client inventing its own slot.
  */
 export function isOnSlotGrid(instant: Date): boolean {
+  if (instant.getUTCSeconds() !== 0 || instant.getUTCMilliseconds() !== 0) return false;
   if (nepalWeekday(instant) === 0) return false;
   const minutes = localMinutes(instant);
   return (SLOT_START_MINUTES as readonly number[]).includes(minutes);

@@ -19,7 +19,7 @@ export function PortalStat({
   const body = (
     <>
       <dt className="mono-label text-muted">{label}</dt>
-      <dd className="font-display text-[30px] leading-none font-semibold tabular text-ink md:text-[34px]">
+      <dd className="font-display text-display-lg leading-none font-semibold tabular text-ink md:text-display-xl">
         {value}
       </dd>
       {hint ? <p className="text-caption text-ink-2">{hint}</p> : null}

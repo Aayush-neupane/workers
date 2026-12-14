@@ -20,10 +20,18 @@ export function InviteForm({ categories }: { categories: { slug: string; name: s
     setBusy(true);
     setError(null);
     setCopied(false);
-    const result = await postJson<{ code: string; expiresAt: string }>(
-      "/api/v1/admin/workers/invites",
-      { name: name.trim(), phone: phone.trim(), categorySlug },
-    );
+    let result: Awaited<ReturnType<typeof postJson<{ code: string; expiresAt: string }>>>;
+    try {
+      result = await postJson<{ code: string; expiresAt: string }>("/api/v1/admin/workers/invites", {
+        name: name.trim(),
+        phone: phone.trim(),
+        categorySlug,
+      });
+    } catch {
+      setBusy(false);
+      setError(t.auth.errorGeneric);
+      return;
+    }
     setBusy(false);
     if (!result.ok) {
       setError(result.message);
@@ -36,8 +44,14 @@ export function InviteForm({ categories }: { categories: { slug: string; name: s
 
   async function copy() {
     if (!invite) return;
-    await navigator.clipboard.writeText(invite.code).catch(() => {});
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(invite.code);
+      setCopied(true);
+      setError(null);
+    } catch {
+      setCopied(false);
+      setError(t.rewards.copyFailed);
+    }
   }
 
   return (
@@ -52,7 +66,7 @@ export function InviteForm({ categories }: { categories: { slug: string; name: s
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
-          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
 
@@ -62,7 +76,7 @@ export function InviteForm({ categories }: { categories: { slug: string; name: s
           value={phone}
           inputMode="numeric"
           onChange={(event) => setPhone(event.target.value)}
-          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         />
       </label>
 
@@ -71,7 +85,7 @@ export function InviteForm({ categories }: { categories: { slug: string; name: s
         <select
           value={categorySlug}
           onChange={(event) => setCategorySlug(event.target.value)}
-          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+          className="min-h-12 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
         >
           {categories.map((category) => (
             <option key={category.slug} value={category.slug}>
@@ -91,7 +105,7 @@ export function InviteForm({ categories }: { categories: { slug: string; name: s
       {invite ? (
         <div className="flex flex-col gap-2 rounded-control bg-surface-2 p-3">
           <p className="text-body-sm text-ink">{t.admin.inviteSent}</p>
-          <p className="font-mono text-[28px] leading-none tracking-[0.18em] text-ink">{invite.code}</p>
+          <p className="font-mono text-display-lg leading-none tracking-[0.18em] text-ink">{invite.code}</p>
           <p className="text-caption text-muted">{t.admin.inviteCodeHint}</p>
           <Button size="sm" variant="secondary" onClick={() => void copy()}>
             {copied ? t.admin.inviteCopied : t.admin.inviteCopy}

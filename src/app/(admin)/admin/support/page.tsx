@@ -66,6 +66,9 @@ export default async function AdminSupportPage({
         <EmptyState title={t.admin.supportTitle} body={t.admin.supportEmpty} />
       ) : (
         <>
+          <p className="text-caption text-muted">
+            {t.admin.showingLatest.replace("{count}", String(tickets.length))}
+          </p>
           <Table label={t.admin.supportTitle}>
             <thead>
               <tr>
@@ -123,7 +126,8 @@ export default async function AdminSupportPage({
                     {ticket.bookingNo ? ` · ${ticket.bookingNo}` : ""}
                   </span>
                   <span className="text-caption text-muted">
-                    {ticket.messages} messages · {formatDateTime(new Date(ticket.updatedAt))}
+{ticket.messages} {t.admin.ticketMessages.toLowerCase()} ·{" "}
+                    {formatDateTime(new Date(ticket.updatedAt))}
                   </span>
                 </Link>
               </li>

@@ -24,10 +24,19 @@ export function PayoutCard({
   const t = useDict();
   const router = useRouter();
   const [note, setNote] = useState("");
+  const [idemKey, setIdemKey] = useState(() => crypto.randomUUID());
   const [selected, setSelected] = useState<string[]>(lines.map((line) => line.ledgerId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+
+  const [prevLines, setPrevLines] = useState(lines);
+  if (lines !== prevLines) {
+    setPrevLines(lines);
+    const ids = new Set(lines.map((line) => line.ledgerId));
+    const pruned = selected.filter((id) => ids.has(id));
+    setSelected(pruned.length > 0 ? pruned : lines.map((line) => line.ledgerId));
+  }
 
   const selectedNet = lines
     .filter((line) => selected.includes(line.ledgerId))
@@ -44,18 +53,28 @@ export function PayoutCard({
   async function pay() {
     setBusy(true);
     setError(null);
-    const result = await postJson<{ amountPaisa: number }>("/api/v1/admin/finance/payouts", {
-      workerId,
-      note: note.trim(),
-      ledgerIds: selected,
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await postJson<{ amountPaisa: number }>(
+        "/api/v1/admin/finance/payouts",
+        {
+          workerId,
+          note: note.trim(),
+          ledgerIds: selected,
+        },
+        { "Idempotency-Key": idemKey },
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setDone(true);
+      setIdemKey(crypto.randomUUID());
+      router.refresh();
+    } catch {
+      setError(t.auth.errorGeneric);
+    } finally {
+      setBusy(false);
     }
-    setDone(true);
-    router.refresh();
   }
 
   return (
@@ -88,10 +107,10 @@ export function PayoutCard({
                     type="checkbox"
                     checked={selected.includes(line.ledgerId)}
                     onChange={() => toggle(line.ledgerId)}
-                    className="h-5 w-5 accent-[#007AA0]"
+                    className="h-5 w-5 accent-brand-700"
                   />
-                  <span className="font-mono text-[13px]">{line.bookingNo}</span>
-                  <span className="ml-auto font-mono text-[13px]">{formatNpr(line.netPaisa)}</span>
+                  <span className="font-mono text-body-sm">{line.bookingNo}</span>
+                  <span className="ml-auto font-mono text-body-sm">{formatNpr(line.netPaisa)}</span>
                 </label>
               ))}
             </fieldset>
@@ -103,7 +122,7 @@ export function PayoutCard({
               maxLength={200}
               onChange={(event) => setNote(event.target.value)}
               placeholder={t.admin.payoutNotePlaceholder}
-              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-[16px] text-ink"
+              className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body text-ink"
             />
           </label>
           <Button

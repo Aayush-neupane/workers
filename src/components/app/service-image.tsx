@@ -27,7 +27,7 @@ export function ServiceImage({
     <div className={`relative overflow-hidden rounded-card bg-surface-2 ${ratio} ${className}`}>
       <Image
         src={src}
-        alt={`${label} service`}
+        alt={label}
         fill
         priority={priority}
         sizes="(max-width: 767px) 100vw, (max-width: 1200px) 45vw, 560px"

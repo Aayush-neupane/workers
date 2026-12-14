@@ -13,6 +13,7 @@ import { getAdminSettings } from "@/features/admin/settings";
 import { getServiceReviewSummary } from "@/features/reviews/reviews";
 import { formatDuration } from "@/lib/money";
 import { dict } from "@/i18n/server";
+import { appOrigin } from "@/lib/api";
 
 export const revalidate = 300;
 
@@ -35,6 +36,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     openGraph: {
       title: service.name,
       description: service.summary,
+      url: `/services/${service.slug}`,
       type: "website",
     },
   };
@@ -66,7 +68,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
     : service.pricingModel === "STARTING"
       ? t.service.startingNote
       : t.service.priceNote;
-  const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
+  const origin = appOrigin();
   const crumbs = [
     { name: t.breadcrumb.home, path: "/" },
     { name: t.breadcrumb.services, path: "/services" },
@@ -74,7 +76,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
   ];
 
   return (
-    <div className="container-page flex flex-col gap-6 py-6 pb-[calc(64px+env(safe-area-inset-bottom)+7rem)] md:py-10 md:pb-24 lg:pb-16">
+    <div className="container-page flex flex-col gap-6 py-6 pb-[calc(var(--layout-bottom-nav-height)+env(safe-area-inset-bottom)+7rem)] md:py-10 md:pb-24 lg:pb-16">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdHtml(serviceJsonLd(service, origin, reviews)) }}
@@ -88,18 +90,18 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
       <nav aria-label="Breadcrumb" className="text-body-sm text-muted">
         <ol className="flex flex-wrap items-center gap-2">
           <li>
-            <Link href="/" className="underline underline-offset-4">
+            <Link href="/" className="inline-flex min-h-11 items-center underline underline-offset-4">
               {t.breadcrumb.home}
             </Link>
           </li>
           <li aria-hidden="true">/</li>
           <li>
-            <Link href="/services" className="underline underline-offset-4">
+            <Link href="/services" className="inline-flex min-h-11 items-center underline underline-offset-4">
               {t.breadcrumb.services}
             </Link>
           </li>
           <li aria-hidden="true">/</li>
-          <li aria-current="page" className="text-ink-2">
+          <li aria-current="page" className="inline-flex min-h-11 items-center text-ink-2">
             {service.name}
           </li>
         </ol>
@@ -124,7 +126,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
               <Badge tone="info">
                 {t.service.duration} {formatDuration(service.durationMinutes)}
               </Badge>
-              <Rating value={reviews.average} count={reviews.count} />
+              <span role="img" aria-label={reviews.average !== null && reviews.count > 0 ? `${reviews.average.toFixed(1)} / 5` : t.service.reviewsEmpty}><Rating value={reviews.average} count={reviews.count} /></span>
             </div>
             <p className="max-w-[56ch] text-body-sm text-ink-2">{ctaNote}</p>
           </header>
@@ -139,7 +141,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
               <h2 className="font-display text-heading text-ink">{t.service.included}</h2>
               <ul className="mt-3 flex flex-col gap-2">
                 {service.inclusions.map((item) => (
-                  <li key={item} className="flex gap-2 text-[15px] leading-[24px] text-ink-2">
+                  <li key={item} className="flex gap-2 text-body text-ink-2">
                     <span aria-hidden="true" className="text-success">
                       ✓
                     </span>
@@ -153,7 +155,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
               <h2 className="font-display text-heading text-ink">{t.service.notIncluded}</h2>
               <ul className="mt-3 flex flex-col gap-2">
                 {service.exclusions.map((item) => (
-                  <li key={item} className="flex gap-2 text-[15px] leading-[24px] text-ink-2">
+                  <li key={item} className="flex gap-2 text-body text-ink-2">
                     <span aria-hidden="true" className="text-muted">
                       –
                     </span>
@@ -168,7 +170,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
             <h2 className="font-display text-heading text-ink">{t.service.bring}</h2>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {service.requiredItems.map((item) => (
-                <li key={item} className="flex gap-2 text-[15px] leading-[24px] text-ink-2">
+                <li key={item} className="flex gap-2 text-body text-ink-2">
                   <span aria-hidden="true" className="text-brick-600">
                     •
                   </span>
@@ -181,7 +183,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
           <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-heading text-ink">{t.service.reviewsTitle}</h2>
-              <Rating value={reviews.average} count={reviews.count} />
+              <span role="img" aria-label={reviews.average !== null && reviews.count > 0 ? `${reviews.average.toFixed(1)} / 5` : t.service.reviewsEmpty}><Rating value={reviews.average} count={reviews.count} /></span>
             </div>
             {reviews.reviews.length === 0 ? (
               <p className="text-body-sm text-muted">{t.service.reviewsEmpty}</p>
@@ -189,7 +191,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
               <ul className="flex flex-col gap-3">
                 {reviews.reviews.map((review, index) => (
                   <li key={`${review.createdAt}-${index}`} className="rounded-card border border-line bg-surface p-3">
-                    <p className="text-body-sm text-gold" aria-label={`${review.rating} / 5`}>
+                    <p role="img" className="text-body-sm text-gold" aria-label={`${review.rating} / 5`}>
                       {"★".repeat(review.rating)}
                       <span className="text-line">{"★".repeat(5 - review.rating)}</span>
                     </p>
@@ -207,7 +209,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
             <Price paisa={service.basePricePaisa} pricingModel={service.pricingModel} size="lg" />
             <p className="text-body-sm text-ink-2">{ctaNote}</p>
             <Link
-              href={ctaHref as never}
+              href={ctaHref}
               className={buttonClasses("primary", "md") + " w-full"}
             >
               {ctaLabel}
@@ -236,7 +238,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
       </div>
 
       {/* Sticky mobile CTA, above the public tab bar and safe area. */}
-      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-paper px-4 pt-3 pb-3 md:bottom-0 md:pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:hidden">
+      <div className="fixed inset-x-0 bottom-[calc(var(--layout-bottom-nav-height)+env(safe-area-inset-bottom))] z-30 border-t border-line bg-paper px-4 pt-3 pb-3 md:bottom-0 md:pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:hidden">
         <div className="mx-auto flex w-full max-w-[var(--layout-max-width)] items-center gap-3">
           <div className="flex flex-col">
             <Price paisa={service.basePricePaisa} pricingModel={service.pricingModel} />
@@ -245,7 +247,7 @@ export default async function ServiceDetailPage({ params }: { params: Params }) 
             </span>
           </div>
           <Link
-            href={ctaHref as never}
+            href={ctaHref}
             className={buttonClasses("primary", "md") + " flex-1"}
           >
             {ctaLabel}
