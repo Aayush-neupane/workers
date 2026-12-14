@@ -53,13 +53,13 @@ export function AdminShell({
           <p className="mono-label mt-1">{t.admin.shellLabel}</p>
         </div>
         <nav aria-label={t.admin.shellLabel} className="flex-1 overflow-y-auto p-3">
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-4">
             {GROUP_ORDER.map((group) => {
               const groupItems = items.filter((item) => item.group === group);
               if (groupItems.length === 0) return null;
               return (
-                <div key={group}>
-                  <p className="px-3 pb-1.5 text-caption font-semibold uppercase tracking-widest text-muted">{t.admin.navGroups[group]}</p>
+                <div key={group} className="border-t border-line/70 pt-3 first:border-0 first:pt-0">
+                  <p className="mb-1 px-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted">{t.admin.navGroups[group]}</p>
                   <ul className="flex flex-col gap-1">
                     {groupItems.map((item) => {
                       const active = isActive(pathname, item.href);
@@ -132,7 +132,7 @@ export function AdminShell({
                   if (groupItems.length === 0) return null;
                   return (
                     <div key={group}>
-                      <p className="px-3 pb-1 text-caption font-semibold uppercase tracking-widest text-muted">
+                      <p className="mb-1 px-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
                         {t.admin.navGroups[group]}
                       </p>
                       <ul className="grid grid-cols-2 gap-1">
