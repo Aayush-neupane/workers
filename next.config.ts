@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   typedRoutes: true,
+  // Dev binds 127.0.0.1 but browsers open localhost (and vice versa). Without
+  // this, the HMR channel fails the origin check and reconnects forever.
+  allowedDevOrigins: ["localhost", "127.0.0.1"],
   turbopack: { root: projectRoot },
   images: { qualities: [62, 72, 75] },
   async headers() {

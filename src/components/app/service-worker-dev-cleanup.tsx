@@ -5,8 +5,11 @@ import { useEffect } from "react";
 /**
  * Development only. A PWA worker from an earlier build can keep serving old
  * chunks because next dev reuses chunk URLs. Unregister it, drop its caches,
- * then reload once so the tab is no longer running cached code.
+ * then reload at most once per tab so a stubborn worker can never trap the
+ * page in a reload loop.
  */
+const RELOADED_KEY = "sd_sw_cleanup_reloaded";
+
 export function ServiceWorkerDevCleanup() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "development") return;
@@ -20,7 +23,14 @@ export function ServiceWorkerDevCleanup() {
 
       await Promise.all(registrations.map((registration) => registration.unregister()));
       await Promise.all(ownCaches.map((name) => caches.delete(name)));
-      if (navigator.serviceWorker.controller) window.location.reload();
+      if (!navigator.serviceWorker.controller) return;
+      try {
+        if (sessionStorage.getItem(RELOADED_KEY)) return;
+        sessionStorage.setItem(RELOADED_KEY, "1");
+      } catch {
+        return;
+      }
+      window.location.reload();
     })().catch(() => {
       // A failed cleanup must not block the page.
     });

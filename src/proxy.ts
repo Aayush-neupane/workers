@@ -112,5 +112,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // The HMR channel must bypass the proxy: rewriting its request/response
+  // headers breaks the upgrade and the browser reconnects in a loop.
+  matcher: ["/((?!_next/static|_next/image|_next/webpack-hmr|favicon.ico).*)"],
 };
