@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AcceptQuote } from "@/components/quotes/accept-quote";
 import { Badge } from "@/components/ui/badge";
+import { CancelQuoteButton } from "./cancel-quote-button";
 import { Card } from "@/components/ui/card";
 import { getActor } from "@/features/auth/session";
 import { getCustomerQuote } from "@/features/quotes/quotes";
@@ -104,6 +105,10 @@ export default async function QuoteDetailPage({ params }: { params: Params }) {
         <Link href={`/bookings/${quote.bookingId}`} className="min-h-11 text-body-sm text-ink-2 underline underline-offset-4">
           {t.quotes.viewBooking}
         </Link>
+      ) : null}
+
+      {quote.status === "OPEN" || quote.status === "QUOTED" ? (
+        <CancelQuoteButton quoteId={quote.id} />
       ) : null}
     </div>
   );

@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminQuotesPage() {
   const t = await dict();
-  const actor = await pageActor("bookings.view");
+  const actor = await pageActor("bookings.assign");
   if (!actor) return <AdminForbidden title={t.admin.quotesTitle} />;
 
   const proposals = await listPendingQuoteProposals();

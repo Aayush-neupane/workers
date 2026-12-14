@@ -1,8 +1,6 @@
 import { declineOfferSchema } from "@/contracts/booking";
 import { requireActor } from "@/features/auth/session";
 import { declineOffer, offerNext } from "@/features/booking/dispatch";
-import { smsEscalated } from "@/features/booking/notify";
-import { getPrisma } from "@/lib/db";
 import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -21,22 +19,9 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     const bookingId = await declineOffer(id, actor.userId, parsed.data.reason);
+    // offerNext notifies the next worker, or the office and customer on
+    // escalation — nothing more to send from here.
     const next = await offerNext(bookingId);
-
-    if (next.kind === "escalated") {
-      const booking = await getPrisma().booking.findUnique({
-        where: { id: bookingId },
-        select: { id: true, bookingNo: true, customer: { select: { id: true, phone: true } } },
-      });
-      if (booking) {
-        await smsEscalated({
-          userId: booking.customer.id,
-          phone: booking.customer.phone,
-          bookingId: booking.id,
-          bookingNo: booking.bookingNo,
-        });
-      }
-    }
 
     return ok({ declined: true, dispatch: next.kind });
   } catch (error) {

@@ -2,6 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { signedReadUrl } from "@/lib/storage";
+import { notifyUser } from "@/features/notifications/notifications";
 import { isSupportAttachmentKeyFor } from "./rules";
 
 /** A customer opens a support thread, optionally against their own booking. */
@@ -161,4 +162,41 @@ export async function replyAsCustomer(input: {
           : { updatedAt: new Date() },
     });
   });
+
+  await notifyOfficeOfCustomerReply({ ticketId: input.ticketId });
+}
+
+/**
+ * Pings on-duty office accounts when the customer writes back. Exported so the
+ * WhatsApp inbound path (unowned here) can reuse it after filing a message.
+ */
+export async function notifyOfficeOfCustomerReply(input: { ticketId: string }): Promise<void> {
+  const prisma = getPrisma();
+  const ticket = await prisma.supportTicket.findUnique({
+    where: { id: input.ticketId },
+    select: {
+      id: true,
+      subject: true,
+      customer: { select: { name: true } },
+    },
+  });
+  if (!ticket) return;
+  const staff = await prisma.user.findMany({
+    where: {
+      isActive: true,
+      roles: { some: { role: { in: ["SUPPORT", "ADMIN", "SUPERADMIN"] } } },
+    },
+    select: { id: true },
+  });
+  await Promise.all(
+    staff.map((member) =>
+      notifyUser({
+        userId: member.id,
+        type: "support_reply",
+        title: "Customer replied",
+        body: `${ticket.customer.name || "A customer"} replied on “${ticket.subject}”.`,
+        href: `/admin/support/${ticket.id}`,
+      }),
+    ),
+  );
 }

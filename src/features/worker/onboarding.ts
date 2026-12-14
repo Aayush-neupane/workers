@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import type { DocumentKind, DocumentStatus, Role, VerificationState } from "@prisma/client";
+import type { DocumentKind, DocumentStatus, VerificationState } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
@@ -191,46 +191,37 @@ export async function acceptWorkerInvite(input: {
   });
 }
 
-export async function getWorkerOnboarding(userId: string): Promise<WorkerOnboardingView | null> {
-  const prisma = getPrisma();
-  const profile = await prisma.workerProfile.findUnique({
-    where: { userId },
-    select: {
-      id: true,
-      displayName: true,
-      verificationState: true,
-      isActive: true,
-      submittedAt: true,
-      verifiedAt: true,
-      verifiedByUserId: true,
-      reviewNote: true,
-      payoutMethod: true,
-      payoutAccountName: true,
-      payoutAccountNo: true,
-      documents: { orderBy: { uploadedAt: "desc" } },
-      availability: { orderBy: { weekday: "asc" } },
-      services: { select: { service: { select: { name: true } } } },
-    },
-  });
-  if (!profile) return null;
-
-  const staffIds = [
-    ...new Set([
-      ...profile.documents.flatMap((doc) =>
-        [doc.uploadedByUserId, doc.verifiedByUserId].filter((id): id is string => Boolean(id)),
-      ),
-      ...(profile.verifiedByUserId ? [profile.verifiedByUserId] : []),
-    ]),
-  ];
-  const staff =
-    staffIds.length > 0
-      ? await prisma.user.findMany({
-          where: { id: { in: staffIds } },
-          select: { id: true, name: true },
-        })
-      : [];
-  const staffNames = new Map(staff.map((row) => [row.id, row.name]));
-
+function toOnboardingView(
+  profile: {
+    id: string;
+    displayName: string;
+    verificationState: VerificationState;
+    isActive: boolean;
+    submittedAt: Date | null;
+    verifiedAt: Date | null;
+    verifiedByUserId: string | null;
+    reviewNote: string | null;
+    payoutMethod: string | null;
+    payoutAccountName: string | null;
+    payoutAccountNo: string | null;
+    documents: {
+      id: string;
+      kind: DocumentKind;
+      status: DocumentStatus;
+      note: string | null;
+      contentType: string;
+      sizeBytes: number;
+      uploadedAt: Date;
+      uploadedByUserId: string | null;
+      verifiedByUserId: string | null;
+      verifiedAt: Date | null;
+      storageKey: string;
+    }[];
+    availability: { weekday: number; startMinute: number; endMinute: number }[];
+    services: { service: { name: string } }[];
+  },
+  staffNames: Map<string, string>,
+): WorkerOnboardingView {
   const canSubmit =
     (profile.verificationState === "AWAITING_DOCUMENTS" ||
       profile.verificationState === "REJECTED") &&
@@ -276,6 +267,63 @@ export async function getWorkerOnboarding(userId: string): Promise<WorkerOnboard
   };
 }
 
+function staffIdsOf(profiles: { verifiedByUserId: string | null; documents: { uploadedByUserId: string | null; verifiedByUserId: string | null }[] }[]): string[] {
+  return [
+    ...new Set(
+      profiles.flatMap((profile) => [
+        ...profile.documents.flatMap((doc) =>
+          [doc.uploadedByUserId, doc.verifiedByUserId].filter((id): id is string => Boolean(id)),
+        ),
+        ...(profile.verifiedByUserId ? [profile.verifiedByUserId] : []),
+      ]),
+    ),
+  ];
+}
+
+async function staffNameMap(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const staff = await getPrisma().user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true },
+  });
+  return new Map(staff.map((row) => [row.id, row.name]));
+}
+
+export async function getWorkerOnboarding(userId: string): Promise<WorkerOnboardingView | null> {
+  const prisma = getPrisma();
+  const profile = await prisma.workerProfile.findUnique({
+    where: { userId },
+    select: {
+      id: true,
+      displayName: true,
+      verificationState: true,
+      isActive: true,
+      submittedAt: true,
+      verifiedAt: true,
+      verifiedByUserId: true,
+      reviewNote: true,
+      payoutMethod: true,
+      payoutAccountName: true,
+      payoutAccountNo: true,
+      documents: { orderBy: { uploadedAt: "desc" } },
+      availability: { orderBy: { weekday: "asc" } },
+      services: { select: { service: { select: { name: true } } } },
+    },
+  });
+  if (!profile) return null;
+
+  return toOnboardingView(profile, await staffNameMap(staffIdsOf([profile])));
+}
+
+/** States where the pro must not edit profile, availability or documents. */
+const LOCKED_STATES: VerificationState[] = ["UNDER_REVIEW", "VERIFIED", "SUSPENDED"];
+
+function assertEditable(state: VerificationState, what: string): void {
+  if (LOCKED_STATES.includes(state)) {
+    throw new AppError("CONFLICT", `${what} is locked while your profile is under review.`, 409);
+  }
+}
+
 export async function updateWorkerProfile(input: {
   userId: string;
   patch: {
@@ -288,9 +336,10 @@ export async function updateWorkerProfile(input: {
   const prisma = getPrisma();
   const profile = await prisma.workerProfile.findUnique({
     where: { userId: input.userId },
-    select: { id: true },
+    select: { id: true, verificationState: true },
   });
   if (!profile) throw new AppError("FORBIDDEN", "Only invited pros have a worker profile.", 403);
+  assertEditable(profile.verificationState, "Profile details");
 
   await prisma.workerProfile.update({
     where: { id: profile.id },
@@ -326,7 +375,11 @@ export async function requestDocumentUpload(input: {
     select: { id: true, verificationState: true },
   });
   if (!profile) throw new AppError("FORBIDDEN", "Only invited pros can upload documents.", 403);
-  if (profile.verificationState === "VERIFIED" || profile.verificationState === "UNDER_REVIEW") {
+  if (
+    profile.verificationState === "VERIFIED" ||
+    profile.verificationState === "UNDER_REVIEW" ||
+    profile.verificationState === "SUSPENDED"
+  ) {
     throw new AppError("CONFLICT", "Documents are locked while your profile is being reviewed.", 409);
   }
 
@@ -472,25 +525,26 @@ export type VerificationQueueItem = WorkerOnboardingView & {
 
 export async function listVerificationQueue(): Promise<VerificationQueueItem[]> {
   const prisma = getPrisma();
+  // One query for every profile in the queue; staff names resolve in one more.
   const rows = await prisma.workerProfile.findMany({
     where: { verificationState: { in: ["UNDER_REVIEW", "REJECTED"] } },
     orderBy: [{ submittedAt: "asc" }, { createdAt: "asc" }],
-    select: { id: true, userId: true, displayName: true, user: { select: { phone: true, name: true } } },
+    include: {
+      user: { select: { phone: true, name: true } },
+      documents: { orderBy: { uploadedAt: "desc" } },
+      availability: { orderBy: { weekday: "asc" } },
+      services: { select: { service: { select: { name: true } } } },
+    },
   });
 
-  const items: VerificationQueueItem[] = [];
-  for (const row of rows) {
-    const view = await getWorkerOnboarding(row.userId);
-    if (!view) continue;
-    items.push({
-      ...view,
-      workerId: row.id,
-      phone: row.user.phone,
-      name: row.user.name || row.displayName,
-      services: view.services,
-    });
-  }
-  return items;
+  const staffNames = await staffNameMap(staffIdsOf(rows));
+  return rows.map((row) => ({
+    ...toOnboardingView(row, staffNames),
+    workerId: row.id,
+    phone: row.user.phone,
+    name: row.user.name || row.displayName,
+    services: row.services.map((entry) => entry.service.name),
+  }));
 }
 
 /** Approve or reject. Approval activates the pro and grants the role. */
@@ -591,9 +645,10 @@ export async function replaceAvailability(userId: string, rows: AvailabilityRow[
 
   const profile = await prisma.workerProfile.findUnique({
     where: { userId },
-    select: { id: true },
+    select: { id: true, verificationState: true },
   });
   if (!profile) throw new AppError("FORBIDDEN", "Only pros have availability.", 403);
+  assertEditable(profile.verificationState, "Availability");
 
   await prisma.$transaction(async (tx) => {
     await tx.workerAvailability.deleteMany({ where: { workerId: profile.id } });
@@ -689,9 +744,4 @@ export async function getWorkerEarnings(userId: string): Promise<EarningsView | 
     payoutPaidPaisa,
     jobs: rows.length,
   };
-}
-
-/** Roles a verification officer needs; support/office also qualify. */
-export function isVerificationRole(roles: Role[]): boolean {
-  return roles.some((role) => ["VERIFICATION", "ADMIN", "SUPERADMIN"].includes(role));
 }

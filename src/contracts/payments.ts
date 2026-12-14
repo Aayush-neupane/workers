@@ -9,7 +9,18 @@ export const paymentWebhookSchema = z.object({
   reference: z.string().min(3).max(120),
   status: z.enum(["PAID", "FAILED"]),
   amountPaisa: z.number().int().positive(),
+  /** Provider event-id for idempotency logging; providerRef stays the dedupe key. */
+  eventId: z.string().min(1).max(120).optional(),
 });
+
+export const paymentStatusSchema = z.enum([
+  "UNPAID",
+  "PENDING_VERIFICATION",
+  "PAID",
+  "FAILED",
+  "PARTIALLY_REFUNDED",
+  "REFUNDED",
+]);
 
 export const refundSchema = z.object({
   amountPaisa: z.number().int().positive(),

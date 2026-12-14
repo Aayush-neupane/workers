@@ -41,6 +41,7 @@ export function CompanyInvoices({
   const [end, setEnd] = useState(dateInput(now));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [voidReason, setVoidReason] = useState("");
 
   async function generate() {
     setBusy("generate");
@@ -60,12 +61,12 @@ export function CompanyInvoices({
     router.refresh();
   }
 
-  async function setStatus(invoiceId: string, action: "send" | "pay" | "void") {
+  async function setStatus(invoiceId: string, action: "send" | "pay" | "void", reason?: string) {
     setBusy(invoiceId);
     setError(null);
     const result = await patchJson<{ updated: boolean }>(
       `/api/v1/admin/companies/${companyId}/invoices`,
-      { invoiceId, action },
+      reason ? { invoiceId, action, reason } : { invoiceId, action },
     );
     setBusy(null);
     if (!result.ok) {
@@ -147,11 +148,18 @@ export function CompanyInvoices({
                   >
                     {t.admin.companyInvoicePaid}
                   </Button>
+                  <input
+                    aria-label="Void reason"
+                    placeholder="Void reason"
+                    value={voidReason}
+                    onChange={(event) => setVoidReason(event.target.value)}
+                    className="min-h-11 w-32 rounded-control border border-control-line bg-surface px-2 text-[14px] text-ink"
+                  />
                   <Button
                     size="sm"
                     variant="secondary"
                     disabled={busy === invoice.id}
-                    onClick={() => void setStatus(invoice.id, "void")}
+                    onClick={() => void setStatus(invoice.id, "void", voidReason || undefined)}
                   >
                     {t.admin.companyInvoiceVoid}
                   </Button>

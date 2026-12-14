@@ -97,7 +97,10 @@ export function createMobileSession(userId: string, meta: { userAgent?: string |
   });
 }
 
-async function loadActorFromSession(sessionId: string, via: Actor["via"]): Promise<Actor | null> {
+async function loadActorFromSession(
+  sessionId: string,
+  via: Actor["via"],
+): Promise<{ actor: Actor; refreshedExpiresAt: Date | null } | null> {
   const prisma = getPrisma();
   const session = await prisma.session.findUnique({
     where: { id: sessionId },
@@ -115,21 +118,26 @@ async function loadActorFromSession(sessionId: string, via: Actor["via"]): Promi
   if (session.expiresAt.getTime() <= Date.now()) return null;
 
   // Rolling expiry, refreshed at most once a day to avoid a write per request.
+  let refreshedExpiresAt: Date | null = null;
   if (session.lastUsedAt.getTime() < Date.now() - 24 * 60 * 60_000) {
+    refreshedExpiresAt = new Date(Date.now() + WEB_SESSION_DAYS * 24 * 60 * 60_000);
     await prisma.session.update({
       where: { id: session.id },
       data: {
         lastUsedAt: new Date(),
-        expiresAt: new Date(Date.now() + WEB_SESSION_DAYS * 24 * 60 * 60_000),
+        expiresAt: refreshedExpiresAt,
       },
     });
   }
 
   return {
-    userId: session.userId,
-    sessionId: session.id,
-    roles: session.user.roles.map((row) => row.role),
-    via,
+    actor: {
+      userId: session.userId,
+      sessionId: session.id,
+      roles: session.user.roles.map((row) => row.role),
+      via,
+    },
+    refreshedExpiresAt,
   };
 }
 
@@ -140,7 +148,7 @@ export async function getActor(request?: Request): Promise<Actor | null> {
     if (header?.startsWith("Bearer ")) {
       const parsed = await readAccessToken(header.slice(7));
       if (!parsed) return null;
-      return loadActorFromSession(parsed.sessionId, "bearer");
+      return (await loadActorFromSession(parsed.sessionId, "bearer"))?.actor ?? null;
     }
   }
 
@@ -154,7 +162,21 @@ export async function getActor(request?: Request): Promise<Actor | null> {
   });
   if (!session) return null;
 
-  return loadActorFromSession(session.id, "cookie");
+  const loaded = await loadActorFromSession(session.id, "cookie");
+  if (!loaded) return null;
+
+  if (loaded.refreshedExpiresAt) {
+    // The DB expiry moved a full window out; sync the cookie so the browser
+    // keeps it too. Read-only in Server Components, mutable in Route
+    // Handlers — the next API call syncs it when this render cannot.
+    try {
+      jar.set(SESSION_COOKIE, token, sessionCookieOptions(loaded.refreshedExpiresAt));
+    } catch {
+      /* read-only cookies: skip, the DB row is already extended */
+    }
+  }
+
+  return loaded.actor;
 }
 
 export async function requireActor(request?: Request): Promise<Actor> {
@@ -213,6 +235,25 @@ export async function revokeAllSessions(userId: string): Promise<void> {
     where: { userId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
+}
+
+/**
+ * Deletes expired OTP codes and sessions past their TTL plus a 7-day grace
+ * window (keeps recent rows for reuse/theft forensics). Carries no money
+ * state, so plain deletes are safe.
+ *
+ * Jobs routes are owned by another slice: wire this into a cron-owned
+ * POST /api/v1/jobs/* route (e.g. bookings or outbox) so scripts/cron.sh
+ * picks it up. Not called automatically yet.
+ */
+export async function pruneExpiredAuth(now = new Date()): Promise<{ otpCodes: number; sessions: number }> {
+  const prisma = getPrisma();
+  const graceAgo = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
+  const [otpCodes, sessions] = await Promise.all([
+    prisma.otpCode.deleteMany({ where: { expiresAt: { lt: now } } }),
+    prisma.session.deleteMany({ where: { expiresAt: { lt: graceAgo } } }),
+  ]);
+  return { otpCodes: otpCodes.count, sessions: sessions.count };
 }
 
 export function sessionCookieOptions(expiresAt: Date) {

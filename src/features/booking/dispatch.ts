@@ -3,10 +3,15 @@ import type { BookingStatus, Prisma } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
+import { createLogger } from "@/lib/logger";
 import { nepalDateKey, nepalInstant } from "@/lib/time";
 import { coversSlot } from "../worker/availability";
+import { notifyUser } from "@/features/notifications/notifications";
 import { preferredFirst, rankCandidates, type WorkerCandidate } from "./ranking";
 import { SAME_DAY_OFFER_MINUTES } from "./urgency";
+import { notifyOffice, smsEscalated } from "./notify";
+
+const logger = createLogger();
 
 export { preferredFirst, rankCandidates, type WorkerCandidate } from "./ranking";
 
@@ -103,28 +108,55 @@ export type DispatchResult =
   | { kind: "offered"; offerId: string; workerId: string; expiresAt: Date }
   | { kind: "escalated"; reason: string };
 
+type PendingDispatchNotify =
+  | {
+      kind: "offered";
+      workerUserId: string;
+      workerPhone: string;
+      workerName: string;
+      bookingId: string;
+      bookingNo: string;
+      reoffer: boolean;
+    }
+  | {
+      kind: "escalated";
+      reason: string;
+      bookingId: string;
+      bookingNo: string;
+      customerId: string;
+      customerPhone: string;
+      ward: number;
+    };
+
 /**
  * Advances one booking: expires stale offers, then offers the job to the best
  * eligible worker, or escalates to the office. Safe to call repeatedly.
+ *
+ * Notifications are collected inside the transaction and sent after it
+ * commits, so a failed ping can never roll back dispatch. Every path that
+ * reaches an outcome notifies someone: the newly offered worker on an offer
+ * (including a re-offer after a timeout), and the office plus the customer on
+ * an escalation — no matter which caller (decline, read, sweep) got here.
  */
 export async function offerNext(bookingId: string): Promise<DispatchResult> {
   const prisma = getPrisma();
 
-  return prisma.$transaction(async (tx) => {
+  const outcome = await prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string; status: BookingStatus }[]>`
       SELECT id, status FROM bookings WHERE id = ${bookingId} FOR UPDATE
     `;
     const bookingRow = locked[0];
 
-    if (!bookingRow) return { kind: "skipped", reason: "missing" } as const;
+    if (!bookingRow) return null;
     if (bookingRow.status !== "AWAITING_WORKER") {
-      return { kind: "skipped", reason: "not-awaiting-worker" } as const;
+      return { result: { kind: "skipped", reason: "not-awaiting-worker" } as const, notify: null };
     }
 
     const booking = await tx.booking.findUnique({
       where: { id: bookingId },
       select: {
         id: true,
+        bookingNo: true,
         customerId: true,
         serviceId: true,
         slotStart: true,
@@ -132,12 +164,12 @@ export async function offerNext(bookingId: string): Promise<DispatchResult> {
         ward: true,
         requestedWorkerId: true,
         urgency: true,
-        customer: { select: { phone: true } },
+        customer: { select: { id: true, phone: true } },
         events: { where: { type: "ESCALATED" }, select: { id: true } },
         offers: { orderBy: { createdAt: "desc" } },
       },
     });
-    if (!booking) return { kind: "skipped", reason: "missing" } as const;
+    if (!booking) return null;
 
     const now = new Date();
     const stale = booking.offers.filter(
@@ -159,24 +191,46 @@ export async function offerNext(bookingId: string): Promise<DispatchResult> {
     );
     if (live) {
       return {
-        kind: "waiting",
-        offerId: live.id,
-        workerId: live.workerId,
-        expiresAt: live.expiresAt,
-      } as const;
+        result: {
+          kind: "waiting",
+          offerId: live.id,
+          workerId: live.workerId,
+          expiresAt: live.expiresAt,
+        } as const,
+        notify: null,
+      };
     }
 
     const failures = booking.offers.filter(
       (offer) => offer.status === "DECLINED" || offer.status === "EXPIRED",
     ).length;
 
-    const escalate = async (reason: string) => {
-      if (booking.events.length === 0) {
+    const escalate = async (
+      reason: string,
+    ): Promise<{ result: DispatchResult; notify: PendingDispatchNotify | null }> => {
+      let first = booking.events.length === 0;
+      if (first) {
         await tx.bookingEvent.create({
           data: { bookingId, type: "ESCALATED", note: reason },
         });
+      } else {
+        first = false;
       }
-      return { kind: "escalated", reason } as const;
+      return {
+        result: { kind: "escalated", reason },
+        // Repeat escalations stay silent; only the first pages the office.
+        notify: first
+          ? {
+              kind: "escalated",
+              reason,
+              bookingId,
+              bookingNo: booking.bookingNo,
+              customerId: booking.customer.id,
+              customerPhone: booking.customer.phone,
+              ward: booking.ward,
+            }
+          : null,
+      };
     };
 
     if (failures >= MAX_FAILED_OFFERS) {
@@ -204,14 +258,70 @@ export async function offerNext(bookingId: string): Promise<DispatchResult> {
     await tx.bookingEvent.create({
       data: { bookingId, type: "OFFERED", note: `Offered to ${best.displayName}` },
     });
+    const contact = await tx.workerProfile.findUnique({
+      where: { id: best.id },
+      select: { userId: true, user: { select: { phone: true } } },
+    });
 
     return {
-      kind: "offered",
-      offerId: offer.id,
-      workerId: best.id,
-      expiresAt,
-    } as const;
+      result: {
+        kind: "offered",
+        offerId: offer.id,
+        workerId: best.id,
+        expiresAt,
+      } as const,
+      notify: contact
+        ? ({
+            kind: "offered",
+            workerUserId: contact.userId,
+            workerPhone: contact.user.phone,
+            workerName: best.displayName,
+            bookingId,
+            bookingNo: booking.bookingNo,
+            reoffer: stale.length > 0,
+          } satisfies PendingDispatchNotify)
+        : null,
+    };
   });
+
+  if (!outcome) return { kind: "skipped", reason: "missing" };
+
+  const notify = outcome.notify as PendingDispatchNotify | null;
+  if (notify) {
+    try {
+      if (notify.kind === "offered") {
+        await notifyUser({
+          userId: notify.workerUserId,
+          type: "job_offered",
+          title: notify.reoffer ? "A job needs you" : "New job offer",
+          body: `${notify.bookingNo} is waiting for your answer. Open your jobs to accept.`,
+          href: "/worker/jobs",
+          bookingId: notify.bookingId,
+          sms: {
+            phone: notify.workerPhone,
+            body: `Sajilo DMK: new job ${notify.bookingNo}. Open your jobs to accept before the offer expires.`,
+          },
+        });
+      } else {
+        await smsEscalated({
+          userId: notify.customerId,
+          phone: notify.customerPhone,
+          bookingId: notify.bookingId,
+          bookingNo: notify.bookingNo,
+        });
+        await notifyOffice({
+          bookingId: notify.bookingId,
+          bookingNo: notify.bookingNo,
+          title: "Dispatch needs the office",
+          body: `No pro picked up the job (Ward ${notify.ward}): ${notify.reason}.`,
+        });
+      }
+    } catch (error) {
+      logger.warn("dispatch.notify_failed", { bookingId, error });
+    }
+  }
+
+  return outcome.result;
 }
 
 export type AcceptedJob = {
@@ -495,12 +605,16 @@ export async function assignWorker(input: {
   });
 }
 
-/** The office queue: waiting bookings nobody is currently being asked about. */
+/**
+ * The office queue: waiting bookings nobody is currently being asked about.
+ *
+ * Read-path fallback: an offer nobody answered is advanced first so the queue
+ * shows the real state. The cron `sweepDispatchOffers` is the primary driver;
+ * this fallback keeps the queue correct when the cron has not run yet.
+ */
 export async function listUnassigned() {
   const prisma = getPrisma();
 
-  // An offer nobody answered must not strand the booking: advance it first so
-  // the queue shows the real state and the next pro gets a chance.
   const stale = await prisma.booking.findMany({
     where: {
       status: "AWAITING_WORKER",

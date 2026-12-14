@@ -53,8 +53,21 @@ export async function askAssistant(input: {
 
     if (profile) {
       const jobRows = await prisma.booking.findMany({
-        where: { workerId: profile.id },
-        orderBy: { slotStart: "asc" },
+        where: {
+          workerId: profile.id,
+          status: {
+            in: [
+              "REQUESTED",
+              "AWAITING_WORKER",
+              "CONFIRMED",
+              "EN_ROUTE",
+              "IN_PROGRESS",
+              "AWAITING_CONFIRMATION",
+              "DISPUTED",
+            ],
+          },
+        },
+        orderBy: { slotStart: "desc" },
         take: 5,
         select: { id: true, bookingNo: true, status: true, service: { select: { name: true } } },
       });

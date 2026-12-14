@@ -23,7 +23,9 @@ export async function enqueueOutbox(input: {
 }): Promise<string> {
   const row = await getPrisma().outbox.upsert({
     where: { dedupeKey: input.dedupeKey },
-    update: input.sendAfter ? { nextAttemptAt: input.sendAfter } : {},
+    update: input.sendAfter
+      ? { channel: input.channel, recipient: input.recipient, body: input.body, nextAttemptAt: input.sendAfter }
+      : { channel: input.channel, recipient: input.recipient, body: input.body },
     create: {
       channel: input.channel,
       recipient: input.recipient,
@@ -67,12 +69,18 @@ export async function attemptOutbox(id: string): Promise<boolean> {
       });
     } else if (row.channel === "WHATSAPP") {
       const template = templateFor();
-      await getWhatsAppDriver().send({
-        to: row.recipient,
-        body: row.body,
-        templateName: template.name,
-        templateLang: template.lang,
-      });
+      // No template configured (or blank name): Meta rejects free text outside
+      // the 24h window, so go straight to SMS instead of burning 3 retries.
+      if (!template.name) {
+        await getSmsDriver().send({ to: row.recipient, body: row.body });
+      } else {
+        await getWhatsAppDriver().send({
+          to: row.recipient,
+          body: row.body,
+          templateName: template.name,
+          templateLang: template.lang,
+        });
+      }
     } else {
       await getSmsDriver().send({ to: row.recipient, body: row.body });
     }

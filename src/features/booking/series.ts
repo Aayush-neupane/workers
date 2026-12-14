@@ -3,6 +3,8 @@ import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { generateCompletionCode, hashCompletionCode, sealCompletionCode } from "./code";
+import { cancelReminders } from "./reminders";
+import { cancelSlaAlarm } from "./sla";
 import { resolveBookableSlot } from "./slots";
 import { nextBookingNumber } from "./booking";
 import { nepalWeekdayMinute, nextWeeklySlot } from "./series-rules";
@@ -95,6 +97,11 @@ export async function createSeriesFromBooking(input: {
   return { seriesId: created.id };
 }
 
+/**
+ * Ends a weekly repeat: flags the series and cancels every future instance
+ * still waiting for a pro, so no orphan billable bookings survive. Instances
+ * already with a pro (or finished) are left alone for the office to handle.
+ */
 export async function cancelSeries(input: { userId: string; seriesId: string }): Promise<void> {
   const prisma = getPrisma();
   const series = await prisma.bookingSeries.findFirst({
@@ -103,7 +110,39 @@ export async function cancelSeries(input: { userId: string; seriesId: string }):
   });
   if (!series) throw new AppError("NOT_FOUND", "That repeat does not exist.", 404);
   if (series.status === "CANCELLED") return;
-  await prisma.bookingSeries.update({ where: { id: series.id }, data: { status: "CANCELLED" } });
+
+  const now = new Date();
+  const future = await prisma.booking.findMany({
+    where: { seriesId: series.id, status: "AWAITING_WORKER", slotStart: { gt: now } },
+    select: { id: true },
+  });
+  const futureIds = future.map((row) => row.id);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.bookingSeries.update({ where: { id: series.id }, data: { status: "CANCELLED" } });
+    if (futureIds.length === 0) return;
+    await tx.booking.updateMany({
+      where: { id: { in: futureIds }, status: "AWAITING_WORKER" },
+      data: { status: "CANCELLED", cancelReason: "Weekly repeat cancelled" },
+    });
+    await tx.bookingOffer.updateMany({
+      where: { bookingId: { in: futureIds }, status: "OFFERED" },
+      data: { status: "EXPIRED", respondedAt: now },
+    });
+    await tx.bookingEvent.createMany({
+      data: futureIds.map((id) => ({
+        bookingId: id,
+        type: "CANCELLED" as const,
+        actorUserId: input.userId,
+        note: "Weekly repeat cancelled",
+      })),
+    });
+  });
+
+  for (const id of futureIds) {
+    await cancelReminders(id);
+    await cancelSlaAlarm(id);
+  }
 }
 
 /**

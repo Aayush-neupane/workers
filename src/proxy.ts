@@ -27,6 +27,12 @@ export function proxy(request: NextRequest) {
   // allows inline script but no third-party origins. A nonce policy would force
   // every page to render dynamically; revisit if a CDN edge cache is added.
   // Inline event-handler attributes are still blocked outright.
+  // Tradeoff, stated plainly: 'unsafe-inline' weakens script-src against an
+  // attacker who finds an HTML injection. Mitigations are default-src 'self',
+  // script-src-attr 'none' (no inline handlers), no object/embed frames, and
+  // reporting below so injected scripts get noticed. The violation collector
+  // POST /api/v1/csp-report does not exist yet; browsers retry silently (a
+  // 404) until that slice lands.
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
@@ -41,6 +47,8 @@ export function proxy(request: NextRequest) {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
+    "report-uri /api/v1/csp-report",
+    "report-to csp",
     ...(isDev ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
 
@@ -82,8 +90,10 @@ export function proxy(request: NextRequest) {
     });
   }
   response.headers.set("Content-Security-Policy", csp);
+  response.headers.set("Reporting-Endpoints", 'csp="/api/v1/csp-report"');
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Cross-Origin-Resource-Policy", "same-origin");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set(
     "Permissions-Policy",

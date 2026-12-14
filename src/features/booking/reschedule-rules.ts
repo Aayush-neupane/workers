@@ -1,6 +1,6 @@
 /** Bookings that can still be moved by the customer or assigned pro. */
 export function canReschedule(status: string): boolean {
-  return status === "REQUESTED" || status === "AWAITING_WORKER" || status === "CONFIRMED";
+  return status === "AWAITING_WORKER" || status === "CONFIRMED";
 }
 
 export function slotsOverlap(

@@ -1,4 +1,5 @@
 import { requireActor } from "@/features/auth/session";
+import { can } from "@/features/admin/permissions";
 import { getPrisma } from "@/lib/db";
 import { readObject, verifyReadSignature } from "@/lib/storage";
 import { fail, handleRouteError } from "@/lib/api";
@@ -24,6 +25,8 @@ export async function GET(request: Request, { params }: Params) {
     const canReview = actor.roles.some((role) =>
       ["VERIFICATION", "ADMIN", "SUPERADMIN", "SUPPORT"].includes(role),
     );
+    // KYC files are stricter: only the owning pro or workers.verify holders
+    // (SUPPORT excluded). The signed URL above is the explicit ticket.
 
     const photo = await prisma.bookingPhoto.findFirst({
       where: { storageKey: key },
@@ -81,7 +84,7 @@ export async function GET(request: Request, { params }: Params) {
     }
 
     const workerId = key.split("/")[1] ?? "";
-    if (!canReview) {
+    if (!can(actor.roles, "workers.verify")) {
       const profile = await prisma.workerProfile.findUnique({
         where: { userId: actor.userId },
         select: { id: true },

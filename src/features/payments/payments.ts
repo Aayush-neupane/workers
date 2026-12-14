@@ -219,7 +219,7 @@ export async function confirmPayment(
       reason: bookingClosed
         ? "Payment received after the booking closed; office refund required"
         : "Verified provider webhook",
-      metadata: { amountPaisa: payment.amountPaisa, method: payment.method },
+      metadata: { amountPaisa: payment.amountPaisa, method: payment.method, ...(event.eventId ? { providerEventId: event.eventId } : {}) },
     });
 
     return {

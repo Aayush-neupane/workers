@@ -47,7 +47,8 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
         type: input.type,
         dedupeKey: `${input.type}:${input.bookingId ?? input.userId}:${channel.toLowerCase()}`,
       });
-      await attemptOutbox(id);
+      // Fire-and-forget: cron retries; never block the booking response on SMS latency.
+      void attemptOutbox(id).catch((error) => logger.error("notification.sms_failed", { type: input.type, error }));
     } catch (error) {
       logger.error("notification.sms_failed", { type: input.type, error });
     }
@@ -67,7 +68,7 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
           type: input.type,
           dedupeKey: `${input.type}:${input.bookingId ?? input.userId}:email`,
         });
-        await attemptOutbox(id);
+        void attemptOutbox(id).catch((error) => logger.error("notification.email_failed", { type: input.type, error }));
       }
     } catch (error) {
       logger.error("notification.email_failed", { type: input.type, error });
@@ -77,12 +78,12 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
   try {
     const flags = await getAdminSettings();
     if (flags.featureFlags.push) {
-      await sendPushToUser(input.userId, {
+      void sendPushToUser(input.userId, {
         type: input.type,
         title: input.title,
         body: input.body,
         href: input.href,
-      });
+      }).catch((error) => logger.error("notification.push_failed", { type: input.type, error }));
     }
   } catch (error) {
     logger.error("notification.push_failed", { type: input.type, error });

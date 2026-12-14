@@ -6,9 +6,6 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { normalizePhone } from "./phone";
 
-/** Historic Damak wards. New code reads the list from settings instead. */
-export const DAMAK_WARDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-
 export type AddressView = {
   id: string;
   label: string;

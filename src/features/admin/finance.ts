@@ -2,7 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
-import { nepalDateKey } from "@/lib/time";
+import { nepalDateKey, nepalInstant } from "@/lib/time";
 import { effectiveCommissionPaisa, payoutNetPaisa, selectFifoSettlement } from "./settlement";
 
 export type WorkerBalance = {
@@ -153,6 +153,8 @@ export async function createMonthlyPayout(input: {
   workerId: string;
   note: string;
   actorUserId: string;
+  /** Partial payout: settle only these ledger rows (must all be open MONTHLY rows). */
+  ledgerIds?: string[];
 }): Promise<{ id: string; amountPaisa: number; rows: number }> {
   const prisma = getPrisma();
 
@@ -163,7 +165,8 @@ export async function createMonthlyPayout(input: {
     });
     if (!worker) throw new AppError("NOT_FOUND", "That pro does not exist.", 404);
 
-    const open = await tx.$queryRaw<
+    // Lock the open rows so two settlements cannot claim the same commission.
+    const fetched = await tx.$queryRaw<
       {
         id: string;
         bookingId: string;
@@ -182,8 +185,14 @@ export async function createMonthlyPayout(input: {
       ORDER BY l."createdAt" ASC, l.id ASC
       FOR UPDATE OF l
     `;
-    if (open.length === 0) {
+    if (fetched.length === 0) {
       throw new AppError("CONFLICT", "This pro has no open company payout.", 409);
+    }
+    const open = input.ledgerIds
+      ? fetched.filter((row) => input.ledgerIds?.includes(row.id))
+      : fetched;
+    if (input.ledgerIds && open.length !== input.ledgerIds.length) {
+      throw new AppError("CONFLICT", "A selected payout row is no longer open.", 409);
     }
 
     const adjustments = await tx.commissionAdjustment.groupBy({
@@ -287,11 +296,22 @@ export type LedgerEntryView = {
   createdAt: string;
 };
 
-export async function listLedger(limit = 100): Promise<LedgerEntryView[]> {
+export async function listLedger(
+  limit = 100,
+  opts: { offset?: number; from?: Date; to?: Date } = {},
+): Promise<LedgerEntryView[]> {
   const prisma = getPrisma();
+  const boundedLimit = Math.min(Math.max(Math.trunc(limit), 1), 5000);
+  const offset = Math.max(Math.trunc(opts.offset ?? 0), 0);
   const rows = await prisma.commissionLedger.findMany({
+    where: {
+      ...(opts.from || opts.to
+        ? { createdAt: { ...(opts.from ? { gte: opts.from } : {}), ...(opts.to ? { lte: opts.to } : {}) } }
+        : {}),
+    },
     orderBy: { createdAt: "desc" },
-    take: limit,
+    take: boundedLimit,
+    skip: offset,
     include: { worker: { select: { displayName: true } } },
   });
 
@@ -362,7 +382,8 @@ export type WeeklyPayout = {
 /** Last seven Nepal days, grouped by pro. Read-only; payouts are M6. */
 export async function getWeeklyPayouts(days = 7): Promise<WeeklyPayout[]> {
   const bounded = Math.min(Math.max(Math.trunc(days), 1), 31);
-  const since = new Date(Date.now() - (bounded - 1) * 24 * 60 * 60_000);
+  // Nepal-day boundary, not UTC: weeks start at Kathmandu midnight.
+  const since = nepalInstant(nepalDateKey(new Date(Date.now() - (bounded - 1) * 24 * 60 * 60_000)), 0);
 
   const rows = await getPrisma().booking.findMany({
     where: { status: "COMPLETED", completedAt: { gte: since }, workerId: { not: null } },
@@ -560,4 +581,47 @@ export async function createSettlement(input: {
 
     return { id: settlement.id, amountPaisa: selection.totalPaisa, rows: selection.rows.length };
   });
+}
+
+/**
+ * Structured manual correction for cases the refund flow blocks (e.g. commission
+ * already settled). Writes a CommissionAdjustment + audit instead of improvising
+ * outside the ledger. Amount may be negative (reduce commission) or positive.
+ */
+export async function recordManualAdjustment(input: {
+  bookingId: string;
+  amountPaisa: number;
+  reason: string;
+  actorUserId: string;
+}): Promise<{ bookingId: string; amountPaisa: number }> {
+  if (!Number.isInteger(input.amountPaisa) || input.amountPaisa === 0) {
+    throw new AppError("VALIDATION", "Give a non-zero adjustment amount.", 422);
+  }
+  if (input.reason.trim().length < 5) {
+    throw new AppError("VALIDATION", "Give a reason of at least 5 characters.", 422);
+  }
+  const prisma = getPrisma();
+  const booking = await prisma.booking.findUnique({
+    where: { id: input.bookingId },
+    select: { id: true, bookingNo: true, workerId: true, ledger: { select: { workerId: true } } },
+  });
+  if (!booking) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
+  const workerId = booking.workerId ?? booking.ledger?.workerId;
+  if (!workerId) throw new AppError("CONFLICT", "That booking has no pro ledger to adjust.", 409);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.commissionAdjustment.create({
+      data: { workerId, bookingId: booking.id, amountPaisa: input.amountPaisa, reason: input.reason.trim() },
+    });
+    await writeAudit(tx, {
+      actorUserId: input.actorUserId,
+      action: "SETTLEMENT_CREATE",
+      entityType: "commission_adjustment",
+      entityId: booking.id,
+      reason: input.reason.trim(),
+      metadata: { bookingNo: booking.bookingNo, amountPaisa: input.amountPaisa, manual: true },
+    });
+  });
+
+  return { bookingId: booking.id, amountPaisa: input.amountPaisa };
 }

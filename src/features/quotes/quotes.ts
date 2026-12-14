@@ -7,7 +7,7 @@ import type {
 } from "@/contracts/quotes";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { writeAudit } from "@/lib/audit";
+import { writeAudit, type AuditAction } from "@/lib/audit";
 import { getAdminSettings } from "@/features/admin/settings";
 import { notifyUser } from "@/features/notifications/notifications";
 import { generateCompletionCode, hashCompletionCode, sealCompletionCode } from "@/features/booking/code";
@@ -342,21 +342,30 @@ export async function submitQuoteProposal(input: {
   }
 
   const status = input.payload.pricePaisa > settings.quoteThresholdPaisa ? "PENDING" : "APPROVED";
-  const proposal = await prisma.$transaction(async (tx) => {
-    const created = await tx.quoteProposal.create({
-      data: {
-        quoteRequestId: quote.id,
-        workerId: profile.id,
-        pricePaisa: input.payload.pricePaisa,
-        scope: input.payload.scope,
-        availability: input.payload.availability,
-        status,
-      },
-      select: { id: true },
+  let proposal: { id: string };
+  try {
+    proposal = await prisma.$transaction(async (tx) => {
+      const created = await tx.quoteProposal.create({
+        data: {
+          quoteRequestId: quote.id,
+          workerId: profile.id,
+          pricePaisa: input.payload.pricePaisa,
+          scope: input.payload.scope,
+          availability: input.payload.availability,
+          status,
+        },
+        select: { id: true },
+      });
+      await tx.quoteRequest.update({ where: { id: quote.id }, data: { status: "QUOTED" } });
+      return created;
     });
-    await tx.quoteRequest.update({ where: { id: quote.id }, data: { status: "QUOTED" } });
-    return created;
-  });
+  } catch (error) {
+    // Unique (quote, worker): a double-tap submits twice. The first row wins.
+    if ((error as { code?: string }).code === "P2002") {
+      throw new AppError("CONFLICT", "You already quoted this request.", 409);
+    }
+    throw error;
+  }
 
   if (status === "PENDING") {
     await notifyOffice({
@@ -536,7 +545,14 @@ export async function acceptQuoteProposal(input: {
 
   const proposal = await prisma.quoteProposal.findFirst({
     where: { id: input.proposalId, quoteRequestId: quote.id },
-    select: { id: true, pricePaisa: true, status: true, workerId: true, worker: { select: { userId: true } } },
+    select: {
+      id: true,
+      pricePaisa: true,
+      scope: true,
+      status: true,
+      workerId: true,
+      worker: { select: { userId: true } },
+    },
   });
   if (!proposal) throw new AppError("NOT_FOUND", "That quote does not exist.", 404);
   if (proposal.status !== "APPROVED") {
@@ -586,6 +602,9 @@ export async function acceptQuoteProposal(input: {
     });
 
     const bookingNo = await nextBookingNumber(tx);
+    const customerNote = [quote.title, quote.description, proposal.scope ? `Scope: ${proposal.scope}` : null]
+      .filter((part): part is string => Boolean(part))
+      .join("\n");
     const booking = await tx.booking.create({
       data: {
         bookingNo,
@@ -602,7 +621,7 @@ export async function acceptQuoteProposal(input: {
         paymentMethod: "CASH",
         completionCodeHash: hashCompletionCode(completionCode),
         completionCodeEnc: sealCompletionCode(completionCode),
-        customerNote: quote.title,
+        customerNote,
         assignedAt: new Date(),
         events: {
           create: [
@@ -616,6 +635,14 @@ export async function acceptQuoteProposal(input: {
     await tx.quoteRequest.update({
       where: { id: quote.id },
       data: { bookingId: booking.id },
+    });
+    // Money moves on accept: the fixed price becomes the booking estimate.
+    await writeAudit(tx, {
+      actorUserId: input.userId,
+      action: "QUOTE_ACCEPT" as AuditAction,
+      entityType: "booking",
+      entityId: booking.id,
+      metadata: { quoteId: quote.id, proposalId: proposal.id, pricePaisa: proposal.pricePaisa },
     });
     return booking;
   });
@@ -638,4 +665,42 @@ export async function acceptQuoteProposal(input: {
   });
 
   return { bookingId: created.id, bookingNo: created.bookingNo };
+}
+
+/** Customer cancels their own open request; pending quotes die with it. */
+export async function cancelQuoteRequest(input: {
+  userId: string;
+  quoteId: string;
+}): Promise<void> {
+  const prisma = getPrisma();
+  const result = await prisma.$transaction(async (tx) => {
+    const quote = await tx.quoteRequest.findFirst({
+      where: { id: input.quoteId, customerId: input.userId },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        service: { select: { name: true } },
+      },
+    });
+    if (!quote) throw new AppError("NOT_FOUND", "That quote request does not exist.", 404);
+    if (quote.status === "CANCELLED") {
+      throw new AppError("CONFLICT", "That request is already cancelled.", 409);
+    }
+    if (quote.status === "ACCEPTED") {
+      throw new AppError("CONFLICT", "That request became a booking. Cancel the booking instead.", 409);
+    }
+    await tx.quoteProposal.updateMany({
+      where: { quoteRequestId: quote.id, status: { in: ["PENDING", "APPROVED"] } },
+      data: { status: "REJECTED" },
+    });
+    await tx.quoteRequest.update({ where: { id: quote.id }, data: { status: "CANCELLED" } });
+    return quote;
+  });
+
+  await notifyOffice({
+    href: "/admin/quotes",
+    title: "Quote request cancelled",
+    body: `${result.service.name}: the customer cancelled “${result.title}”.`,
+  });
 }

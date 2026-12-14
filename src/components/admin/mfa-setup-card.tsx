@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
-/** Admin-only TOTP setup. The secret is shown once; the code proves it works. */
+/** Office TOTP setup (support, verification, admin). The secret is shown once; the code proves it works. */
 export function MfaSetupCard({ enabled }: { enabled: boolean }) {
   const t = useDict();
   const router = useRouter();

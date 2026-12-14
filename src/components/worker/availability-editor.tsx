@@ -7,7 +7,13 @@ import { Card } from "@/components/ui/card";
 import { useDict } from "@/i18n/client";
 import type { AvailabilityRow } from "@/features/worker/availability";
 
-export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) {
+export function AvailabilityEditor({
+  initial,
+  locked = false,
+}: {
+  initial: AvailabilityRow[];
+  locked?: boolean;
+}) {
   const t = useDict();
   const DAYS = [
     t.worker.daySunday,
@@ -87,6 +93,7 @@ export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) 
               <input
                 type="checkbox"
                 checked={row.enabled}
+                disabled={locked}
                 onChange={(event) => update(weekday, { enabled: event.target.checked })}
                 className="size-5"
               />
@@ -101,6 +108,7 @@ export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) 
                 <select
                   id={`start-${weekday}`}
                   value={row.startMinute}
+                  disabled={locked}
                   onChange={(event) => update(weekday, { startMinute: Number(event.target.value) })}
                   className="min-h-11 rounded-control border border-control-line bg-surface px-2 text-body-sm text-ink"
                 >
@@ -113,6 +121,7 @@ export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) 
                 <span className="text-caption text-muted">{t.worker.to}</span>
                 <select
                   value={row.endMinute}
+                  disabled={locked}
                   onChange={(event) => update(weekday, { endMinute: Number(event.target.value) })}
                   className="min-h-11 rounded-control border border-control-line bg-surface px-2 text-body-sm text-ink"
                 >
@@ -134,8 +143,9 @@ export function AvailabilityEditor({ initial }: { initial: AvailabilityRow[] }) 
         </p>
       ) : null}
       {saved ? <p className="text-body-sm text-success">{t.worker.availabilitySaved}</p> : null}
+      {locked ? <p className="text-body-sm text-ink-2">{t.worker.availabilityLocked}</p> : null}
 
-      <Button size="sm" disabled={busy} onClick={() => void save()}>
+      <Button size="sm" disabled={busy || locked} onClick={() => void save()}>
         {t.worker.saveAvailability}
       </Button>
     </Card>

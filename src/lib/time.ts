@@ -128,11 +128,17 @@ function localMinutes(instant: Date): number {
   return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
 }
 
-/** The next dates a customer can choose from, today included. */
+/**
+ * The next dates a customer can choose from, today included. Only dates with
+ * at least one available slot are listed, so Sundays and fully-closed days
+ * never appear as choices. Server and client both use this.
+ */
 export function bookableDates(now: Date, count = BOOKING_HORIZON_DAYS): string[] {
   const dates: string[] = [];
-  for (let offset = 0; offset < count; offset += 1) {
-    dates.push(nepalDateKey(new Date(now.getTime() + offset * DAY_MINUTES * 60_000)));
+  for (let offset = 0; dates.length < count && offset < count + 7; offset += 1) {
+    const key = nepalDateKey(new Date(now.getTime() + offset * DAY_MINUTES * 60_000));
+    if (dates.includes(key)) continue;
+    if (slotsForDate(key, now).some((slot) => slot.available)) dates.push(key);
   }
   return dates;
 }

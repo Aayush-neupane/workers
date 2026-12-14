@@ -76,7 +76,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
     }
     try {
       const authorization = vapidAuthorization(subscription.endpoint);
-      if (!authorization) return;
+      if (!authorization) continue;
 
       const response = await fetch(subscription.endpoint, {
         method: "POST",

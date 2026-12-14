@@ -31,7 +31,8 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const locked = profile.state === "UNDER_REVIEW" || profile.state === "VERIFIED";
+  const locked =
+    profile.state === "UNDER_REVIEW" || profile.state === "VERIFIED" || profile.state === "SUSPENDED";
 
   async function saveDetails() {
     setBusy(true);
@@ -119,6 +120,7 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
       {profile.state === "REJECTED" ? (
         <Card className="border-brick-300 bg-brick-100">
           <p className="text-body-sm text-ink">{t.worker.rejected}</p>
+          <p className="mt-1 text-body-sm text-ink-2">{t.worker.rejectedDocsNote}</p>
           {profile.reviewNote ? (
             <p className="mt-1 text-body-sm text-ink-2">
               {t.worker.reviewNote}: {profile.reviewNote}

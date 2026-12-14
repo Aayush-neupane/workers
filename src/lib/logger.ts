@@ -12,7 +12,8 @@ export type LogFields = Record<string, unknown>;
 
 export const REDACTED = "[redacted]";
 
-const SENSITIVE_KEY = /(phone|msisdn|otp|code|address|token|authorization|cookie|kyc|secret|password|card|pin)/i;
+const SENSITIVE_KEY =
+  /(phone|msisdn|otp|code|address|token|authorization|cookie|kyc|secret|password|card|pin|email|name|payout|accountno|storagekey|reviewnote|ip)/i;
 
 function redactValue(value: unknown, depth: number): unknown {
   if (depth > 6) return "[truncated]";

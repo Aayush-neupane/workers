@@ -46,6 +46,7 @@ export const AUDIT_ACTIONS = [
   "COMPANY_INVOICE_STATUS",
   "BOOKING_NO_SHOW",
   "COMPANY_REQUEST",
+  "QUOTE_ACCEPT",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

@@ -74,8 +74,9 @@ export async function isMfaEnabled(userId: string): Promise<boolean> {
 }
 
 /**
- * Starts TOTP setup for an admin. The secret is encrypted at rest and the
- * plain value is returned once, for the authenticator app.
+ * Starts TOTP setup for an office account (support, verification or admin).
+ * The secret is encrypted at rest and the plain value is returned once, for
+ * the authenticator app.
  */
 export async function beginMfaSetup(userId: string): Promise<{ secret: string; uri: string }> {
   const plainSecret = generateTotpSecret();
@@ -115,7 +116,7 @@ export async function confirmMfa(userId: string, token: string): Promise<void> {
   });
 }
 
-/** True when the admin has an enabled second factor and the token matches. */
+/** True when the office account has an enabled second factor and the token matches. */
 export async function verifyMfa(userId: string, token: string): Promise<boolean> {
   const user = await getPrisma().user.findUnique({
     where: { id: userId },

@@ -4,15 +4,15 @@ import type { RescheduleDecisionInput, RescheduleRequestInput } from "@/contract
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
-import { formatSlotRange } from "@/lib/time";
+import { formatSlotRange, nepalDateKey, nepalInstant } from "@/lib/time";
 import { notifyUser } from "@/features/notifications/notifications";
+import { coversSlot } from "../worker/availability";
 import { cancelReminders, scheduleReminders } from "./reminders";
 import { cancelSlaAlarm, scheduleSlaAlarm } from "./sla";
 import { canReschedule } from "./reschedule-rules";
 import { resolveBookableSlot } from "./slots";
 
 const CONFLICT_STATUSES: BookingStatus[] = [
-  "REQUESTED",
   "AWAITING_WORKER",
   "CONFIRMED",
   "EN_ROUTE",
@@ -212,6 +212,7 @@ export async function decideReschedule(input: {
           ward: true,
           customerId: true,
           workerId: true,
+          serviceId: true,
           worker: { select: { userId: true } },
           customer: { select: { phone: true } },
           service: { select: { name: true } },
@@ -237,6 +238,41 @@ export async function decideReschedule(input: {
       slotStart: request.slotStart,
       slotEnd: request.slotEnd,
     });
+    // The office move must not strand the job on a pro who can no longer take
+    // it: re-check eligibility (service, hours, daily cap), not just clashes.
+    if (request.booking.workerId) {
+      const worker = await prisma.workerProfile.findFirst({
+        where: {
+          id: request.booking.workerId,
+          isActive: true,
+          verificationState: "VERIFIED",
+          services: { some: { serviceId: request.booking.serviceId } },
+        },
+        select: { id: true, dailyCap: true, availability: true },
+      });
+      if (!worker) {
+        throw new AppError(
+          "CONFLICT",
+          "The assigned pro no longer takes this service. Reassign first, then approve.",
+          422,
+        );
+      }
+      if (!coversSlot(worker.availability, request.slotStart, request.slotEnd)) {
+        throw new AppError("CONFLICT", "The new time is outside the pro's working hours.", 422);
+      }
+      const dayStart = nepalInstant(nepalDateKey(request.slotStart), 0);
+      const jobsToday = await prisma.booking.count({
+        where: {
+          workerId: worker.id,
+          id: { not: request.booking.id },
+          status: { in: ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION"] },
+          slotStart: { gte: dayStart, lt: new Date(dayStart.getTime() + 24 * 60 * 60_000) },
+        },
+      });
+      if (jobsToday >= worker.dailyCap) {
+        throw new AppError("CONFLICT", "The pro is fully booked that day. Pick another time.", 422);
+      }
+    }
 
     await prisma.$transaction([
       prisma.booking.update({

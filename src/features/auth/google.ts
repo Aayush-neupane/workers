@@ -111,7 +111,8 @@ export async function exchangeCode(input: {
 
 export async function verifyIdToken(idToken: string): Promise<GoogleProfile> {
   const { clientId } = config();
-  const jwks = createRemoteJWKSet(new URL(GOOGLE_JWKS_URL));
+  // Bound the fetch: a hung Google endpoint must not hold a sign-in request.
+  const jwks = createRemoteJWKSet(new URL(GOOGLE_JWKS_URL), { timeoutDuration: 10_000 });
   let verified;
   try {
     verified = await jwtVerify(idToken, jwks, { issuer: GOOGLE_ISSUERS, audience: clientId });

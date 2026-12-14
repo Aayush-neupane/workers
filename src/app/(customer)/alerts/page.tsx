@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getActor } from "@/features/auth/session";
+import { getAdminSettings } from "@/features/admin/settings";
 import { listNotifications } from "@/features/notifications/notifications";
 import { fill } from "@/i18n/en";
 import { dict } from "@/i18n/server";
@@ -21,7 +22,9 @@ export default async function AlertsPage() {
   const actor = await getActor();
   const notifications = actor ? await listNotifications(actor.userId) : [];
   const unread = notifications.filter((notification) => !notification.readAt).length;
-  const pushKey = getEnv().VAPID_PUBLIC_KEY;
+  const pushKey = (await getAdminSettings()).featureFlags.push
+    ? getEnv().VAPID_PUBLIC_KEY
+    : undefined;
 
   return (
     <div className="flex flex-col">

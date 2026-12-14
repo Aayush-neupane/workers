@@ -86,9 +86,9 @@ export async function getFunnel(days = 30): Promise<Funnel> {
       name: names.get(serviceId) ?? "—",
       ...row,
     }))
-    .sort((a, b) => b.views - a.views || b.bookings - a.bookings)
-    .slice(0, 12);
+    .sort((a, b) => b.views - a.views || b.bookings - a.bookings);
 
+  // Totals cover every service; rows below are the top 12 only.
   const totals = rows.reduce(
     (sum, row) => ({
       views: sum.views + row.views,
@@ -99,5 +99,5 @@ export async function getFunnel(days = 30): Promise<Funnel> {
     { views: 0, starts: 0, bookings: 0, completed: 0 },
   );
 
-  return { totals, rows };
+  return { totals, rows: rows.slice(0, 12) };
 }

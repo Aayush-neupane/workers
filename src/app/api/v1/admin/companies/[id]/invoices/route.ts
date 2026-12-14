@@ -32,15 +32,21 @@ export async function PATCH(request: Request, { params }: Params) {
     assertSameOrigin(request);
     const actor = await requirePermission("companies.manage", request);
     const { id } = await params;
-    const parsed = companyInvoiceStatusSchema.safeParse(await readJson(request));
+    const body = await readJson(request);
+    const parsed = companyInvoiceStatusSchema.safeParse(body);
     if (!parsed.success) {
       return fail(422, "VALIDATION", "Choose an invoice action.", parsed.error.flatten().fieldErrors);
     }
+    const reason =
+      body !== null && typeof body === "object" && "reason" in body
+        ? String((body as { reason?: unknown }).reason ?? "")
+        : "";
     await setCompanyInvoiceStatus({
       companyId: id,
       invoiceId: parsed.data.invoiceId,
       actorUserId: actor.userId,
       action: parsed.data.action,
+      reason,
     });
     return ok({ updated: true });
   } catch (error) {

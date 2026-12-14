@@ -362,69 +362,86 @@ export async function generateCompanyInvoice(input: {
     throw new AppError("VALIDATION", "The period end must be after the start.", 422);
   }
 
-  return prisma.$transaction(async (tx) => {
-    const bookings = await tx.booking.findMany({
-      where: {
-        companyId: company.id,
-        status: "COMPLETED",
-        completedAt: { gte: periodStart, lt: periodEnd },
-        invoiceLines: { none: {} },
-      },
-      orderBy: { completedAt: "asc" },
-      select: {
-        id: true,
-        bookingNo: true,
-        estimatePaisa: true,
-        discountPaisa: true,
-        finalPaisa: true,
-        service: { select: { name: true } },
-      },
-    });
-    if (bookings.length === 0) {
-      throw new AppError("CONFLICT", "No unbilled completed jobs in that period.", 409);
+  // The count-then-create numbering races under concurrent generates; the
+  // unique invoiceNo turns the loser into a retry with the next suffix.
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const bookings = await tx.booking.findMany({
+          where: {
+            companyId: company.id,
+            status: "COMPLETED",
+            completedAt: { gte: periodStart, lt: periodEnd },
+            invoiceLines: { none: {} },
+          },
+          orderBy: { completedAt: "asc" },
+          select: {
+            id: true,
+            bookingNo: true,
+            estimatePaisa: true,
+            discountPaisa: true,
+            finalPaisa: true,
+            service: { select: { name: true } },
+          },
+        });
+        if (bookings.length === 0) {
+          throw new AppError("CONFLICT", "No unbilled completed jobs in that period.", 409);
+        }
+
+        const prefix = `CI-${periodEnd.toISOString().slice(0, 7).replace("-", "")}-`;
+        const count = await tx.companyInvoice.count({
+          where: { invoiceNo: { startsWith: prefix } },
+        });
+        const invoiceNo = `${prefix}${String(count + 1 + attempt).padStart(3, "0")}`;
+        const totalPaisa = bookings.reduce(
+          (sum, booking) =>
+            sum + (booking.finalPaisa ?? Math.max(0, booking.estimatePaisa - booking.discountPaisa)),
+          0,
+        );
+
+        const invoice = await tx.companyInvoice.create({
+          data: {
+            companyId: company.id,
+            invoiceNo,
+            periodStart,
+            periodEnd,
+            totalPaisa,
+            note: input.payload.note ?? "",
+            lines: {
+              create: bookings.map((booking) => ({
+                bookingId: booking.id,
+                amountPaisa:
+                  booking.finalPaisa ?? Math.max(0, booking.estimatePaisa - booking.discountPaisa),
+                description: `${booking.bookingNo} · ${booking.service.name}`,
+              })),
+            },
+          },
+          select: { id: true },
+        });
+
+        await writeAudit(tx, {
+          actorUserId: input.actorUserId,
+          action: "COMPANY_INVOICE_CREATE",
+          entityType: "company_invoice",
+          entityId: invoice.id,
+          metadata: { companyId: company.id, invoiceNo, totalPaisa, lines: bookings.length },
+        });
+
+        return { invoiceId: invoice.id, invoiceNo, totalPaisa };
+      });
+    } catch (error) {
+      const target = (error as { meta?: { target?: string[] } }).meta?.target ?? [];
+      if (
+        (error as { code?: string }).code === "P2002" &&
+        target.includes("invoiceNo") &&
+        attempt < 4
+      ) {
+        continue;
+      }
+      throw error;
     }
-
-    const prefix = `CI-${periodEnd.toISOString().slice(0, 7).replace("-", "")}-`;
-    const count = await tx.companyInvoice.count({
-      where: { invoiceNo: { startsWith: prefix } },
-    });
-    const invoiceNo = `${prefix}${String(count + 1).padStart(3, "0")}`;
-    const totalPaisa = bookings.reduce(
-      (sum, booking) =>
-        sum + (booking.finalPaisa ?? Math.max(0, booking.estimatePaisa - booking.discountPaisa)),
-      0,
-    );
-
-    const invoice = await tx.companyInvoice.create({
-      data: {
-        companyId: company.id,
-        invoiceNo,
-        periodStart,
-        periodEnd,
-        totalPaisa,
-        note: input.payload.note ?? "",
-        lines: {
-          create: bookings.map((booking) => ({
-            bookingId: booking.id,
-            amountPaisa:
-              booking.finalPaisa ?? Math.max(0, booking.estimatePaisa - booking.discountPaisa),
-            description: `${booking.bookingNo} · ${booking.service.name}`,
-          })),
-        },
-      },
-      select: { id: true },
-    });
-
-    await writeAudit(tx, {
-      actorUserId: input.actorUserId,
-      action: "COMPANY_INVOICE_CREATE",
-      entityType: "company_invoice",
-      entityId: invoice.id,
-      metadata: { companyId: company.id, invoiceNo, totalPaisa, lines: bookings.length },
-    });
-
-    return { invoiceId: invoice.id, invoiceNo, totalPaisa };
-  });
+  }
+  throw new AppError("CONFLICT", "That invoice number is taken. Try again.", 409);
 }
 
 export async function setCompanyInvoiceStatus(input: {
@@ -432,15 +449,36 @@ export async function setCompanyInvoiceStatus(input: {
   invoiceId: string;
   actorUserId: string;
   action: "send" | "pay" | "void";
+  reason?: string | null;
 }): Promise<void> {
   const prisma = getPrisma();
   const invoice = await prisma.companyInvoice.findFirst({
     where: { id: input.invoiceId, companyId: input.companyId },
-    select: { id: true, status: true, dueAt: true, company: { select: { paymentTermDays: true } } },
+    select: {
+      id: true,
+      invoiceNo: true,
+      status: true,
+      dueAt: true,
+      company: { select: { paymentTermDays: true } },
+      lines: { select: { bookingId: true, amountPaisa: true } },
+    },
   });
   if (!invoice) throw new AppError("NOT_FOUND", "That invoice does not exist.", 404);
   if (invoice.status === "PAID") throw new AppError("CONFLICT", "That invoice is already paid.", 409);
   if (invoice.status === "VOID") throw new AppError("CONFLICT", "That invoice is void.", 409);
+
+  // DRAFT -> SENT -> PAID; a sent invoice is only voided with a recorded reason.
+  if (input.action === "send" && invoice.status !== "DRAFT") {
+    throw new AppError("CONFLICT", "That invoice is already sent.", 409);
+  }
+  if (input.action === "pay" && invoice.status !== "SENT") {
+    throw new AppError("CONFLICT", "Send the invoice before marking it paid.", 409);
+  }
+  if (input.action === "void" && invoice.status === "SENT" && (input.reason ?? "").trim().length < 5) {
+    throw new AppError("VALIDATION", "Add a reason to void a sent invoice.", 422, {
+      reason: ["Give a reason of at least 5 characters."],
+    });
+  }
 
   const data =
     input.action === "send"
@@ -456,13 +494,30 @@ export async function setCompanyInvoiceStatus(input: {
         : { status: "VOID" as const };
 
   await prisma.$transaction(async (tx) => {
+    if (input.action === "pay") {
+      // One Payment row per booking line: the invoice is the receivable, the
+      // rows keep per-job settlement traceable without a schema change.
+      await tx.payment.createMany({
+        data: invoice.lines.map((line) => ({
+          bookingId: line.bookingId,
+          method: "COMPANY_INVOICE",
+          providerRef: `company-invoice:${invoice.invoiceNo}:${line.bookingId}`,
+          amountPaisa: line.amountPaisa,
+          status: "PAID",
+          paidAt: new Date(),
+          createdByUserId: input.actorUserId,
+        })),
+        skipDuplicates: true,
+      });
+    }
     await tx.companyInvoice.update({ where: { id: invoice.id }, data });
     await writeAudit(tx, {
       actorUserId: input.actorUserId,
       action: "COMPANY_INVOICE_STATUS",
       entityType: "company_invoice",
       entityId: invoice.id,
-      metadata: { action: input.action, from: invoice.status },
+      reason: input.reason?.trim() ? input.reason.trim() : null,
+      metadata: { action: input.action, from: invoice.status, invoiceNo: invoice.invoiceNo },
     });
   });
 }

@@ -510,8 +510,8 @@ export async function markBookingNoShow(input: {
     `;
     const row = locked[0];
     if (!row) throw new AppError("NOT_FOUND", "That booking does not exist.", 404);
-    if (!["CONFIRMED", "EN_ROUTE"].includes(row.status)) {
-      throw new AppError("CONFLICT", "Only a confirmed job can be marked no show.", 409);
+    if (!["CONFIRMED", "EN_ROUTE", "IN_PROGRESS"].includes(row.status)) {
+      throw new AppError("CONFLICT", "Only a confirmed or started job can be marked no show.", 409);
     }
     assertTransition(row.status, "NO_SHOW");
 

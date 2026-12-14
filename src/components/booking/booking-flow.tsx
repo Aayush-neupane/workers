@@ -258,20 +258,16 @@ export function BookingFlow({
               <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 {(dates.length > 0 ? dates : [date]).map((day) => {
                   const active = day === date;
-                  const closed = new Date(`${day}T00:00:00Z`).getUTCDay() === 0;
                   return (
                     <button
                       key={day}
                       type="button"
-                      disabled={closed}
                       onClick={() => void changeDate(day)}
                       aria-pressed={active}
                       className={`min-h-12 shrink-0 rounded-control border px-3 text-body-sm ${
                         active
                           ? "border-brand-700 bg-brand-700 text-white"
-                          : closed
-                            ? "border-line bg-surface-2 text-muted"
-                            : "border-control-line bg-surface text-ink"
+                          : "border-control-line bg-surface text-ink"
                       }`}
                     >
                       {formatDay(day)}

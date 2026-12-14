@@ -184,6 +184,41 @@ export async function returnRedeemedPoints(
   });
 }
 
+/** Defensive reversal of EARN/BONUS rows for a cancelled or voided booking.
+ * Safe no-op when nothing was earned or a reversal already exists: the ledger
+ * allows a single REVERSE row per user and booking. */
+export async function reverseEarnBonus(
+  tx: Tx,
+  input: { userId: string; bookingId: string },
+): Promise<void> {
+  const [earn, bonus, existing] = await Promise.all([
+    tx.rewardLedger.findUnique({
+      where: { userId_refBookingId_kind: { userId: input.userId, refBookingId: input.bookingId, kind: "EARN" } },
+      select: { points: true },
+    }),
+    tx.rewardLedger.findUnique({
+      where: { userId_refBookingId_kind: { userId: input.userId, refBookingId: input.bookingId, kind: "BONUS" } },
+      select: { points: true },
+    }),
+    tx.rewardLedger.findUnique({
+      where: { userId_refBookingId_kind: { userId: input.userId, refBookingId: input.bookingId, kind: "REVERSE" } },
+      select: { id: true },
+    }),
+  ]);
+  const earned = (earn?.points ?? 0) + (bonus?.points ?? 0);
+  if (earned <= 0 || existing) return;
+
+  await tx.rewardLedger.create({
+    data: {
+      userId: input.userId,
+      points: -earned,
+      kind: "REVERSE",
+      reason: "Cancelled booking — points reversed",
+      refBookingId: input.bookingId,
+    },
+  });
+}
+
 function codeFromName(name: string): string {
   const prefix = name
     .normalize("NFKD")

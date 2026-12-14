@@ -97,6 +97,8 @@ export const companyInvoiceStatusSchema = z.object({
 export const payoutSchema = z.object({
   workerId: z.string().uuid(),
   note: z.string().trim().min(5, "Add a payout note.").max(200),
+  /** Partial payout: settle only these ledger rows. Default = all open rows. */
+  ledgerIds: z.array(z.string().uuid()).min(1).max(500).optional(),
 });
 
 export const categoryCreateSchema = z.object({

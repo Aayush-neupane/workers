@@ -61,11 +61,11 @@ class DisabledPaymentDriver implements PaymentDriver {
   readonly name = "disabled";
 
   async initiate(): Promise<InitiatedPayment> {
-    throw new AppError("CONFLICT", "Online payments are not available yet.", 503);
+    throw new AppError("CONFLICT", "Live payment driver not configured (set PAYMENT_DRIVER=hmac for test or wire eSewa/Khalti).", 503);
   }
 
   verifyWebhook(): PaymentWebhookInput {
-    throw new AppError("CONFLICT", "Online payments are not available yet.", 503);
+    throw new AppError("CONFLICT", "Live payment driver not configured (webhook has no live adapter).", 503);
   }
 }
 

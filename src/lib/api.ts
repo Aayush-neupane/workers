@@ -23,7 +23,14 @@ export function clientIp(request: Request): string | null {
 }
 
 export function appOrigin(): string {
-  return process.env.APP_ORIGIN ?? "http://localhost:3001";
+  const configured = process.env.APP_ORIGIN?.trim();
+  if (configured) return configured;
+  // Fail closed: a production host must say its origin explicitly. Falling
+  // back to localhost would mint OAuth and link URLs for the wrong host.
+  if (process.env.NODE_ENV === "production") {
+    throw new AppError("INTERNAL", "APP_ORIGIN is not configured.", 500);
+  }
+  return "http://localhost:3001";
 }
 
 /**

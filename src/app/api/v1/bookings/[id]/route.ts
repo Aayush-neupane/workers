@@ -15,7 +15,8 @@ export async function GET(request: Request, { params }: Params) {
     const found = await getBookingForViewer({ bookingId: id, userId: actor.userId, roles: actor.roles });
     if (!found) return fail(404, "NOT_FOUND", "That booking does not exist.");
 
-    // Reading an awaiting booking advances expired offers, nothing more.
+    // Read-path fallback (the cron sweepDispatchOffers is primary): reading an
+    // awaiting booking advances expired offers, nothing more.
     if (found.booking.status === "AWAITING_WORKER") {
       try {
         await offerNext(found.booking.id);

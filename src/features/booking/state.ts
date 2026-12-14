@@ -7,7 +7,6 @@ import type { BookingStatus } from "@prisma/client";
 import { AppError } from "../../lib/errors.ts";
 
 export const ACTIVE_STATUSES: BookingStatus[] = [
-  "REQUESTED",
   "AWAITING_WORKER",
   "CONFIRMED",
   "EN_ROUTE",
@@ -24,11 +23,13 @@ export const TERMINAL_STATUSES: BookingStatus[] = [
 
 /** Allowed edges. Anything absent is rejected. */
 const TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
+  // Nothing writes REQUESTED (bookings start at AWAITING_WORKER); the key
+  // only satisfies the Record type for the legacy enum value.
   REQUESTED: ["AWAITING_WORKER", "CANCELLED", "EXPIRED"],
   AWAITING_WORKER: ["CONFIRMED", "CANCELLED", "EXPIRED"],
   CONFIRMED: ["EN_ROUTE", "CANCELLED", "NO_SHOW"],
   EN_ROUTE: ["IN_PROGRESS", "CANCELLED", "NO_SHOW"],
-  IN_PROGRESS: ["AWAITING_CONFIRMATION", "CANCELLED"],
+  IN_PROGRESS: ["AWAITING_CONFIRMATION", "CANCELLED", "NO_SHOW"],
   AWAITING_CONFIRMATION: ["COMPLETED", "CANCELLED"],
   COMPLETED: ["DISPUTED"],
   DISPUTED: ["COMPLETED", "CANCELLED"],
@@ -66,7 +67,7 @@ export type WorkerStatusAction = keyof typeof WORKER_STATUS_ACTIONS;
 
 /** A customer may cancel before the worker has started. */
 export function customerMayCancel(status: BookingStatus): boolean {
-  return status === "REQUESTED" || status === "AWAITING_WORKER" || status === "CONFIRMED";
+  return status === "AWAITING_WORKER" || status === "CONFIRMED";
 }
 
 /** Human copy key for a status, kept in the i18n dictionary. */

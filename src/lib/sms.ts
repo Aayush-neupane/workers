@@ -1,3 +1,6 @@
+import { AppError } from "./errors";
+import { getEnv } from "./env";
+
 export type SmsMessage = { to: string; body: string };
 
 export interface SmsDriver {
@@ -11,8 +14,12 @@ export interface SmsDriver {
  */
 export class ConsoleSmsDriver implements SmsDriver {
   async send(message: SmsMessage): Promise<void> {
-    if (process.env.NODE_ENV === "production") {
-      throw new Error("Console SMS driver must not run in production");
+    if (getEnv().NODE_ENV === "production") {
+      throw new AppError(
+        "INTERNAL",
+        "Console SMS driver must not run in production (set SMS_DRIVER=sparrow with SPARROW_TOKEN/SPARROW_SENDER_ID).",
+        503,
+      );
     }
     const masked = `${message.to.slice(0, 3)}****${message.to.slice(-2)}`;
     process.stdout.write(
@@ -32,32 +39,38 @@ export class SparrowSmsDriver implements SmsDriver {
   }
 
   async send(message: SmsMessage): Promise<void> {
-    const response = await fetch("https://api.sparrowsms.com/v2/sms/", {
-      method: "POST",
-      signal: AbortSignal.timeout(10_000),
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        token: this.token,
-        from: this.senderId,
-        to: message.to,
-        text: message.body,
-      }),
-    });
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await fetch("https://api.sparrowsms.com/v2/sms/", {
+        method: "POST",
+        signal: AbortSignal.timeout(10_000),
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          token: this.token,
+          from: this.senderId,
+          to: message.to,
+          text: message.body,
+        }),
+      });
 
-    if (!response.ok) {
-      throw new Error(`Sparrow SMS failed with status ${response.status}`);
+      if (response.ok) return;
+      lastStatus = response.status;
     }
+    throw new AppError("INTERNAL", `Sparrow SMS failed with status ${lastStatus}`, 503);
   }
 }
 
 export function getSmsDriver(): SmsDriver {
-  if (process.env.SMS_DRIVER === "sparrow") {
-    const token = process.env.SPARROW_TOKEN;
-    const senderId = process.env.SPARROW_SENDER_ID;
-    if (!token || !senderId) {
-      throw new Error("Sparrow SMS is selected but SPARROW_TOKEN or SPARROW_SENDER_ID is missing");
+  const env = getEnv();
+  if (env.SMS_DRIVER === "sparrow") {
+    if (!env.SPARROW_TOKEN || !env.SPARROW_SENDER_ID) {
+      throw new AppError(
+        "INTERNAL",
+        "SMS_DRIVER=sparrow needs SPARROW_TOKEN and SPARROW_SENDER_ID.",
+        503,
+      );
     }
-    return new SparrowSmsDriver(token, senderId);
+    return new SparrowSmsDriver(env.SPARROW_TOKEN, env.SPARROW_SENDER_ID);
   }
 
   return new ConsoleSmsDriver();

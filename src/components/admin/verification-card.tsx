@@ -20,6 +20,11 @@ function label(value: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** Queue copy says approved/rejected; the stored value is VERIFIED. */
+function docStatusLabel(status: string): string {
+  return status === "VERIFIED" ? "Approved" : label(status);
+}
+
 export function VerificationCard({ worker }: { worker: VerificationQueueItem }) {
   const t = useDict();
   const router = useRouter();
@@ -72,9 +77,9 @@ export function VerificationCard({ worker }: { worker: VerificationQueueItem }) 
         {worker.documents.length === 0 ? (
           <span className="text-body-sm text-muted">{t.worker.noDocuments}</span>
         ) : (
-          <ul className="flex flex-wrap gap-3">
+          <ul className="flex flex-col gap-1">
             {worker.documents.map((doc) => (
-              <li key={doc.id}>
+              <li key={doc.id} className="flex flex-wrap items-center gap-2">
                 {doc.url ? (
                   <a
                     href={doc.url}
@@ -84,7 +89,20 @@ export function VerificationCard({ worker }: { worker: VerificationQueueItem }) 
                   >
                     {label(doc.kind)}
                   </a>
-                ) : null}
+                ) : (
+                  <span className="text-body-sm text-muted">{label(doc.kind)}</span>
+                )}
+                <Badge
+                  tone={
+                    doc.status === "VERIFIED"
+                      ? "success"
+                      : doc.status === "REJECTED"
+                        ? "accent"
+                        : "neutral"
+                  }
+                >
+                  {docStatusLabel(doc.status)}
+                </Badge>
               </li>
             ))}
           </ul>
@@ -100,6 +118,7 @@ export function VerificationCard({ worker }: { worker: VerificationQueueItem }) 
           className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body-sm text-ink"
         />
       </label>
+      <p className="text-caption text-muted">{t.admin.rejectDocsNote}</p>
 
       {error ? (
         <p role="alert" className="text-body-sm text-danger">

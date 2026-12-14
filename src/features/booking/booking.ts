@@ -27,6 +27,7 @@ import { redeemableCoupon } from "@/features/admin/coupons";
 import { remainingCommissionPaisa } from "@/features/payments/refund";
 import { maybeCreateNextInstance } from "./series";
 import { milestoneHit } from "@/features/worker/tiers";
+import { notifyOffice } from "./notify";
 import { MAX_REVIEW_PHOTOS, reviewPhotosVisible } from "@/features/reviews/photo-rules";
 import { toPhotoViews, type ReviewPhotoView } from "@/features/reviews/photos";
 import { resolveBookableSlot } from "./slots";
@@ -395,6 +396,29 @@ export async function createBooking(input: {
     companyId = membership.company.id;
   }
 
+  // Reload/double-tap guard beyond the Idempotency-Key: the same customer
+  // asking for the same service at the same slot within ten minutes gets
+  // their existing booking back instead of a second one. Expired and
+  // cancelled bookings do not count.
+  const recentDupe = await prisma.booking.findFirst({
+    where: {
+      customerId: input.actor.userId,
+      serviceId: service.id,
+      slotStart,
+      createdAt: { gte: new Date(Date.now() - 10 * 60_000) },
+      status: { notIn: ["CANCELLED", "EXPIRED"] },
+    },
+    select: { id: true, bookingNo: true, status: true, discountPaisa: true },
+  });
+  if (recentDupe) {
+    return {
+      bookingId: recentDupe.id,
+      bookingNo: recentDupe.bookingNo,
+      status: recentDupe.status,
+      discountPaisa: recentDupe.discountPaisa,
+    };
+  }
+
   const slotEnd = slot.end;
   if (input.payload.urgency === "SAME_DAY" && !isSameDaySlot(slotStart, new Date())) {
     throw new AppError("VALIDATION", "Same-day dispatch is only for today's slots.", 422, {
@@ -596,7 +620,9 @@ export async function cancelBooking(input: {
 }): Promise<void> {
   const prisma = getPrisma();
 
-  await prisma.$transaction(async (tx) => {
+  // A single cancel touches only this instance. Ending a whole weekly repeat
+  // is an explicit separate intent through cancelSeries.
+  const cancelled = await prisma.$transaction(async (tx) => {
     // Lock first, so a webhook cannot change payment state under this read.
     const locked = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM bookings WHERE id = ${input.bookingId} FOR UPDATE
@@ -609,7 +635,6 @@ export async function cancelBooking(input: {
         customerId: true,
         status: true,
         bookingNo: true,
-        seriesId: true,
         paymentMethod: true,
         paymentStatus: true,
         ledger: {
@@ -650,12 +675,6 @@ export async function cancelBooking(input: {
       where: { id: booking.id },
       data: { status: "CANCELLED", cancelReason: input.reason },
     });
-    if (booking.seriesId) {
-      await tx.bookingSeries.update({
-        where: { id: booking.seriesId },
-        data: { status: "CANCELLED" },
-      });
-    }
     await tx.bookingOffer.updateMany({
       where: { bookingId: booking.id, status: "OFFERED" },
       data: { status: "EXPIRED", respondedAt: now },
@@ -669,7 +688,7 @@ export async function cancelBooking(input: {
         type: "CANCELLED",
         actorUserId: input.userId,
         note: onlinePaid
-          ? `${input.reason} — the online payment stays refundable in the office`
+          ? `OFFICE REFUND REQUIRED — online payment on ${booking.bookingNo} must be refunded. Customer reason: ${input.reason}`
           : input.reason,
       },
     });
@@ -715,10 +734,28 @@ export async function cancelBooking(input: {
         reason: input.reason,
       });
     }
+
+    return {
+      bookingNo: booking.bookingNo,
+      onlinePaid:
+        booking.paymentMethod !== "CASH" &&
+        ["PAID", "PARTIALLY_REFUNDED"].includes(booking.paymentStatus),
+    };
   });
 
   await cancelReminders(input.bookingId);
   await cancelSlaAlarm(input.bookingId);
+
+  // Money never moves on cancel: the office must refund an online payment by
+  // hand, so page them instead of leaving it in the event log.
+  if (cancelled.onlinePaid) {
+    await notifyOffice({
+      bookingId: input.bookingId,
+      bookingNo: cancelled.bookingNo,
+      title: "Office refund required",
+      body: `Online payment needs a manual refund. Customer reason: ${input.reason}.`,
+    });
+  }
 }
 
 /** Worker moves the job along: en route → started → finished. */
@@ -948,6 +985,19 @@ export async function completeBooking(input: {
     const companyCredit = booking.company?.billingMode === "MONTHLY";
     if (!companyCredit && booking.paymentMethod !== "CASH" && booking.paymentStatus !== "PAID") {
       throw new AppError("CONFLICT", "The online payment is not confirmed yet.", 409);
+    }
+
+    // DB-backed abuse guard: CODE_REJECTED rows survive a restart, so the
+    // in-process limiter above is only the fast path.
+    const recentRejects = await tx.bookingEvent.count({
+      where: {
+        bookingId: booking.id,
+        type: "CODE_REJECTED",
+        createdAt: { gte: new Date(Date.now() - 10 * 60_000) },
+      },
+    });
+    if (recentRejects >= 10) {
+      throw new AppError("RATE_LIMITED", "Too many code attempts. Wait a few minutes.", 429);
     }
 
     if (!verifyCompletionCode(input.code, booking.completionCodeHash)) {

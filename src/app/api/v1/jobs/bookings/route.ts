@@ -1,4 +1,5 @@
 import { sweepDispatchOffers, expireStaleBookings } from "@/features/booking/expiry";
+import { pruneExpiredAuth } from "@/features/auth/session";
 import { assertCron } from "@/lib/cron";
 import { handleRouteError, ok } from "@/lib/api";
 
@@ -10,7 +11,9 @@ export async function POST(request: Request) {
     assertCron(request);
     const advanced = await sweepDispatchOffers();
     const expired = await expireStaleBookings();
-    return ok({ ...advanced, ...expired });
+    // Best-effort TTL hygiene; auth failures never fail the booking sweep.
+    const pruned = await pruneExpiredAuth().catch(() => ({ otpCodes: 0, sessions: 0 }));
+    return ok({ ...advanced, ...expired, ...pruned });
   } catch (error) {
     return handleRouteError(error, request);
   }

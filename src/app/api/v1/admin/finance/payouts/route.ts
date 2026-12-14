@@ -2,6 +2,7 @@ import { payoutSchema } from "@/contracts/admin";
 import { requirePermission } from "@/features/auth/session";
 import { createMonthlyPayout } from "@/features/admin/finance";
 import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
+import { LIMITS, limiter } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,10 @@ export async function POST(request: Request) {
   try {
     assertSameOrigin(request);
     const actor = await requirePermission("finance.settle", request);
+    const limited = limiter.check(`admin:money:${actor.userId}`, LIMITS.adminApi.limit, LIMITS.adminApi.windowMs);
+    if (!limited.allowed) {
+      return fail(429, "RATE_LIMITED", "Too many office actions. Try again in a minute.");
+    }
     const parsed = payoutSchema.safeParse(await readJson(request));
     if (!parsed.success) {
       return fail(422, "VALIDATION", "Check the payout.", parsed.error.flatten().fieldErrors);
@@ -17,6 +22,7 @@ export async function POST(request: Request) {
     const result = await createMonthlyPayout({
       workerId: parsed.data.workerId,
       note: parsed.data.note,
+      ledgerIds: parsed.data.ledgerIds,
       actorUserId: actor.userId,
     });
     return ok(result, { status: 201 });

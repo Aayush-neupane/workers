@@ -48,6 +48,8 @@ export default async function WorkerAvailabilityPage() {
     );
   }
 
+  const locked = ["UNDER_REVIEW", "VERIFIED", "SUSPENDED"].includes(profile.state);
+
   return (
     <div className="flex flex-col">
       <PortalPageHero
@@ -56,7 +58,7 @@ export default async function WorkerAvailabilityPage() {
         body={t.worker.availabilityIntro}
       />
       <div className="container-page max-w-[42rem] py-8">
-        <AvailabilityEditor initial={await getAvailability(actor.userId)} />
+        <AvailabilityEditor initial={await getAvailability(actor.userId)} locked={locked} />
       </div>
     </div>
   );

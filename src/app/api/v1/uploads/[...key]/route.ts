@@ -1,6 +1,6 @@
 import { requireActor } from "@/features/auth/session";
 import { can } from "@/features/admin/permissions";
-import { putObject, verifyUploadToken } from "@/lib/storage";
+import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_BYTES, putObject, verifyUploadToken } from "@/lib/storage";
 import { assertSameOrigin, fail, handleRouteError } from "@/lib/api";
 import { getPrisma } from "@/lib/db";
 
@@ -61,6 +61,14 @@ export async function PUT(request: Request, { params }: Params) {
       return fail(422, "VALIDATION", "The file is empty.");
     }
 
+    // Re-checked here, not just when the ticket was issued.
+    if (!ALLOWED_UPLOAD_TYPES.includes(contentType)) {
+      return fail(422, "VALIDATION", "Upload a JPEG, PNG, WebP or PDF file.");
+    }
+    if (declaredSize > MAX_UPLOAD_BYTES) {
+      return fail(413, "VALIDATION", "Files must be 5 MB or smaller.");
+    }
+
     verifyUploadToken({ key, contentType, sizeBytes: declaredSize, token });
 
     if (key.startsWith("photos/")) {
@@ -86,6 +94,9 @@ export async function PUT(request: Request, { params }: Params) {
     const body = new Uint8Array(await request.arrayBuffer());
     if (body.byteLength !== declaredSize) {
       return fail(422, "VALIDATION", "The upload did not match its declared size.");
+    }
+    if (body.byteLength > MAX_UPLOAD_BYTES) {
+      return fail(413, "VALIDATION", "Files must be 5 MB or smaller.");
     }
 
     await putObject(key, body);

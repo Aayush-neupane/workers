@@ -1,6 +1,12 @@
 import "server-only";
+import { brand } from "@/config/brand";
 import { formatSlotRange } from "@/lib/time";
+import { getPrisma } from "@/lib/db";
+import { createLogger } from "@/lib/logger";
 import { notifyUser } from "@/features/notifications/notifications";
+import { attemptOutbox, enqueueOutbox } from "@/features/notifications/outbox";
+
+const logger = createLogger();
 
 /**
  * Booking events fan out to the inbox, push and the durable SMS outbox.
@@ -115,4 +121,45 @@ export async function smsEscalated(input: {
       body: `Sajilo DMK: we are still finding a pro for ${input.bookingNo}. Our team is on it and will call you if it takes longer.`,
     },
   });
+}
+
+/**
+ * The office path for anything a pro never picked up (or got stuck): every
+ * admin gets an inbox note and the support phone gets one SMS via the outbox.
+ * Best-effort; dispatch and sweeps must never fail because the office ping did.
+ */
+export async function notifyOffice(input: {
+  bookingId: string;
+  bookingNo: string;
+  title: string;
+  body: string;
+}): Promise<void> {
+  try {
+    const admins = await getPrisma().user.findMany({
+      where: { isActive: true, roles: { some: { role: { in: ["ADMIN", "SUPERADMIN"] } } } },
+      select: { id: true },
+    });
+    await Promise.all(
+      admins.map((admin) =>
+        notifyUser({
+          userId: admin.id,
+          type: "office_dispatch",
+          title: input.title,
+          body: `${input.body} (${input.bookingNo})`,
+          href: `/admin/bookings/${input.bookingId}`,
+          bookingId: input.bookingId,
+        }),
+      ),
+    );
+    const id = await enqueueOutbox({
+      channel: "SMS",
+      recipient: brand.supportPhone,
+      body: `Sajilo DMK office: ${input.bookingNo}: ${input.body}`,
+      type: "office_dispatch",
+      dedupeKey: `office_dispatch:${input.bookingId}:${input.title}`,
+    });
+    await attemptOutbox(id);
+  } catch (error) {
+    logger.warn("notify.office_failed", { bookingId: input.bookingId, error });
+  }
 }
