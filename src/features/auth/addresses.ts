@@ -69,7 +69,7 @@ export async function createAddress(userId: string, input: AddressInput): Promis
   const created = await prisma.$transaction(async (tx) => {
     // Serialize creates per user so the cap and default switch hold under
     // concurrent requests.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${"addr:" + userId}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"addr:" + userId}))`;
     const count = await tx.address.count({ where: { userId } });
     if (count >= MAX_ADDRESSES_PER_USER) {
       throw new AppError("VALIDATION", "You have reached the address limit for this account.", 422);

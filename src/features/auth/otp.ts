@@ -6,6 +6,7 @@ import { createLogger } from "@/lib/logger";
 import { LIMITS, limiter } from "@/lib/rate-limit";
 import { getSmsDriver, otpMessage } from "@/lib/sms";
 import { normalizePhone } from "@/features/auth/phone";
+import { resolveOtpIntent, type OtpIntent } from "@/features/auth/otp-intent";
 import { ipHashOf } from "@/features/auth/session";
 
 export { normalizePhone };
@@ -23,7 +24,10 @@ export type OtpRequestResult =
 
 export type OtpVerifyResult =
   | { ok: true; userId: string }
-  | { ok: false; code: "INVALID_CODE" | "RATE_LIMITED" };
+  | {
+      ok: false;
+      code: "INVALID_CODE" | "RATE_LIMITED" | "ACCOUNT_EXISTS" | "ACCOUNT_NOT_FOUND";
+    };
 
 function hourAgo(now: Date): Date {
   return new Date(now.getTime() - 60 * 60_000);
@@ -67,7 +71,7 @@ export async function requestOtp(input: {
   const code = generateOtpCode();
 
   const created = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${"otp:" + phone + ":" + purpose}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"otp:" + phone + ":" + purpose}))`;
 
     const [lastHour, lastDay] = await Promise.all([
       tx.otpCode.count({ where: { phone, createdAt: { gte: hourAgo(now) } } }),
@@ -123,6 +127,7 @@ export async function verifyOtp(input: {
   phone: string;
   code: string;
   purpose?: OtpPurpose;
+  intent?: OtpIntent;
   userId?: string | null;
   ip?: string | null;
 }): Promise<OtpVerifyResult> {
@@ -182,6 +187,18 @@ export async function verifyOtp(input: {
     data: { consumedAt: now, attempts: { increment: 1 } },
   });
   if (claimed.count !== 1) return { ok: false, code: "INVALID_CODE" };
+
+  // Explicit Log in / Sign up modes: phone ownership is already proven by
+  // the claimed code, so naming the outcome cannot be used to enumerate
+  // accounts. The consumed code is gone either way — the client switches
+  // mode and requests a fresh one.
+  const existedBefore = await prisma.user.findUnique({
+    where: { phone: input.phone },
+    select: { id: true },
+  });
+  const gate = resolveOtpIntent(Boolean(existedBefore), input.intent);
+  if (gate === "account_exists") return { ok: false, code: "ACCOUNT_EXISTS" };
+  if (gate === "account_not_found") return { ok: false, code: "ACCOUNT_NOT_FOUND" };
 
   const user = await prisma.user.upsert({
     where: { phone: input.phone },

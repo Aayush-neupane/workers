@@ -23,6 +23,9 @@ export const otpVerifySchema = z.object({
   code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code."),
   // Optional for backwards compatibility: omitted means LOGIN, as before.
   purpose: z.enum(["LOGIN", "WORKER_INVITE", "PHONE_CHANGE"]).optional(),
+  // Explicit Log in / Sign up mode from the entry screen. Omitted = auto
+  // (create the account on first code, sign in afterwards).
+  intent: z.enum(["login", "signup"]).optional(),
   channel: z.enum(["web", "mobile"]).default("web"),
 });
 

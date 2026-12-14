@@ -8,13 +8,16 @@ export interface SmsDriver {
 }
 
 /**
- * Development/staging driver. This never runs in production, and the body
- * (which carries the OTP) is never logged — event, masked recipient and
- * length only.
+ * Local/staging driver. This never runs in production. The body (which
+ * carries the OTP) is written only for NODE_ENV=development — the local
+ * terminal of the developer running the server; in every other non-prod
+ * environment only event, masked recipient and length are logged, because
+ * staging logs may be shipped/retained.
  */
 export class ConsoleSmsDriver implements SmsDriver {
   async send(message: SmsMessage): Promise<void> {
-    if (getEnv().NODE_ENV === "production") {
+    const env = getEnv();
+    if (env.NODE_ENV === "production") {
       throw new AppError(
         "INTERNAL",
         "Console SMS driver must not run in production (set SMS_DRIVER=sparrow with SPARROW_TOKEN/SPARROW_SENDER_ID).",
@@ -23,7 +26,13 @@ export class ConsoleSmsDriver implements SmsDriver {
     }
     const masked = `${message.to.slice(0, 3)}****${message.to.slice(-2)}`;
     process.stdout.write(
-      `${JSON.stringify({ level: "info", event: "sms.console", to: masked, length: message.body.length })}\n`,
+      `${JSON.stringify({
+        level: "info",
+        event: "sms.console",
+        to: masked,
+        length: message.body.length,
+        ...(env.NODE_ENV === "development" ? { body: message.body } : {}),
+      })}\n`,
     );
   }
 }

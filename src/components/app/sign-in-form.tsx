@@ -19,6 +19,7 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
   const codeId = useId();
 
   const [step, setStep] = useState<Step>("phone");
+  const [mode, setMode] = useState<"signup" | "login">("signup");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [mfaCode, setMfaCode] = useState("");
@@ -75,11 +76,26 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
     }>("/api/v1/auth/otp/verify", {
       phone,
       code,
+      intent: mode,
       channel: "web",
     });
 
     if (!result.ok) {
       setBusy(false);
+      if (result.code === "ACCOUNT_EXISTS") {
+        setMode("login");
+        setStep("phone");
+        setCode("");
+        setNotice(t.auth.accountExists);
+        return;
+      }
+      if (result.code === "ACCOUNT_NOT_FOUND") {
+        setMode("signup");
+        setStep("phone");
+        setCode("");
+        setNotice(t.auth.accountNotFound);
+        return;
+      }
       setError(result.message);
       if (result.fieldErrors) setFieldErrors(result.fieldErrors);
       return;
@@ -143,6 +159,42 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
             void requestCode();
           }}
         >
+          <div className="flex gap-2">
+            <button
+              type="button"
+              aria-pressed={mode === "signup"}
+              onClick={() => {
+                setMode("signup");
+                setError(null);
+                setNotice(null);
+              }}
+              className={
+                mode === "signup"
+                  ? "min-h-11 flex-1 rounded-control bg-brand-700 px-4 text-body font-medium text-white"
+                  : "min-h-11 flex-1 rounded-control border border-control-line px-4 text-body font-medium text-ink"
+              }
+            >
+              {t.auth.tabSignup}
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "login"}
+              onClick={() => {
+                setMode("login");
+                setError(null);
+                setNotice(null);
+              }}
+              className={
+                mode === "login"
+                  ? "min-h-11 flex-1 rounded-control bg-brand-700 px-4 text-body font-medium text-white"
+                  : "min-h-11 flex-1 rounded-control border border-control-line px-4 text-body font-medium text-ink"
+              }
+            >
+              {t.auth.tabLogin}
+            </button>
+          </div>
+          {mode === "login" ? <p className="text-body-sm text-ink-2">{t.auth.loginIntro}</p> : null}
+
           <div className="flex flex-col gap-2">
             <label htmlFor={phoneId} className="text-body-sm font-medium text-ink">
               {t.auth.phoneLabel}

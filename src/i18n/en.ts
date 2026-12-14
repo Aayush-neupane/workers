@@ -1474,9 +1474,14 @@ export const en = {
   },
   auth: {
     location: "Damak · Jhapa",
-    signInTitle: "Sign up with your mobile number",
+    signInTitle: "Continue with your mobile number",
     signInIntro:
-      "Enter your number and we'll text you a code. Returning? The same code signs you in — your bookings follow your number.",
+      "Enter your number and we'll text you a code. New here? The same code creates your account.",
+    tabSignup: "Sign up",
+    tabLogin: "Log in",
+    loginIntro: "Enter the number you signed up with — we'll text you a code to log in.",
+    accountExists: "This number already has an account. Switch to Log in — we'll text you a fresh code.",
+    accountNotFound: "No account found for this number. Switch to Sign up — we'll text you a fresh code.",
     mfaTitle: "One more step",
     mfaIntro: "Enter the 6-digit code from your authenticator app to finish signing in.",
     phoneLabel: "Mobile number",

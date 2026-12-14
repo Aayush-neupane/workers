@@ -36,9 +36,23 @@ export async function POST(request: Request) {
     }
 
     const ip = clientIp(request);
-    const result = await verifyOtp({ phone, code: parsed.data.code, purpose: parsed.data.purpose, ip });
+    const result = await verifyOtp({
+      phone,
+      code: parsed.data.code,
+      purpose: parsed.data.purpose,
+      intent: parsed.data.intent,
+      ip,
+    });
 
     if (!result.ok) {
+      // The code was proven correct, so the Log in / Sign up outcome is safe
+      // to name (the client switches mode and requests a fresh code).
+      if (result.code === "ACCOUNT_EXISTS") {
+        return fail(409, "ACCOUNT_EXISTS", "This number already has an account. Log in instead.");
+      }
+      if (result.code === "ACCOUNT_NOT_FOUND") {
+        return fail(409, "ACCOUNT_NOT_FOUND", "No account found for this number. Sign up instead.");
+      }
       // Uniform invalid-code answer: missing, expired, exhausted and wrong
       // codes are indistinguishable to the caller.
       if (result.code === "RATE_LIMITED") {
