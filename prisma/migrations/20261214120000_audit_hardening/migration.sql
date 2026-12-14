@@ -178,12 +178,12 @@ ALTER TABLE "reward_ledger" ADD CONSTRAINT "reward_ledger_points_sign_check" CHE
 
 -- 6. Partial unique indexes + swapped uniques ----------------------------------
 CREATE UNIQUE INDEX "payments_paid_booking_unique" ON "payments"("bookingId") WHERE "status" = 'PAID';
-CREATE UNIQUE INDEX "booking_offers_accepted_booking_unique" ON "booking_offers"("bookingId") WHERE "status"::text = 'ACCEPTED';
-CREATE UNIQUE INDEX "quote_proposals_accepted_request_unique" ON "quote_proposals"("quoteRequestId") WHERE "status"::text = 'ACCEPTED';
-CREATE UNIQUE INDEX "reschedule_requests_pending_booking_unique" ON "reschedule_requests"("bookingId") WHERE "status"::text = 'PENDING';
+CREATE UNIQUE INDEX "booking_offers_accepted_booking_unique" ON "booking_offers"("bookingId") WHERE "status" = 'ACCEPTED';
+CREATE UNIQUE INDEX "quote_proposals_accepted_request_unique" ON "quote_proposals"("quoteRequestId") WHERE "status" = 'ACCEPTED';
+CREATE UNIQUE INDEX "reschedule_requests_pending_booking_unique" ON "reschedule_requests"("bookingId") WHERE "status" = 'PENDING';
 CREATE UNIQUE INDEX "addresses_one_default_per_user" ON "addresses"("userId") WHERE "isDefault" = true;
-CREATE UNIQUE INDEX "booking_series_one_active" ON "booking_series"("customerId", "serviceId", "addressId", "weekday", "startMinute", "intervalWeeks") WHERE "status"::text = 'ACTIVE';
-CREATE UNIQUE INDEX "company_invoices_one_open_period" ON "company_invoices"("companyId", "periodStart", "periodEnd") WHERE "status"::text <> 'VOID';
+CREATE UNIQUE INDEX "booking_series_one_active" ON "booking_series"("customerId", "serviceId", "addressId", "weekday", "startMinute", "intervalWeeks") WHERE "status" = 'ACTIVE';
+CREATE UNIQUE INDEX "company_invoices_one_open_period" ON "company_invoices"("companyId", "periodStart", "periodEnd") WHERE "status" <> 'VOID';
 CREATE UNIQUE INDEX "analytics_daily_day_name_global" ON "analytics_daily"("day", "name") WHERE "serviceId" IS NULL;
 CREATE UNIQUE INDEX "notifications_review_request_unique" ON "notifications"("userId", "bookingId", "type") WHERE "type" = 'review_request';
 
@@ -310,13 +310,15 @@ ALTER TABLE "quote_proposals" ADD CONSTRAINT "quote_proposals_approvedByUserId_f
 ALTER TABLE "reward_ledger" ADD CONSTRAINT "reward_ledger_refBookingId_fkey" FOREIGN KEY ("refBookingId") REFERENCES "bookings"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "analytics_daily" ADD CONSTRAINT "analytics_daily_serviceId_fkey" FOREIGN KEY ("serviceId") REFERENCES "services"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- 10. Worker double-booking exclusion --------------------------------------------
--- Blocking statuses mirror BLOCKING_STATUSES in src/features/booking/dispatch.ts.
-CREATE EXTENSION IF NOT EXISTS btree_gist;
-ALTER TABLE "bookings" ADD CONSTRAINT "bookings_no_worker_overlap" EXCLUDE USING gist (
-  "workerId" WITH =,
-  tstzrange("slotStart", "slotEnd", '[)') WITH &&
-) WHERE ("status" IN ('CONFIRMED', 'EN_ROUTE', 'IN_PROGRESS'));
+-- 10. Worker double-booking --------------------------------------------
+-- NOTE: an EXCLUDE constraint over tstzrange(slotStart, slotEnd) is not
+-- possible here — tstzrange(timestamptz, timestamptz) is STABLE (its
+-- volatility class), and exclusion/index expressions must be IMMUTABLE.
+-- The race is instead closed in the app: acceptOffer/assignWorker lock the
+-- worker_profiles row, then re-run overlap + daily-cap checks under the
+-- lock (src/features/booking/dispatch.ts). If a future column stores slot
+-- bounds as epoch integers or timestamp-without-tz, revisit an EXCLUDE.
+-- Blocking statuses mirror BLOCKING_STATUSES in dispatch.ts for reference.
 
 -- 11. Append-only triggers ---------------------------------------------------------
 CREATE OR REPLACE FUNCTION raise_append_only() RETURNS trigger AS $$

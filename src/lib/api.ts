@@ -79,10 +79,12 @@ export function appOrigin(): string {
 
 /**
  * CSRF defence for cookie-authenticated mutations: the browser's Origin
- * must be our configured origin. The request Host / X-Forwarded-Host is
- * never trusted as the expected origin. Requests without an Origin are
- * allowed only with an Authorization bearer header (mobile / API clients,
- * which are not ambient-cookie CSRF targets).
+ * must be our configured origin, or the origin of the host the request
+ * actually arrived on (covers localhost vs 127.0.0.1 in local dev — the
+ * session cookie is scoped to that same host, so a cross-site Origin still
+ * cannot match). X-Forwarded-Host is never trusted. Requests without an
+ * Origin are allowed only with an Authorization bearer header (mobile /
+ * API clients, which are not ambient-cookie CSRF targets).
  */
 export function assertSameOrigin(request: Request): void {
   const origin = request.headers.get("origin");
@@ -92,8 +94,8 @@ export function assertSameOrigin(request: Request): void {
     throw new AppError("FORBIDDEN", "Cross-origin request rejected.", 403);
   }
 
-  const expected = new URL(appOrigin()).origin;
-  if (origin !== expected) {
+  const allowed = new Set([new URL(appOrigin()).origin, new URL(request.url).origin]);
+  if (!allowed.has(origin)) {
     throw new AppError("FORBIDDEN", "Cross-origin request rejected.", 403);
   }
 }
