@@ -54,14 +54,16 @@ export function AdminShell({
         </div>
         <nav aria-label={t.admin.shellLabel} className="flex-1 overflow-y-auto p-3">
           <div className="flex flex-col gap-4">
-            {GROUP_ORDER.map((group) => {
+            {GROUP_ORDER.map((group, groupIndex) => {
               const groupItems = items.filter((item) => item.group === group);
               if (groupItems.length === 0) return null;
               // A group with one item would repeat its own label (e.g. the
               // Catalog heading above the Catalog link), so show it bare.
+              // Multi-item groups get a hairline above them: the 12px muted
+              // heading alone sits too close to the 14px item text.
               const showHeading = groupItems.length > 1;
               return (
-                <div key={group}>
+                <div key={group} className={groupIndex > 0 ? "border-t border-line pt-3" : undefined}>
                   {showHeading ? (
                     <p className="mono-label px-3 pb-1 text-muted">{t.admin.navGroups[group]}</p>
                   ) : null}
