@@ -49,7 +49,7 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   DATABASE_URL_DIRECT: z.string().min(1).optional(),
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
-  SMS_DRIVER: z.enum(["console", "sparrow"]).default("console"),
+  SMS_DRIVER: z.enum(["console", "sparrow", "whatsapp"]).default("console"),
   SPARROW_TOKEN: z.string().optional(),
   SPARROW_SENDER_ID: z.string().optional(),
   EMAIL_DRIVER: z.enum(["console", "resend"]).default("console"),
@@ -69,6 +69,7 @@ const schema = z.object({
   WHATSAPP_API_VERSION: z.string().optional(),
   WHATSAPP_TEMPLATE_NAME: z.string().optional(),
   WHATSAPP_TEMPLATE_LANG: z.string().optional(),
+  WHATSAPP_OTP_TEMPLATE_NAME: z.string().optional(),
   WHATSAPP_APP_SECRET: z.string().min(16).optional(),
   WHATSAPP_VERIFY_TOKEN: z.string().min(8).optional(),
   NEXT_PUBLIC_SUPPORT_PHONE: z.string().optional(),
@@ -122,9 +123,22 @@ const schema = z.object({
 
   if (production) {
     if (value.SMS_DRIVER === "console") {
-      issue("SMS_DRIVER", "SMS_DRIVER must be sparrow in production (console logs OTP codes).");
-    } else if (isBlank(value.SPARROW_TOKEN) || isBlank(value.SPARROW_SENDER_ID)) {
+      issue("SMS_DRIVER", "SMS_DRIVER must be sparrow or whatsapp in production (console is local-only).");
+    } else if (
+      value.SMS_DRIVER === "sparrow" &&
+      (isBlank(value.SPARROW_TOKEN) || isBlank(value.SPARROW_SENDER_ID))
+    ) {
       issue("SPARROW_TOKEN", "SPARROW_TOKEN and SPARROW_SENDER_ID are required in production.");
+    } else if (
+      value.SMS_DRIVER === "whatsapp" &&
+      (isBlank(value.WHATSAPP_TOKEN) ||
+        isBlank(value.WHATSAPP_PHONE_NUMBER_ID) ||
+        isBlank(value.WHATSAPP_OTP_TEMPLATE_NAME))
+    ) {
+      issue(
+        "WHATSAPP_TOKEN",
+        "WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_OTP_TEMPLATE_NAME are required in production with SMS_DRIVER=whatsapp.",
+      );
     }
     if (value.EMAIL_DRIVER === "console") {
       issue("EMAIL_DRIVER", "EMAIL_DRIVER must be resend in production.");

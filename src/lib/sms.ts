@@ -1,5 +1,7 @@
 import { AppError } from "./errors";
 import { getEnv } from "./env";
+import { getWhatsAppDriver } from "./whatsapp";
+import { extractOtpCode } from "./whatsapp-rules";
 
 export type SmsMessage = { to: string; body: string };
 
@@ -96,8 +98,41 @@ export class SparrowSmsDriver implements SmsDriver {
   }
 }
 
+/**
+ * OTP via an approved WhatsApp authentication template whose single body
+ * parameter is the 6-digit code (extracted from the standard SMS text).
+ * Requires a Meta-approved template; provider failures surface as neutral
+ * OTP send failures to the caller.
+ */
+class WhatsAppSmsDriver implements SmsDriver {
+  async send(message: SmsMessage): Promise<void> {
+    const env = getEnv();
+    const templateName = env.WHATSAPP_OTP_TEMPLATE_NAME?.trim();
+    if (!templateName) {
+      throw new AppError(
+        "INTERNAL",
+        "SMS_DRIVER=whatsapp needs WHATSAPP_OTP_TEMPLATE_NAME.",
+        503,
+      );
+    }
+    const code = extractOtpCode(message.body);
+    if (!code) {
+      throw new AppError("INTERNAL", "OTP code not found in message body.", 503);
+    }
+    await getWhatsAppDriver().send({
+      to: message.to,
+      body: code,
+      templateName,
+      templateLang: env.WHATSAPP_TEMPLATE_LANG?.trim() || "en",
+    });
+  }
+}
+
 export function getSmsDriver(): SmsDriver {
   const env = getEnv();
+  if (env.SMS_DRIVER === "whatsapp") {
+    return new WhatsAppSmsDriver();
+  }
   if (env.SMS_DRIVER === "sparrow") {
     if (!env.SPARROW_TOKEN || !env.SPARROW_SENDER_ID) {
       throw new AppError(

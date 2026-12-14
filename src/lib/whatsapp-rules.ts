@@ -9,6 +9,11 @@ export function toWhatsAppPhone(phone: string): string {
   return digits;
 }
 
+/** First standalone 6-digit group in a message body (the OTP SMS text). */
+export function extractOtpCode(body: string): string | null {
+  return body.match(/(?<!\d)\d{6}(?!\d)/)?.[0] ?? null;
+}
+
 export type WhatsAppMessage = {
   to: string;
   body: string;
