@@ -23,9 +23,6 @@ export const TERMINAL_STATUSES: BookingStatus[] = [
 
 /** Allowed edges. Anything absent is rejected. */
 const TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
-  // Nothing writes REQUESTED (bookings start at AWAITING_WORKER); the key
-  // only satisfies the Record type for the legacy enum value.
-  REQUESTED: ["AWAITING_WORKER", "CANCELLED", "EXPIRED"],
   AWAITING_WORKER: ["CONFIRMED", "CANCELLED", "EXPIRED"],
   CONFIRMED: ["EN_ROUTE", "CANCELLED", "NO_SHOW"],
   EN_ROUTE: ["IN_PROGRESS", "CANCELLED", "NO_SHOW"],
@@ -72,7 +69,6 @@ export function customerMayCancel(status: BookingStatus): boolean {
 
 /** Human copy key for a status, kept in the i18n dictionary. */
 export const STATUS_LABEL_KEYS: Record<BookingStatus, string> = {
-  REQUESTED: "requested",
   AWAITING_WORKER: "awaitingWorker",
   CONFIRMED: "confirmed",
   EN_ROUTE: "enRoute",

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AdminForbidden } from "@/components/admin/admin-forbidden";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { SettlementCard } from "@/components/admin/settlement-card";
+import { AdjustmentCard } from "@/components/admin/adjustment-card";
 import { PayoutCard } from "@/components/admin/payout-card";
 import { Table, Td, Th } from "@/components/admin/table";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +63,7 @@ export default async function AdminFinancePage() {
                   name={payout.name}
                   netPaisa={payout.netPaisa}
                   rows={payout.rows}
+                  lines={payout.lines}
                 />
               ))}
             </div>
@@ -347,6 +349,14 @@ export default async function AdminFinancePage() {
           </>
         )}
       </section>
+      {canSettle ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display text-title text-ink">{t.admin.adjustmentTitle}</h2>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <AdjustmentCard />
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

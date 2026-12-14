@@ -78,6 +78,8 @@ export type WorkerPayout = {
   netPaisa: number;
   rows: number;
   oldestAt: string | null;
+  /** Open rows for the partial-payout picker (oldest first). */
+  lines: { ledgerId: string; bookingNo: string; netPaisa: number }[];
 };
 
 /** Monthly company jobs: the platform collected from the office and owes the pro net. */
@@ -118,6 +120,7 @@ export async function listMonthlyPayouts(): Promise<WorkerPayout[]> {
     if (current) {
       current.netPaisa += net;
       current.rows += 1;
+      current.lines.push({ ledgerId: row.id, bookingNo: row.bookingId, netPaisa: net });
       if (!current.oldestAt || row.createdAt.toISOString() < current.oldestAt) {
         current.oldestAt = row.createdAt.toISOString();
       }
@@ -128,17 +131,28 @@ export async function listMonthlyPayouts(): Promise<WorkerPayout[]> {
         netPaisa: net,
         rows: 1,
         oldestAt: row.createdAt.toISOString(),
+        lines: [{ ledgerId: row.id, bookingNo: row.bookingId, netPaisa: net }],
       });
     }
   }
 
-  const workers = await prisma.workerProfile.findMany({
-    where: { id: { in: [...payouts.keys()] } },
-    select: { id: true, displayName: true },
-  });
+  const [workers, bookings] = await Promise.all([
+    prisma.workerProfile.findMany({
+      where: { id: { in: [...payouts.keys()] } },
+      select: { id: true, displayName: true },
+    }),
+    prisma.booking.findMany({
+      where: { id: { in: open.map((row) => row.bookingId) } },
+      select: { id: true, bookingNo: true },
+    }),
+  ]);
   const names = new Map(workers.map((worker) => [worker.id, worker.displayName]));
+  const numbers = new Map(bookings.map((booking) => [booking.id, booking.bookingNo]));
   for (const [id, payout] of payouts) {
     payout.name = names.get(id) ?? "Unknown pro";
+    for (const line of payout.lines) {
+      line.bookingNo = numbers.get(line.bookingNo) ?? line.bookingNo;
+    }
   }
 
   return [...payouts.values()].sort((left, right) => right.netPaisa - left.netPaisa);

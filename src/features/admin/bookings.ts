@@ -11,7 +11,6 @@ import { openCommissionPaisa } from "./finance";
 import { assertTransition } from "@/features/booking/state";
 
 export const BOOKING_STATUSES: BookingStatus[] = [
-  "REQUESTED",
   "AWAITING_WORKER",
   "CONFIRMED",
   "EN_ROUTE",

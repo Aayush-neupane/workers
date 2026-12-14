@@ -57,7 +57,6 @@ export async function askAssistant(input: {
           workerId: profile.id,
           status: {
             in: [
-              "REQUESTED",
               "AWAITING_WORKER",
               "CONFIRMED",
               "EN_ROUTE",

@@ -18,7 +18,6 @@ export type AssistantContext = {
 export type AssistantAnswer = { reply: string; links: AssistantLink[] };
 
 const STATUS: Record<string, string> = {
-  REQUESTED: "requested",
   AWAITING_WORKER: "finding your pro",
   CONFIRMED: "confirmed",
   EN_ROUTE: "pro on the way",

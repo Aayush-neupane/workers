@@ -101,6 +101,13 @@ export const payoutSchema = z.object({
   ledgerIds: z.array(z.string().uuid()).min(1).max(500).optional(),
 });
 
+/** Structured manual ledger correction for cases the refund flow blocks. */
+export const adjustmentSchema = z.object({
+  bookingId: z.string().uuid(),
+  amountPaisa: z.number().int().refine((value) => value !== 0, "Give a non-zero amount."),
+  reason: z.string().trim().min(5, "Give a reason.").max(200),
+});
+
 export const categoryCreateSchema = z.object({
   slug,
   name: z.string().trim().min(2).max(60),

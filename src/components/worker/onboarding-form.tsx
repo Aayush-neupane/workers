@@ -210,7 +210,12 @@ export function OnboardingForm({ profile }: { profile: WorkerOnboardingView }) {
           ) : (
             profile.documents.map((doc) => (
               <li key={doc.id} className="flex items-center justify-between gap-3 text-body-sm">
-                <span className="text-ink">{t.worker.documentLabels[doc.kind]}</span>
+                <span className="flex items-center gap-2 text-ink">
+                  {t.worker.documentLabels[doc.kind]}
+                  <Badge tone={doc.status === "VERIFIED" ? "success" : doc.status === "REJECTED" ? "accent" : "neutral"}>
+                    {doc.status}
+                  </Badge>
+                </span>
                 {doc.url ? (
                   <a href={doc.url} target="_blank" rel="noreferrer" className="min-h-11 text-ink-2 underline underline-offset-4">
                     {t.worker.openDocument}

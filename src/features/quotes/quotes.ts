@@ -503,7 +503,6 @@ export async function decideQuoteProposal(input: {
 }
 
 const BUSY_STATUSES = [
-  "REQUESTED",
   "AWAITING_WORKER",
   "CONFIRMED",
   "EN_ROUTE",

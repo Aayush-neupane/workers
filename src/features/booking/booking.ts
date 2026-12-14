@@ -37,6 +37,7 @@ import {
   awardBookingCompletion,
   redeemRewardsAtCheckout,
   returnRedeemedPoints,
+  reverseEarnBonus,
   rewardReferralOnFirstCompletion,
 } from "@/features/rewards/rewards";
 
@@ -693,6 +694,12 @@ export async function cancelBooking(input: {
       },
     });
     await returnRedeemedPoints(tx, {
+      userId: booking.customerId,
+      bookingId: booking.id,
+    });
+    // EARN/BONUS only posts on completion, so this is a defensive no-op
+    // unless a completed booking is later voided.
+    await reverseEarnBonus(tx, {
       userId: booking.customerId,
       bookingId: booking.id,
     });

@@ -269,7 +269,6 @@ enum CompanyInvoiceStatus {
 }
 
 enum BookingStatus {
-  REQUESTED
   AWAITING_WORKER
   CONFIRMED
   EN_ROUTE
@@ -545,7 +544,7 @@ model Booking {
   city               String                 @default("damak")
   slotStart          DateTime
   slotEnd            DateTime
-  status             BookingStatus          @default(REQUESTED)
+  status             BookingStatus          @default(AWAITING_WORKER)
   estimatePaisa      Int
   finalPaisa         Int?
   discountPaisa      Int                    @default(0)

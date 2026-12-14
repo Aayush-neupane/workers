@@ -908,7 +908,6 @@ export const en = {
     forbiddenTitle: "Office only",
     forbiddenBody: "Sign in with an office account to open this page.",
     status: {
-      REQUESTED: "Requested",
       AWAITING_WORKER: "Unassigned",
       CONFIRMED: "Confirmed",
       EN_ROUTE: "En route",
@@ -1099,6 +1098,8 @@ export const en = {
     settleNote: "Note (audited)",
     settleAction: "Record settlement",
     settleDone: "Settlement recorded.",
+    adjustmentTitle: "Manual adjustment",
+    adjustmentIntro: "Only for blocked cases (e.g. commission already settled). Negative lowers commission, positive raises it. Audited; cannot be undone.",
     ledgerTitle: "Commission ledger",
     ledgerEmpty: "No commission rows yet.",
     settlementsTitle: "Recent settlements",

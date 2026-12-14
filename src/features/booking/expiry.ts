@@ -2,7 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
 import { notifyUser } from "@/features/notifications/notifications";
-import { returnRedeemedPoints } from "@/features/rewards/rewards";
+import { returnRedeemedPoints, reverseEarnBonus } from "@/features/rewards/rewards";
 import { cancelReminders } from "./reminders";
 import { cancelSlaAlarm } from "./sla";
 import { shouldExpireBooking } from "./expiry-rules";
@@ -119,6 +119,10 @@ export async function expireStaleBookings(now = new Date()): Promise<{ expired: 
           },
         });
         await returnRedeemedPoints(tx, {
+          userId: fresh.customerId,
+          bookingId: candidate.id,
+        });
+        await reverseEarnBonus(tx, {
           userId: fresh.customerId,
           bookingId: candidate.id,
         });
