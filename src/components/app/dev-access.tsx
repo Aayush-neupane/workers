@@ -32,13 +32,15 @@ export async function DevAccess() {
       <p className="mt-2 text-body-sm text-ink-2">{t.dev.quickBody}</p>
       <div className="mt-4 grid grid-cols-3 gap-2">
         {DEV_PERSONA_ORDER.map((key) => (
-          <a
-            key={key}
-            href={`/dev/login?as=${key}`}
-            className="press flex min-h-12 items-center justify-center rounded-control border border-control-line bg-surface px-2 text-body-sm font-medium text-ink transition-colors duration-[var(--motion-fast)] hover:border-ink"
-          >
-            {DEV_PERSONAS[key].label}
-          </a>
+          <form key={key} method="POST" action="/dev/login">
+            <input type="hidden" name="as" value={key} />
+            <button
+              type="submit"
+              className="press flex min-h-12 w-full items-center justify-center rounded-control border border-control-line bg-surface px-2 text-body-sm font-medium text-ink transition-colors duration-[var(--motion-fast)] hover:border-ink"
+            >
+              {DEV_PERSONAS[key].label}
+            </button>
+          </form>
         ))}
       </div>
       <a

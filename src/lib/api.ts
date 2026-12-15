@@ -94,7 +94,20 @@ export function assertSameOrigin(request: Request): void {
     throw new AppError("FORBIDDEN", "Cross-origin request rejected.", 403);
   }
 
-  const allowed = new Set([new URL(appOrigin()).origin, new URL(request.url).origin]);
+  const requestUrl = new URL(request.url);
+  const allowed = new Set([new URL(appOrigin()).origin, requestUrl.origin]);
+  // Next can canonicalise request.url to APP_ORIGIN, so also accept a loopback
+  // Host header (localhost vs 127.0.0.1 in local dev). Never trust non-loopback.
+  const host = request.headers.get("host");
+  if (host) {
+    try {
+      const hostUrl = new URL(`${requestUrl.protocol}//${host}`);
+      const loopback = ["localhost", "127.0.0.1", "::1", "[::1]"];
+      if (loopback.includes(hostUrl.hostname)) allowed.add(hostUrl.origin);
+    } catch {
+      // Malformed Host header: ignore it.
+    }
+  }
   if (!allowed.has(origin)) {
     throw new AppError("FORBIDDEN", "Cross-origin request rejected.", 403);
   }
