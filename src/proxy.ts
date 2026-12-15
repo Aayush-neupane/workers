@@ -46,7 +46,9 @@ export function proxy(request: NextRequest) {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     "script-src-attr 'none'",
-    `style-src 'self' 'nonce-${nonce}' 'unsafe-inline'`,
+    // A nonce makes browsers ignore 'unsafe-inline' for style attributes,
+    // which React/Next inline styles and the dev indicator rely on.
+    "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "connect-src 'self'" + (isDev ? " ws:" : ""),
