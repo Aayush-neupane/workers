@@ -102,7 +102,7 @@ export function BottomTabBar({
               <Link
                 href={item.href as never}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-16 touch-manipulation flex-col items-center justify-center gap-0.5 px-1 text-caption leading-4 select-none ${
+                className={`flex min-h-16 w-full touch-manipulation flex-col items-center justify-center gap-0.5 px-1 text-caption leading-4 select-none ${
                   active ? "font-semibold text-ink" : "text-muted"
                 }`}
               >
