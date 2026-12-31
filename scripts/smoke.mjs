@@ -22,7 +22,7 @@ const checks = [
   { path: "/signin", expect: "Sign in" },
   { path: "/no-such-page", expect: "This page took the day off.", status: 404 },
   { path: "/services/no-such-service", expect: "This page took the day off.", status: 404 },
-  { path: "/api/health", expect: '"status":"ok"' },
+  { path: "/api/health", expect: '"ok":true' },
   { path: "/sitemap.xml", expect: "<urlset" },
   { path: "/robots.txt", expect: "Sitemap" },
   { path: "/manifest.webmanifest", expect: '"name"' },
@@ -52,7 +52,11 @@ for (const check of checks) {
     if (check.path === "/" && !headerProblem) {
       const csp = response.headers.get("content-security-policy");
       const nosniff = response.headers.get("x-content-type-options");
-      if (!csp || nosniff !== "nosniff") {
+      const nosniffValues = (nosniff ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (!csp || nosniffValues.length === 0 || nosniffValues.some((value) => value !== "nosniff")) {
         ok = false;
         headerProblem = ` security-headers csp=${csp ? "set" : "MISSING"} nosniff=${nosniff ?? "MISSING"}`;
       }

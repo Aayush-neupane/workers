@@ -29,6 +29,23 @@ export function signCheckoutParams(params: Record<string, string>, secret: strin
   return createHmac("sha256", secret).update(canonicalCheckoutParams(params)).digest("hex");
 }
 
+/** Verifies the signed checkout query params produced by HmacPaymentDriver. */
+export function verifyCheckoutParams(params: Record<string, string>, secret: string): void {
+  const signature = params.signature ?? "";
+  const rest: Record<string, string> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (key !== "signature") rest[key] = value;
+  }
+  if (!/^[0-9a-f]{64}$/i.test(signature)) {
+    throw new AppError("UNAUTHORIZED", "Invalid checkout signature.", 401);
+  }
+  const expected = Buffer.from(signCheckoutParams(rest, secret), "hex");
+  const received = Buffer.from(signature, "hex");
+  if (received.length !== expected.length || !timingSafeEqual(received, expected)) {
+    throw new AppError("UNAUTHORIZED", "Invalid checkout signature.", 401);
+  }
+}
+
 export function parsePaymentWebhook(rawBody: string): PaymentWebhookInput {
   let body: unknown;
   try {
