@@ -11,6 +11,7 @@ import { getPreferredProForService } from "@/features/favorites/favorites";
 import { listMemberships } from "@/features/admin/companies";
 import { getAdminSettings } from "@/features/admin/settings";
 import { getRewardBalance } from "@/features/rewards/rewards";
+import { getEnv } from "@/lib/env";
 import { dict } from "@/i18n/server";
 import { bookableDates, nepalDateKey, slotsForDate } from "@/lib/time";
 
@@ -104,6 +105,9 @@ export default async function BookPage({
             companies={await listMemberships(actor.userId)}
             rewardBalance={
               settings.featureFlags.rewards ? await getRewardBalance(actor.userId) : 0
+            }
+            onlinePayments={
+              settings.featureFlags.online_payments && getEnv().PAYMENT_DRIVER !== "disabled"
             }
           />
         ) : (

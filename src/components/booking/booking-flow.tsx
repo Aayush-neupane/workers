@@ -48,6 +48,7 @@ export function BookingFlow({
   rewardBalance,
   initialPro,
   companies,
+  onlinePayments = false,
 }: {
   service: ServiceProps;
   addresses: AddressView[];
@@ -57,6 +58,7 @@ export function BookingFlow({
   rewardBalance: number;
   initialPro?: { workerId: string; name: string; ratingAvg: number | null } | null;
   companies?: CompanyOption[];
+  onlinePayments?: boolean;
 }) {
   const t = useDict();
   const STEPS = [t.booking.stepService, t.booking.stepSchedule, t.booking.stepReview] as const;
@@ -77,6 +79,7 @@ export function BookingFlow({
   const [coupon, setCoupon] = useState("");
   const [useRewards, setUseRewards] = useState(false);
   const [wantsSameDay, setWantsSameDay] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "ESEWA" | "KHALTI">("CASH");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedResponse | null>(null);
@@ -153,6 +156,7 @@ export function BookingFlow({
       useRewards,
       couponCode: coupon.trim().toUpperCase(),
       requestedWorkerId: preferredWorkerId ?? "",
+      paymentMethod,
     });
     let key = idempotencyKey;
     if (idempotencyFingerprint.current !== fingerprint) {
@@ -172,7 +176,7 @@ export function BookingFlow({
           urgency: sameDay ? "SAME_DAY" : "STANDARD",
           companyId: companyId || undefined,
           customerNote: note.trim() || undefined,
-          paymentMethod: "CASH",
+          paymentMethod,
           useRewards,
           couponCode: coupon.trim() || undefined,
           requestedWorkerId: preferredWorkerId ?? undefined,
@@ -260,7 +264,13 @@ export function BookingFlow({
             <Badge>
               {t.service.duration} {formatDuration(service.durationMinutes)}
             </Badge>
-            <Badge tone="info">{t.booking.paymentCash}</Badge>
+            <Badge tone="info">
+              {paymentMethod === "ESEWA"
+                ? t.booking.paymentEsewa
+                : paymentMethod === "KHALTI"
+                  ? t.booking.paymentKhalti
+                  : t.booking.paymentCash}
+            </Badge>
           </div>
           <Link
             href={`/services/${service.slug}`}
@@ -434,8 +444,46 @@ export function BookingFlow({
               </div>
               <div className="flex items-start justify-between gap-4">
                 <dt className="text-body-sm text-ink-2">{t.booking.paymentLabel}</dt>
-                <dd className="text-right text-body-sm font-medium text-ink">{t.booking.paymentCash}</dd>
+                <dd className="text-right text-body-sm font-medium text-ink">
+                  {paymentMethod === "ESEWA"
+                    ? t.booking.paymentEsewa
+                    : paymentMethod === "KHALTI"
+                      ? t.booking.paymentKhalti
+                      : t.booking.paymentCash}
+                </dd>
               </div>
+              {onlinePayments ? (
+                <fieldset className="flex flex-col gap-2 border-t border-line pt-4">
+                  <legend className="text-body-sm font-medium text-ink">
+                    {t.booking.paymentLabel}
+                  </legend>
+                  {(
+                    [
+                      ["CASH", t.booking.paymentCash],
+                      ["ESEWA", t.booking.paymentEsewa],
+                      ["KHALTI", t.booking.paymentKhalti],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label
+                      key={value}
+                      className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-control border px-3 ${
+                        paymentMethod === value
+                          ? "border-brand-700 bg-surface"
+                          : "border-line bg-surface"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        className="size-5"
+                        checked={paymentMethod === value}
+                        onChange={() => setPaymentMethod(value)}
+                      />
+                      <span className="text-body-sm text-ink">{label}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              ) : null}
               {surchargePaisa > 0 ? (
                 <div className="flex items-start justify-between gap-4">
                   <dt className="text-body-sm text-ink-2">{t.booking.urgencySurcharge}</dt>

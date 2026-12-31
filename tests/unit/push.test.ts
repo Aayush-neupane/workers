@@ -99,9 +99,9 @@ test("VAPID authorization signs an ES256 JWT with raw key bytes", () => {
   });
 
   const match = /^vapid t=([^,]+), k=(.+)$/.exec(header);
-  assert.ok(match);
+  if (!match) throw new Error("missing vapid authorization header");
   assert.equal(match[2], publicKey);
-  const parts = match[1].split(".");
+  const parts = (match[1] ?? "").split(".");
   assert.equal(parts.length, 3);
   const h = parts[0] ?? "";
   const p = parts[1] ?? "";
