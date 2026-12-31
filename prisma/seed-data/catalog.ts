@@ -159,8 +159,8 @@ export const seedServices: SeedService[] = [
     description:
       "A plumber repairs one tap or mixer: replacing washers, O-rings or a cartridge from stock, resealing the joint and testing for leaks. If the body is cracked, the replacement part is quoted first.",
     descriptionNe: "प्लम्बरले एउटा धारा वा मिक्सर मर्मत गर्छ: स्टकबाट वासर, O-रिङ वा कार्ट्रिज बदलेर, जोर्नी सिल गरेर र चुहावट परीक्षण गरेर। बडी फुटेको भए, बदल्ने पार्ट पहिले कोट गरिन्छ।",
-    pricingModel: "FIXED",
-    basePricePaisa: 50000,
+    pricingModel: "CUSTOM_QUOTE",
+    basePricePaisa: 0,
     durationMinutes: 45,
     inclusions: ["One tap or mixer repaired", "Washers and O-rings", "Leak test"],
     exclusions: ["New tap or mixer", "Concealed pipe repair"],
