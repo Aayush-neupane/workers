@@ -3,25 +3,19 @@ import type { Role } from "@prisma/client";
 import { getEnv } from "@/lib/env";
 
 /**
- * Shortcut sign-in for the seeded accounts. `DEV_LOGIN=1` opens it only on a
- * loopback origin; `DEMO_LOGIN=1` opens it on a public origin for a demo
- * deployment. Both are refused when the runtime environment is production
- * (env.ts also rejects DEMO_LOGIN there). The runtime parsed env is used so a
- * production build started with NODE_ENV=development can run the demo.
+ * Local-only account switcher for the seeded accounts. It mints a real web
+ * session, so it is disabled unless `DEV_LOGIN=1` *and* `APP_ORIGIN` is a
+ * loopback origin: a deployment keeps its public origin, so a stray flag cannot
+ * open the switcher there. The page and route answer 404 while it is off.
  */
 export function devLoginEnabled(): boolean {
-  let env;
-  try {
-    env = getEnv();
-  } catch {
-    return false;
-  }
-  if (env.NODE_ENV === "production") return false;
-  if (env.DEMO_LOGIN === "1") return true;
-  if (env.DEV_LOGIN !== "1") return false;
+  // Hard gate independent of env parsing: never in production, even if a
+  // stray DEV_LOGIN=1 lands there.
+  if (process.env.NODE_ENV === "production") return false;
+  if (getEnv().DEV_LOGIN !== "1") return false;
 
   try {
-    const host = new URL(env.APP_ORIGIN).hostname;
+    const host = new URL(getEnv().APP_ORIGIN).hostname;
     return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
   } catch {
     return false;

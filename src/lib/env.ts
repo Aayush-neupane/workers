@@ -78,9 +78,6 @@ const schema = z.object({
   // default; the page and route answer 404 unless this is exactly "1", and it
   // must never be set on a deployment.
   DEV_LOGIN: z.enum(["0", "1"]).default("0"),
-  // Public-origin demo sign-in for the seeded accounts. Only honored when the
-  // runtime NODE_ENV is not production; production config rejects it.
-  DEMO_LOGIN: z.enum(["0", "1"]).default("0"),
 }).superRefine((value, ctx) => {
   const production = value.NODE_ENV === "production";
   const issue = (path: string, message: string) =>
@@ -105,10 +102,6 @@ const schema = z.object({
 
   if (production && value.DEV_LOGIN === "1") {
     issue("DEV_LOGIN", "DEV_LOGIN must not be enabled in production.");
-  }
-
-  if (production && value.DEMO_LOGIN === "1") {
-    issue("DEMO_LOGIN", "DEMO_LOGIN must not be enabled in production.");
   }
 
   if (value.PAYMENT_DRIVER === "hmac") {

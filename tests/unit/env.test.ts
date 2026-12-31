@@ -12,7 +12,7 @@ const MANAGED = [
   "NODE_ENV", "APP_ORIGIN", "DATABASE_URL", "DATABASE_URL_DIRECT", "AUTH_SECRET",
   "SMS_DRIVER", "SPARROW_TOKEN", "SPARROW_SENDER_ID", "EMAIL_DRIVER",
   "RESEND_API_KEY", "RESEND_FROM", "STORAGE_DRIVER", "PAYMENT_DRIVER",
-  "PAYMENT_WEBHOOK_SECRET", "PAYMENT_CHECKOUT_URL", "CRON_SECRET", "DEV_LOGIN", "DEMO_LOGIN",
+  "PAYMENT_WEBHOOK_SECRET", "PAYMENT_CHECKOUT_URL", "CRON_SECRET", "DEV_LOGIN",
 ] as const;
 
 let snapshot: NodeJS.ProcessEnv;
@@ -101,11 +101,5 @@ describe("environment contract", () => {
     validProduction();
     process.env.DEV_LOGIN = "1";
     assert.throws(() => getEnv(), /DEV_LOGIN/);
-  });
-
-  it("forbids DEMO_LOGIN in production", () => {
-    validProduction();
-    process.env.DEMO_LOGIN = "1";
-    assert.throws(() => getEnv(), /DEMO_LOGIN/);
   });
 });

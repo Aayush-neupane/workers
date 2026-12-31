@@ -1575,12 +1575,12 @@ export const en = {
   },
   dev: {
     title: "Dev sign-in",
-    body: "Shortcut buttons only. Each button mints a real session for a seeded account, so this page is off unless DEV_LOGIN=1 (loopback) or DEMO_LOGIN=1 (demo deployment). Never enable it on a real production site.",
+    body: "Local shortcuts only. Each button mints a real session for a seeded account, so this page is off unless DEV_LOGIN=1 and must never be enabled on a deployment.",
     missing: "That seeded account is not in this database. Run the seed first.",
     signIn: "Sign in as",
     backHome: "Back to the site",
     quickTitle: "Developer access",
-    quickBody: "Local and demo builds only. Skip the SMS code and open a seeded account.",
+    quickBody: "Local builds only. Skip the SMS code and open a seeded session.",
     quickLink: "All dev tools",
   },
   breadcrumb: {

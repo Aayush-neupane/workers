@@ -3,22 +3,15 @@ import {
   DEV_PERSONA_ORDER,
   devLoginEnabled,
 } from "@/features/auth/dev-bypass";
-import { getEnv } from "@/lib/env";
 import { dict } from "@/i18n/server";
 
 /**
- * Local/demo shortcut card. The route re-checks the same gate (loopback +
- * DEV_LOGIN, or demo-only DEMO_LOGIN), so the links are dead otherwise.
+ * Local-only shortcut card. The route re-checks DEV_LOGIN and a loopback
+ * APP_ORIGIN, so the links are dead on a deployment even if this renders.
  */
 export async function DevAccess() {
   const t = await dict();
   if (!devLoginEnabled()) return null;
-  let demo = false;
-  try {
-    demo = getEnv().DEMO_LOGIN === "1";
-  } catch {
-    demo = false;
-  }
 
   return (
     <section
@@ -33,7 +26,7 @@ export async function DevAccess() {
           </h2>
         </div>
         <span className="rounded-pill border border-line-strong bg-surface px-2.5 py-1 text-caption font-medium text-muted">
-          {demo ? "Demo only" : "Local only"}
+          Local only
         </span>
       </div>
       <p className="mt-2 text-body-sm text-ink-2">{t.dev.quickBody}</p>
