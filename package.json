@@ -21,6 +21,7 @@
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "node --experimental-strip-types prisma/seed.ts",
+    "db:bootstrap": "node --experimental-strip-types prisma/bootstrap.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
