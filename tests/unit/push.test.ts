@@ -3,10 +3,16 @@ import {
   createDecipheriv,
   createECDH,
   createHmac,
+  createPublicKey,
   randomBytes,
+  verify,
 } from "node:crypto";
 import test from "node:test";
-import { encryptPushPayload, isAllowedPushEndpoint } from "../../src/lib/push-crypto.ts";
+import {
+  encryptPushPayload,
+  isAllowedPushEndpoint,
+  vapidAuthorizationHeader,
+} from "../../src/lib/push-crypto.ts";
 
 function hmac(key: Buffer, data: Buffer): Buffer {
   return createHmac("sha256", key).update(data).digest();
@@ -75,4 +81,64 @@ test("every push uses a fresh salt and ephemeral key", () => {
   const second = encryptPushPayload("hello", keys);
   assert.notDeepEqual(first.subarray(0, 16), second.subarray(0, 16));
   assert.notDeepEqual(first.subarray(21, 86), second.subarray(21, 86));
+});
+
+test("VAPID authorization signs an ES256 JWT with raw key bytes", () => {
+  const ua = createECDH("prime256v1");
+  ua.generateKeys();
+  const pub = ua.getPublicKey();
+  const publicKey = pub.toString("base64url");
+  const privateKey = ua.getPrivateKey().toString("base64url");
+  const nowSeconds = 1_800_000_000;
+  const header = vapidAuthorizationHeader({
+    endpoint: "https://fcm.googleapis.com/wp/abc",
+    publicKey,
+    privateKey,
+    subject: "mailto:admin@example.test",
+    nowSeconds,
+  });
+
+  const match = /^vapid t=([^,]+), k=(.+)$/.exec(header);
+  assert.ok(match);
+  assert.equal(match[2], publicKey);
+  const parts = match[1].split(".");
+  assert.equal(parts.length, 3);
+  const h = parts[0] ?? "";
+  const p = parts[1] ?? "";
+  const s = parts[2] ?? "";
+  assert.ok(h && p && s);
+  assert.deepEqual(JSON.parse(Buffer.from(h, "base64url").toString()), { typ: "JWT", alg: "ES256" });
+  assert.deepEqual(JSON.parse(Buffer.from(p, "base64url").toString()), {
+    aud: "https://fcm.googleapis.com",
+    exp: nowSeconds + 12 * 60 * 60,
+    sub: "mailto:admin@example.test",
+  });
+  const key = createPublicKey({
+    key: {
+      kty: "EC",
+      crv: "P-256",
+      x: pub.subarray(1, 33).toString("base64url"),
+      y: pub.subarray(33, 65).toString("base64url"),
+    },
+    format: "jwk",
+  });
+  assert.equal(
+    verify("sha256", Buffer.from(`${h}.${p}`), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(s, "base64url")),
+    true,
+  );
+});
+
+test("VAPID rejects a key pair that does not match", () => {
+  const first = createECDH("prime256v1");
+  first.generateKeys();
+  const second = createECDH("prime256v1");
+  second.generateKeys();
+  assert.throws(() =>
+    vapidAuthorizationHeader({
+      endpoint: "https://fcm.googleapis.com/wp/abc",
+      publicKey: first.getPublicKey().toString("base64url"),
+      privateKey: second.getPrivateKey().toString("base64url"),
+      subject: "mailto:admin@example.test",
+    }),
+  );
 });

@@ -1,8 +1,11 @@
-import { createPrivateKey, sign } from "node:crypto";
 import { getEnv } from "@/lib/env";
 import { getPrisma } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
-import { encryptPushPayload, isAllowedPushEndpoint } from "@/lib/push-crypto";
+import {
+  encryptPushPayload,
+  isAllowedPushEndpoint,
+  vapidAuthorizationHeader,
+} from "@/lib/push-crypto";
 
 const logger = createLogger();
 
@@ -15,40 +18,15 @@ export type PushPayload = {
 
 
 
-function b64u(value: Buffer): string {
-  return value.toString("base64url");
-}
-
-function fromB64u(value: string): Buffer {
-  return Buffer.from(value, "base64url");
-}
-
 function vapidAuthorization(endpoint: string): string | null {
   const env = getEnv();
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) return null;
-
-  const header = b64u(Buffer.from(JSON.stringify({ typ: "JWT", alg: "ES256" })));
-  const payload = b64u(
-    Buffer.from(
-      JSON.stringify({
-        aud: new URL(endpoint).origin,
-        exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60,
-        sub: env.VAPID_SUBJECT,
-      }),
-    ),
-  );
-
-  const key = createPrivateKey({
-    key: fromB64u(env.VAPID_PRIVATE_KEY),
-    format: "der",
-    type: "pkcs8",
+  return vapidAuthorizationHeader({
+    endpoint,
+    publicKey: env.VAPID_PUBLIC_KEY,
+    privateKey: env.VAPID_PRIVATE_KEY,
+    subject: env.VAPID_SUBJECT,
   });
-  const signature = sign("sha256", Buffer.from(`${header}.${payload}`), {
-    key,
-    dsaEncoding: "ieee-p1363",
-  });
-
-  return `vapid t=${header}.${payload}.${b64u(signature)}, k=${env.VAPID_PUBLIC_KEY}`;
 }
 
 export function pushIsConfigured(): boolean {

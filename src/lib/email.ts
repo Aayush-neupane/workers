@@ -9,7 +9,9 @@ export interface EmailDriver {
 /** Dev/staging driver: logs only the event and a masked recipient. */
 export class ConsoleEmailDriver implements EmailDriver {
   async send(message: EmailMessage): Promise<void> {
-    if (process.env.NODE_ENV === "production") {
+    // Runtime env: a production build run with NODE_ENV=development (demo)
+    // still refuses to pretend it sent email from a real production process.
+    if (getEnv().NODE_ENV === "production") {
       throw new Error("Console email driver must not run in production");
     }
     const masked = `${message.to.slice(0, 2)}***@${message.to.split("@")[1] ?? ""}`;

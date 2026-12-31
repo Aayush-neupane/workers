@@ -1,4 +1,4 @@
-import { createCipheriv, createECDH, createHmac, randomBytes } from "node:crypto";
+import { createCipheriv, createECDH, createHmac, createPrivateKey, randomBytes, sign } from "node:crypto";
 
 const PUSH_HOSTS = [
   "fcm.googleapis.com",
@@ -80,4 +80,57 @@ export function encryptPushPayload(
   const idLength = Buffer.from([asPublic.length]);
 
   return Buffer.concat([salt, recordSize, idLength, asPublic, ciphertext]);
+}
+
+/** PKCS#8 wrapper for a raw P-256 private key (RFC 5915 inside RFC 5208). */
+const PKCS8_P256_PREFIX = Buffer.from(
+  "308187020100301306072a8648ce3d020106082a8648ce3d030107046d306b0201010420",
+  "hex",
+);
+const PKCS8_P256_PUBLIC_MARKER = Buffer.from("a144034200", "hex");
+
+/**
+ * RFC 8292 VAPID authorization header. Keys are the standard raw base64url
+ * forms: 65-byte uncompressed public point and 32-byte private scalar.
+ */
+export function vapidAuthorizationHeader(input: {
+  endpoint: string;
+  publicKey: string;
+  privateKey: string;
+  subject: string;
+  nowSeconds?: number;
+}): string {
+  const priv = Buffer.from(input.privateKey, "base64url");
+  const pub = Buffer.from(input.publicKey, "base64url");
+  if (priv.length !== 32) throw new Error("VAPID_PRIVATE_KEY must decode to 32 bytes");
+  if (pub.length !== 65 || pub[0] !== 4) {
+    throw new Error("VAPID_PUBLIC_KEY must be a 65-byte uncompressed EC point");
+  }
+
+  const ecdh = createECDH("prime256v1");
+  ecdh.setPrivateKey(priv);
+  if (!ecdh.getPublicKey().equals(pub)) {
+    throw new Error("VAPID public key does not match the private key");
+  }
+
+  const der = Buffer.concat([
+    PKCS8_P256_PREFIX,
+    priv,
+    PKCS8_P256_PUBLIC_MARKER,
+    pub,
+  ]);
+  const key = createPrivateKey({ key: der, format: "der", type: "pkcs8" });
+  const header = Buffer.from(JSON.stringify({ typ: "JWT", alg: "ES256" })).toString("base64url");
+  const payload = Buffer.from(
+    JSON.stringify({
+      aud: new URL(input.endpoint).origin,
+      exp: Math.floor(input.nowSeconds ?? Date.now() / 1000) + 12 * 60 * 60,
+      sub: input.subject,
+    }),
+  ).toString("base64url");
+  const signature = sign("sha256", Buffer.from(`${header}.${payload}`), {
+    key,
+    dsaEncoding: "ieee-p1363",
+  });
+  return `vapid t=${header}.${payload}.${signature.toString("base64url")}, k=${input.publicKey}`;
 }
