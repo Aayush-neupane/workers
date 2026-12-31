@@ -475,6 +475,7 @@ export function BookingFlow({
                       <input
                         type="radio"
                         name="paymentMethod"
+                        value={value}
                         className="size-5"
                         checked={paymentMethod === value}
                         onChange={() => setPaymentMethod(value)}

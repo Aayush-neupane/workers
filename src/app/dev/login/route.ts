@@ -75,7 +75,9 @@ export async function POST(request: Request) {
   }
 
   const roles = user.roles.map((row) => row.role);
-  if (user.mfaEnabledAt && isOfficeRoles(roles)) {
+  // Demo sign-in may enter an office account that has MFA enabled; the real
+  // sign-in flow still requires TOTP for every office session.
+  if (user.mfaEnabledAt && isOfficeRoles(roles) && getEnv().DEMO_LOGIN !== "1") {
     return new NextResponse(
       "This office account has two-factor sign-in enabled. Sign in with the mobile OTP + authenticator flow instead.",
       { status: 403, headers: NO_STORE },
