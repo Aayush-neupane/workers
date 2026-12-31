@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree, Fraunces, JetBrains_Mono, Mukta } from "next/font/google";
 import { ServiceWorkerDevCleanup } from "@/components/app/service-worker-dev-cleanup";
+import { PwaManager } from "@/components/app/pwa-manager";
 import { brand } from "@/config/brand";
 import { LocaleProvider } from "@/i18n/client";
 import { dict, locale } from "@/i18n/server";
@@ -98,7 +99,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           {dictionary.errors.skipToContent}
         </a>
-        <LocaleProvider value={dictionary}>{children}</LocaleProvider>
+        <LocaleProvider value={dictionary}>
+          {children}
+          <PwaManager />
+        </LocaleProvider>
         <ServiceWorkerDevCleanup />
       </body>
     </html>

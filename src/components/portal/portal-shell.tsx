@@ -1,5 +1,4 @@
 import { BottomNav } from "@/components/app/bottom-nav";
-import { PwaManager } from "@/components/app/pwa-manager";
 import { PortalHeader, type PortalRole } from "@/components/portal/portal-header";
 import { WorkerNav } from "@/components/worker/worker-nav";
 import type { NotificationView } from "@/features/notifications/notifications";
@@ -39,7 +38,6 @@ export function PortalShell({
         {children}
       </main>
       {role === "worker" ? <WorkerNav /> : <BottomNav />}
-      <PwaManager />
     </div>
   );
 }
