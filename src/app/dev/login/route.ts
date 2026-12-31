@@ -12,6 +12,7 @@ import {
 } from "@/features/auth/session";
 import { isOfficeRoles, OFFICE_COOKIE, officeCookieOptions } from "@/features/auth/cookies";
 import { assertSameOrigin, clientIp } from "@/lib/api";
+import { getEnv } from "@/lib/env";
 import { getPrisma } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
 
@@ -30,10 +31,10 @@ function isLoopbackHost(hostHeader: string | null): boolean {
 }
 
 /**
- * Sign in as an exact seeded account for local work only (POST, same-origin
- * form). No role fallback: the persona's seeded phone must exist. Office
- * personas with MFA enabled are refused — use the real OTP + MFA flow.
- * Off unless `DEV_LOGIN=1`, non-production, and loopback (page/route 404).
+ * Sign in as an exact seeded account for local work or an explicit demo
+ * deployment (POST, same-origin form). No role fallback: the persona's seeded
+ * phone must exist. Office personas with MFA enabled are refused — use the
+ * real OTP + MFA flow. Off unless DEV_LOGIN=1 on loopback or DEMO_LOGIN=1.
  */
 export async function POST(request: Request) {
   if (!devLoginEnabled()) {
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
   }
 
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (!isLoopbackHost(host)) {
+  if (!isLoopbackHost(host) && getEnv().DEMO_LOGIN !== "1") {
     return new NextResponse("Not found", { status: 404, headers: NO_STORE });
   }
 
