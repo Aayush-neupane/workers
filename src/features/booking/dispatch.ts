@@ -470,6 +470,7 @@ export async function listUnassignedBookings() {
       createdAt: true,
       service: { select: { id: true, name: true } },
       customer: { select: { name: true, phone: true } },
+      requestedWorker: { select: { id: true, displayName: true } },
       events: { where: { type: "ESCALATED" }, select: { createdAt: true }, take: 1 },
     },
   }).then((rows) =>

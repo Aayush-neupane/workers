@@ -132,6 +132,9 @@ export default async function AdminBookingDetailPage({
                   t.admin.unassigned
                 )}
               </Row>
+              {booking.requestedWorker ? (
+                <Row label={t.admin.recommendedPro}>{booking.requestedWorker.name}</Row>
+              ) : null}
               <Row label={t.admin.detailAddress}>
                 {booking.addressText}{" "}
                 <a
@@ -377,6 +380,7 @@ export default async function AdminBookingDetailPage({
                 bookingId={booking.id}
                 workers={workers}
                 mode={reassigning ? "reassign" : "assign"}
+                recommendedId={booking.requestedWorker?.id ?? null}
               />
             </Card>
           ) : null}

@@ -55,3 +55,11 @@ test("copy never promises pro offers, quotes to choose from, or pro sign-up", ()
   }
   assert.match(read("src/i18n/en.ts"), /Book a trusted home pro through our Damak office/);
 });
+
+test("the office sees the customer's recommended pro on the queue and the booking", () => {
+  assert.match(read("src/features/booking/dispatch.ts"), /requestedWorker: \{ select: \{ id: true, displayName: true \} \}/);
+  assert.match(read("src/features/admin/bookings.ts"), /requestedWorker: row\.requestedWorker/);
+  assert.match(read("src/app/(admin)/admin/dispatch/page.tsx"), /booking\.requestedWorker/);
+  assert.match(read("src/app/(admin)/admin/bookings/[id]/page.tsx"), /recommendedId=\{booking\.requestedWorker/);
+  assert.match(read("src/components/admin/assign-worker-form.tsx"), /free\.find\(\(worker\) => worker\.id === recommendedId\)/);
+});

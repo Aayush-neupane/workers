@@ -53,6 +53,11 @@ export default async function DispatchPage() {
                     <p className="text-body-sm text-ink-2">
                       {booking.customer.name || t.worker.customerLabel} · {booking.customer.phone}
                     </p>
+                    {booking.requestedWorker ? (
+                      <p className="text-caption text-ink-2">
+                        {t.admin.recommendedPro}: {booking.requestedWorker.displayName}
+                      </p>
+                    ) : null}
                     <p className="text-caption text-muted">
                       {t.admin.waitingSince} {formatDateTime(new Date(booking.createdAt))}
                       {booking.events[0] ? ` · ${t.admin.escalated}` : ""}
@@ -63,7 +68,11 @@ export default async function DispatchPage() {
                       ) : null}
                     </p>
                   </div>
-                  <AssignWorkerForm bookingId={booking.id} workers={eligible} />
+                  <AssignWorkerForm
+                    bookingId={booking.id}
+                    workers={eligible}
+                    recommendedId={booking.requestedWorker?.id ?? null}
+                  />
                 </Card>
               </li>
             );

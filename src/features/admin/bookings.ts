@@ -224,6 +224,7 @@ export type AdminBookingDetail = {
   customerName: string;
   customerPhone: string;
   worker: { id: string; name: string } | null;
+  requestedWorker: { id: string; name: string } | null;
   company: { name: string; billingMode: "CASH" | "MONTHLY" } | null;
   addressText: string;
   ward: number;
@@ -307,6 +308,7 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
       service: { select: { name: true, slug: true, id: true } },
       customer: { select: { name: true, phone: true } },
       worker: { select: { id: true, displayName: true } },
+      requestedWorker: { select: { id: true, displayName: true } },
       company: { select: { name: true, billingMode: true } },
       events: { orderBy: { createdAt: "asc" } },
       parts: {
@@ -380,6 +382,9 @@ export async function getAdminBooking(bookingId: string): Promise<AdminBookingDe
     customerName: row.customer.name,
     customerPhone: row.customer.phone,
     worker: row.worker ? { id: row.worker.id, name: row.worker.displayName } : null,
+    requestedWorker: row.requestedWorker
+      ? { id: row.requestedWorker.id, name: row.requestedWorker.displayName }
+      : null,
     company: row.company,
     addressText: row.addressText,
     ward: row.ward,

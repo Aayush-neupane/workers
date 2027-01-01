@@ -8,22 +8,25 @@ import { postJson } from "@/lib/client-api";
 
 type Worker = { id: string; name: string; available: boolean; reason: string | null };
 
-function firstFree(workers: Worker[]): string {
-  return workers.find((worker) => worker.available)?.id ?? "";
+function firstFree(workers: Worker[], recommendedId: string | null): string {
+  const free = workers.filter((worker) => worker.available);
+  return (free.find((worker) => worker.id === recommendedId) ?? free[0])?.id ?? "";
 }
 
 export function AssignWorkerForm({
   bookingId,
   workers,
   mode = "assign",
+  recommendedId = null,
 }: {
   bookingId: string;
   workers: Worker[];
   mode?: "assign" | "reassign";
+  recommendedId?: string | null;
 }) {
   const t = useDict();
   const router = useRouter();
-  const [workerId, setWorkerId] = useState(firstFree(workers));
+  const [workerId, setWorkerId] = useState(firstFree(workers, recommendedId));
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +35,7 @@ export function AssignWorkerForm({
   if (workers !== prevWorkers) {
     setPrevWorkers(workers);
     if (!workers.some((worker) => worker.id === workerId && worker.available)) {
-      setWorkerId(firstFree(workers));
+      setWorkerId(firstFree(workers, recommendedId));
     }
   }
 
