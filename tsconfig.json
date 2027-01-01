@@ -45,6 +45,7 @@
     "frontend",
     "backend",
     ".next",
-    "dist"
+    "dist",
+    "sajilo-sewa"
   ]
 }

@@ -8,6 +8,7 @@ const config = [
       "node_modules/**",
       "frontend/**",
       "backend/**",
+      "sajilo-sewa/**",
       "dist/**",
       "next-env.d.ts",
     ],
