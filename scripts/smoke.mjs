@@ -13,7 +13,7 @@ const checks = [
   { path: "/services/ceiling-fan-installation", expect: "Ceiling fan installation" },
   { path: "/categories/electrical", expect: "Electrical in Damak" },
   { path: "/how-it-works", expect: "How booking works" },
-  { path: "/for-pros", expect: "Earn with Sajilo DMK" },
+  { path: "/for-pros", expect: "How the office hires pros" },
   { path: "/about", expect: "About Sajilo DMK" },
   { path: "/contact", expect: "Contact the office" },
   { path: "/help", expect: "Help and support" },
