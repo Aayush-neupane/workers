@@ -6,16 +6,24 @@ import { Button } from "@/components/ui/button";
 import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 
+type Worker = { id: string; name: string; available: boolean; reason: string | null };
+
+function firstFree(workers: Worker[]): string {
+  return workers.find((worker) => worker.available)?.id ?? "";
+}
+
 export function AssignWorkerForm({
   bookingId,
   workers,
+  mode = "assign",
 }: {
   bookingId: string;
-  workers: { id: string; name: string }[];
+  workers: Worker[];
+  mode?: "assign" | "reassign";
 }) {
   const t = useDict();
   const router = useRouter();
-  const [workerId, setWorkerId] = useState(workers[0]?.id ?? "");
+  const [workerId, setWorkerId] = useState(firstFree(workers));
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,10 +31,19 @@ export function AssignWorkerForm({
   const [prevWorkers, setPrevWorkers] = useState(workers);
   if (workers !== prevWorkers) {
     setPrevWorkers(workers);
-    if (!workers.some((worker) => worker.id === workerId)) {
-      setWorkerId(workers[0]?.id ?? "");
+    if (!workers.some((worker) => worker.id === workerId && worker.available)) {
+      setWorkerId(firstFree(workers));
     }
   }
+
+  const reasonText = (reason: string | null) =>
+    reason === "outside-hours"
+      ? t.admin.assignReasonHours
+      : reason === "booked"
+        ? t.admin.assignReasonBooked
+        : reason === "day-full"
+          ? t.admin.assignReasonDayFull
+          : "";
 
   async function submit() {
     setPending(true);
@@ -40,6 +57,7 @@ export function AssignWorkerForm({
         setError(result.message);
         return;
       }
+      setNote("");
       router.refresh();
     } catch {
       setError(t.auth.errorGeneric);
@@ -52,6 +70,8 @@ export function AssignWorkerForm({
     return <p className="text-body-sm text-ink-2">No verified pro covers this service yet.</p>;
   }
 
+  const chosen = workers.find((worker) => worker.id === workerId);
+
   return (
     <div className="flex flex-col gap-2">
       <label className="flex flex-col gap-1">
@@ -62,12 +82,17 @@ export function AssignWorkerForm({
           className="min-h-11 rounded-control border border-control-line bg-surface px-3 text-body-sm text-ink"
         >
           {workers.map((worker) => (
-            <option key={worker.id} value={worker.id}>
-              {worker.name}
+            <option key={worker.id} value={worker.id} disabled={!worker.available}>
+              {worker.available ? worker.name : `${worker.name} · ${reasonText(worker.reason)}`}
             </option>
           ))}
         </select>
       </label>
+      {!chosen?.available && chosen ? (
+        <p role="status" className="text-caption text-danger">
+          {reasonText(chosen.reason)}
+        </p>
+      ) : null}
 
       <label className="flex flex-col gap-1">
         <span className="text-caption text-muted">{t.admin.note}</span>
@@ -85,8 +110,8 @@ export function AssignWorkerForm({
         </p>
       ) : null}
 
-      <Button size="sm" disabled={pending || !workerId} onClick={() => void submit()}>
-        {t.admin.assign}
+      <Button size="sm" disabled={pending || !chosen?.available} onClick={() => void submit()}>
+        {mode === "reassign" ? t.admin.reassign : t.admin.assign}
       </Button>
     </div>
   );

@@ -7,7 +7,8 @@ import { nepalInstant, nepalDateKey } from "@/lib/time";
 import { smsCompleted } from "@/features/booking/notify";
 import { cancelReminders, scheduleReminders } from "@/features/booking/reminders";
 import { cancelSlaAlarm, scheduleSlaAlarm } from "@/features/booking/sla";
-import { prepareAssignment } from "@/features/booking/dispatch";
+import { BLOCKING_STATUSES, prepareAssignment } from "@/features/booking/dispatch";
+import { assignability, type AssignabilityReason } from "@/features/booking/assignability";
 import { maybeCreateNextInstance } from "@/features/booking/series";
 import {
   awardBookingCompletion,
@@ -138,23 +139,71 @@ export async function listAdminBookings(filters: AdminBookingFilters): Promise<A
   }));
 }
 
-/** Verified pros who offer the booking's service, for the manual assign form. */
-export async function listAssignableWorkers(
-  serviceId: string,
-  limit = 100,
-): Promise<{ id: string; name: string }[]> {
+export type AssignableWorker = {
+  id: string;
+  name: string;
+  available: boolean;
+  reason: AssignabilityReason | null;
+};
+
+/**
+ * Verified pros who offer each slot's service, with whether they are free for
+ * that exact slot. Free pros sort first. Read-only: the office still picks.
+ */
+export async function listAssignableWorkersFor(
+  slots: { id: string; serviceId: string; slotStart: Date; slotEnd: Date }[],
+): Promise<Map<string, AssignableWorker[]>> {
+  const result = new Map<string, AssignableWorker[]>();
+  if (slots.length === 0) return result;
+
+  const serviceIds = [...new Set(slots.map((slot) => slot.serviceId))];
+  const earliest = slots.map((slot) => slot.slotStart).reduce((min, at) => (at < min ? at : min));
+  const latest = slots.map((slot) => slot.slotEnd).reduce((max, at) => (at > max ? at : max));
+  // Whole Nepal days, so the daily cap counts every job that day.
+  const windowStart = nepalInstant(nepalDateKey(earliest), 0);
+  const windowEnd = new Date(nepalInstant(nepalDateKey(latest), 0).getTime() + 24 * 60 * 60_000);
+
   const rows = await getPrisma().workerProfile.findMany({
     where: {
       isActive: true,
       verificationState: "VERIFIED",
       user: { isActive: true },
-      services: { some: { serviceId } },
+      services: { some: { serviceId: { in: serviceIds } } },
     },
     orderBy: { displayName: "asc" },
-    take: Math.min(Math.max(Math.trunc(limit) || 1, 1), 500),
-    select: { id: true, displayName: true },
+    take: 500,
+    select: {
+      id: true,
+      displayName: true,
+      dailyCap: true,
+      services: { select: { serviceId: true } },
+      availability: { select: { weekday: true, startMinute: true, endMinute: true } },
+      bookings: {
+        where: {
+          status: { in: BLOCKING_STATUSES },
+          slotStart: { lt: windowEnd },
+          slotEnd: { gt: windowStart },
+        },
+        select: { id: true, slotStart: true, slotEnd: true },
+      },
+    },
   });
-  return rows.map((row) => ({ id: row.id, name: row.displayName }));
+
+  for (const slot of slots) {
+    const list = rows
+      .filter((row) => row.services.some((service) => service.serviceId === slot.serviceId))
+      .map((row) => ({
+        id: row.id,
+        name: row.displayName,
+        ...assignability(
+          { dailyCap: row.dailyCap, availability: row.availability, bookings: row.bookings },
+          slot,
+        ),
+      }))
+      .sort((a, b) => Number(b.available) - Number(a.available) || a.name.localeCompare(b.name));
+    result.set(slot.id, list);
+  }
+  return result;
 }
 
 export type AdminBookingEvent = {

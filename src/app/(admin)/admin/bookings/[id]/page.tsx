@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import {
   canOverrideComplete,
   getAdminBooking,
-  listAssignableWorkers,
+  listAssignableWorkersFor,
 } from "@/features/admin/bookings";
 import { pageActor } from "@/features/admin/guard";
 import { getAdminSettings } from "@/features/admin/settings";
@@ -51,8 +51,22 @@ export default async function AdminBookingDetailPage({
   const [booking, settings] = await Promise.all([getAdminBooking(id), getAdminSettings()]);
   if (!booking) notFound();
 
-  const canAssign = can(actor.roles, "bookings.assign") && booking.status === "AWAITING_WORKER";
-  const workers = canAssign ? await listAssignableWorkers(booking.serviceId) : [];
+  const canAssign =
+    can(actor.roles, "bookings.assign") &&
+    (booking.status === "AWAITING_WORKER" || booking.status === "CONFIRMED");
+  const reassigning = booking.status === "CONFIRMED";
+  const workers = canAssign
+    ? ((
+        await listAssignableWorkersFor([
+          {
+            id: booking.id,
+            serviceId: booking.serviceId,
+            slotStart: new Date(booking.slotStart),
+            slotEnd: new Date(booking.slotEnd),
+          },
+        ])
+      ).get(booking.id) ?? []).filter((worker) => worker.id !== booking.worker?.id)
+    : [];
   // Completed jobs bill the final amount; others show the estimate. The
   // detail fetch has finalPaisa (discountPaisa fallback is feature glue).
   const amountPaisa =
@@ -346,8 +360,24 @@ export default async function AdminBookingDetailPage({
 
           {canAssign ? (
             <Card className="flex flex-col gap-3">
-              <h2 className="font-display text-heading text-ink">{t.admin.assign}</h2>
-              <AssignWorkerForm bookingId={booking.id} workers={workers} />
+              <h2 className="font-display text-heading text-ink">
+                {reassigning ? t.admin.reassignTitle : t.admin.assign}
+              </h2>
+              {reassigning ? (
+                <>
+                  <p className="text-body-sm text-ink-2">{t.admin.reassignIntro}</p>
+                  {booking.worker ? (
+                    <p className="text-caption text-muted">
+                      {t.admin.currentPro}: {booking.worker.name}
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
+              <AssignWorkerForm
+                bookingId={booking.id}
+                workers={workers}
+                mode={reassigning ? "reassign" : "assign"}
+              />
             </Card>
           ) : null}
 

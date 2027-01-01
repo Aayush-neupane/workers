@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { pageActor } from "@/features/admin/guard";
 import { listUnassignedBookings } from "@/features/booking/dispatch";
-import { getPrisma } from "@/lib/db";
+import { listAssignableWorkersFor } from "@/features/admin/bookings";
 import { dict } from "@/i18n/server";
 import { formatDateTime, formatSlotRange } from "@/lib/time";
 import { slaBreached } from "@/features/booking/sla-rules";
@@ -20,17 +20,14 @@ export default async function DispatchPage() {
   if (!actor) return <AdminForbidden title={t.admin.dispatchTitle} />;
 
   const bookings = await listUnassignedBookings();
-
-  // One query for every verified pro and their services, filtered per booking.
-  const workers = await getPrisma().workerProfile.findMany({
-    where: { isActive: true, verificationState: "VERIFIED", user: { isActive: true } },
-    select: {
-      id: true,
-      displayName: true,
-      services: { select: { serviceId: true } },
-    },
-    orderBy: { displayName: "asc" },
-  });
+  const assignable = await listAssignableWorkersFor(
+    bookings.map((booking) => ({
+      id: booking.id,
+      serviceId: booking.service.id,
+      slotStart: booking.slotStart,
+      slotEnd: booking.slotEnd,
+    })),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -41,11 +38,7 @@ export default async function DispatchPage() {
       ) : (
         <ul className="flex flex-col gap-3">
           {bookings.map((booking) => {
-            const eligible = workers
-              .filter((worker) =>
-                worker.services.some((row) => row.serviceId === booking.service.id),
-              )
-              .map((worker) => ({ id: worker.id, name: worker.displayName }));
+            const eligible = assignable.get(booking.id) ?? [];
 
             return (
               <li key={booking.id}>

@@ -14,7 +14,7 @@ const logger = createLogger();
 
 export { preferredFirst, rankCandidates, type WorkerCandidate } from "./ranking";
 
-const BLOCKING_STATUSES: BookingStatus[] = [
+export const BLOCKING_STATUSES: BookingStatus[] = [
   "CONFIRMED",
   "EN_ROUTE",
   "IN_PROGRESS",
