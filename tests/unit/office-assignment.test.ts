@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+
+const root = join(import.meta.dirname, "..", "..");
+const read = (rel: string) => readFileSync(join(root, rel), "utf8");
+
+test("pros never get offers: no offer routes, no accept/decline server actions", () => {
+  assert.equal(existsSync(join(root, "src/app/api/v1/worker/offers")), false);
+  const dispatch = read("src/features/booking/dispatch.ts");
+  assert.doesNotMatch(dispatch, /export async function (acceptOffer|declineOffer|offerNext)\b/);
+  assert.doesNotMatch(dispatch, /bookingOffer\.create/);
+  assert.doesNotMatch(read("src/features/worker/jobs.ts"), /offer/i);
+});
+
+test("dispatch only suggests or escalates; the office assigns", () => {
+  const dispatch = read("src/features/booking/dispatch.ts");
+  assert.match(dispatch, /export async function prepareAssignment\(/);
+  assert.match(dispatch, /kind: "suggested"/);
+  assert.match(dispatch, /Pros never pick jobs/);
+});
+
+test("assignWorker moves only unassigned or not-yet-started jobs", () => {
+  const dispatch = read("src/features/booking/dispatch.ts");
+  assert.match(dispatch, /STARTED_STATUSES\.includes\(current\.status\)/);
+  assert.match(dispatch, /reassign \? "BOOKING_REASSIGN" : "BOOKING_ASSIGN"/);
+  assert.match(dispatch, /where: \{ id: full\.id, status: current\.status, workerId: current\.workerId \}/);
+});
+
+test("the pro gets a notice on assignment and on reassignment", () => {
+  const route = read("src/app/api/v1/admin/bookings/[id]/assign/route.ts");
+  assert.match(route, /notifyAssignedPros\(assigned\)/);
+});
+
+test("the pro UI has no accept or decline controls", () => {
+  const card = read("src/components/worker/worker-job-card.tsx");
+  assert.doesNotMatch(card, /accept|decline/i);
+  assert.match(card, /cannotMakeIt/);
+});

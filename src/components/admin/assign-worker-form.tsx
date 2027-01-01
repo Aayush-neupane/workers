@@ -49,7 +49,7 @@ export function AssignWorkerForm({
   }
 
   if (workers.length === 0) {
-    return <p className="text-body-sm text-ink-2">No verified pro offers this service yet.</p>;
+    return <p className="text-body-sm text-ink-2">No verified pro covers this service yet.</p>;
   }
 
   return (

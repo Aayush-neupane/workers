@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AutoRefresh } from "@/components/app/auto-refresh";
 import { PortalPageHero } from "@/components/portal/portal-page-hero";
 import { PortalStat } from "@/components/portal/portal-stat";
 import { QuoteProposalForm } from "@/components/quotes/quote-proposal-form";
@@ -103,11 +102,9 @@ export default async function WorkerJobsPage() {
             hint={t.worker.upcomingCount.replace("{count}", String(jobs.upcoming.length))}
           />
           <PortalStat
-            label={t.portal.openOffers}
-            value={String(jobs.offers.length)}
-            hint={
-              jobs.offers.length > 0 ? t.worker.offersRespondHint : t.worker.offersNoneHint
-            }
+            label={t.worker.upcoming}
+            value={String(jobs.upcoming.length)}
+            hint={t.worker.assignedHint}
           />
           <PortalStat
             label={t.portal.netEarnings}
@@ -130,27 +127,6 @@ export default async function WorkerJobsPage() {
 
         <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_320px]">
           <div className="flex min-w-0 flex-col gap-8">
-            {jobs.offers.length > 0 ? (
-              <section className="flex flex-col gap-3">
-                <AutoRefresh seconds={20} />
-                <div className="flex flex-wrap items-end justify-between gap-2">
-                  <h2 className="font-display text-title font-semibold text-ink">
-                    {t.worker.offersTitle}
-                  </h2>
-                  <span className="mono-label text-muted">
-                    {jobs.offers.length} {t.admin.reportsOpen}
-                  </span>
-                </div>
-                <ul className="flex flex-col gap-3">
-                  {jobs.offers.map((job) => (
-                    <li key={job.id}>
-                      <WorkerJobCard job={job} offer cityName={settings.city.name} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
             <section className="flex flex-col gap-3">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <h2 className="font-display text-title font-semibold text-ink">

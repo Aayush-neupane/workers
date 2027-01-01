@@ -220,7 +220,7 @@ export function answerRules(message: string, context: AssistantContext): Assista
 
   if (context.persona === "worker" && has(text, "availab", "leave", "day off", "holiday")) {
     return {
-      reply: "Set your weekly days and hours in availability. Closed days are not offered new jobs.",
+      reply: "Set your weekly days and hours in availability. The office does not assign jobs on closed days.",
       links: [{ label: "Availability", to: "/worker/availability" }],
     };
   }

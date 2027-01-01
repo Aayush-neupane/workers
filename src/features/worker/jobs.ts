@@ -3,7 +3,6 @@ import type { BookingStatus } from "@prisma/client";
 import { getPrisma } from "@/lib/db";
 import { nepalDateKey } from "@/lib/time";
 import { canReviewBooking } from "@/features/reviews/rules";
-import { offerNext } from "@/features/booking/dispatch";
 
 export type WorkerJobView = {
   id: string;
@@ -21,9 +20,7 @@ export type WorkerJobView = {
   estimatePaisa: number;
   commissionPaisa: number;
   payoutPaisa: number;
-  offerExpiresAt: string | null;
-  offerId: string | null;
-  nextAction: "accept" | "en_route" | "start" | "finish" | "complete" | null;
+  nextAction: "en_route" | "start" | "finish" | "complete" | null;
   canRequestReview: boolean;
   parts: {
     id: string;
@@ -107,7 +104,6 @@ function canDoActiveWork(profile: {
 
 export async function listWorkerJobs(userId: string): Promise<{
   profile: Awaited<ReturnType<typeof getWorkerProfile>>;
-  offers: WorkerJobView[];
   today: WorkerJobView[];
   upcoming: WorkerJobView[];
   history: WorkerJobView[];
@@ -115,23 +111,10 @@ export async function listWorkerJobs(userId: string): Promise<{
   const prisma = getPrisma();
   const profile = await getWorkerProfile(userId);
   if (!profile) {
-    return { profile: null, offers: [], today: [], upcoming: [], history: [] };
+    return { profile: null, today: [], upcoming: [], history: [] };
   }
 
   const canWork = canDoActiveWork(profile);
-
-  const offers = canWork
-    ? await prisma.bookingOffer.findMany({
-        where: {
-          workerId: profile.id,
-          status: "OFFERED",
-          expiresAt: { gt: new Date() },
-          booking: { status: "AWAITING_WORKER" },
-        },
-        orderBy: { expiresAt: "asc" },
-        select: { id: true, expiresAt: true, booking: { select: eventSelect } },
-      })
-    : [];
 
   // Active work is queried apart from history so the history cap can never
   // push an open job out of the queue.
@@ -163,16 +146,6 @@ export async function listWorkerJobs(userId: string): Promise<{
 
   return {
     profile,
-    offers: offers.map((offer) => ({
-      ...toJobView(offer.booking),
-      status: "AWAITING_WORKER" as BookingStatus,
-      addressText: null,
-      customerNote: null,
-      customerPhone: null,
-      offerExpiresAt: offer.expiresAt.toISOString(),
-      offerId: offer.id,
-      nextAction: "accept" as const,
-    })),
     today,
     upcoming,
     history: historyJobs.map((job) => toJobView(job)),
@@ -237,8 +210,6 @@ function toJobView(job: {
     estimatePaisa: job.estimatePaisa,
     commissionPaisa,
     payoutPaisa: netPaisa - commissionPaisa,
-    offerExpiresAt: null,
-    offerId: null,
     nextAction: options?.canAct === false ? null : nextActionFor(job.status),
     canRequestReview: canReviewBooking({
       status: job.status,
@@ -268,40 +239,5 @@ export async function getWorkerJob(userId: string, bookingId: string): Promise<W
   const canWork = canDoActiveWork(profile);
   if (job) return toJobView(job, { canAct: canWork });
 
-  if (!canWork) return null;
-
-  // A job the pro has been offered but not accepted yet.
-  const offer = await prisma.bookingOffer.findFirst({
-    where: {
-      bookingId,
-      workerId: profile.id,
-      status: "OFFERED",
-      expiresAt: { gt: new Date() },
-      booking: { status: "AWAITING_WORKER" },
-    },
-    select: { id: true, expiresAt: true, booking: { select: eventSelect } },
-  });
-  if (!offer) return null;
-
-  return {
-    ...toJobView(offer.booking),
-    status: "AWAITING_WORKER",
-    addressText: null,
-    customerNote: null,
-    customerPhone: null,
-    offerExpiresAt: offer.expiresAt.toISOString(),
-    offerId: offer.id,
-    nextAction: "accept",
-  };
-}
-
-/** Runs the offer loop forward when a pro views their queue. */
-export async function sweepWorkerOffers(bookingIds: string[]): Promise<void> {
-  for (const bookingId of bookingIds) {
-    try {
-      await offerNext(bookingId);
-    } catch {
-      // A sweep must never break the queue screen.
-    }
-  }
+  return null;
 }

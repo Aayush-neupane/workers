@@ -6,7 +6,7 @@ import { returnRedeemedPoints, reverseEarnBonus } from "@/features/rewards/rewar
 import { cancelReminders } from "./reminders";
 import { cancelSlaAlarm } from "./sla";
 import { EXPIRY_WINDOW_MINUTES, shouldExpireBooking } from "./expiry-rules";
-import { offerNext } from "./dispatch";
+import { prepareAssignment } from "./dispatch";
 import { notifyOffice, smsEscalated } from "./notify";
 
 const logger = createLogger();
@@ -24,44 +24,24 @@ const STUCK_JOB_STATUSES = [
 ] as const;
 
 /**
- * Cron: advance bookings whose offer timed out. Without this a timed-out
- * offer only advances when someone happens to open the queue. Each advance
- * goes through `offerNext`, which locks the booking row (FOR UPDATE) and
- * re-checks state — a pro accepting at the same moment always wins.
+ * Cron: re-check every unassigned booking that still has a future slot. The
+ * office assigns pros, so this only keeps escalations flowing to the office
+ * when nobody covers a slot. Each check goes through `prepareAssignment`,
+ * which locks the booking row (FOR UPDATE) and re-checks state.
  */
-/** An unassigned booking with no offer at all for this long is orphaned. */
-export const ORPHAN_OFFER_MINUTES = 15;
-
-export async function sweepDispatchOffers(now = new Date()): Promise<{ advanced: number }> {
+export async function sweepUnassignedBookings(now = new Date()): Promise<{ advanced: number }> {
   const prisma = getPrisma();
   const rows = await prisma.booking.findMany({
-    where: {
-      status: "AWAITING_WORKER",
-      offers: { some: { status: "OFFERED", expiresAt: { lte: now } } },
-      slotStart: { gt: now },
-    },
-    select: { id: true },
-    orderBy: [{ slotStart: "asc" }, { createdAt: "asc" }],
-    take: 50,
-  });
-  // Orphans: waiting bookings that never got a first offer (e.g. dispatch
-  // crashed at creation) also advance through offerNext.
-  const orphans = await prisma.booking.findMany({
-    where: {
-      status: "AWAITING_WORKER",
-      offers: { none: {} },
-      createdAt: { lte: new Date(now.getTime() - ORPHAN_OFFER_MINUTES * 60_000) },
-      slotStart: { gt: now },
-    },
+    where: { status: "AWAITING_WORKER", slotStart: { gt: now } },
     select: { id: true },
     orderBy: [{ slotStart: "asc" }, { createdAt: "asc" }],
     take: 50,
   });
 
   let advanced = 0;
-  for (const row of [...rows, ...orphans]) {
+  for (const row of rows) {
     try {
-      await offerNext(row.id);
+      await prepareAssignment(row.id);
       advanced += 1;
     } catch (error) {
       logger.warn("dispatch.sweep_failed", { bookingId: row.id, error });

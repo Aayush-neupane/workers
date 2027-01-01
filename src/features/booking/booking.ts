@@ -10,7 +10,7 @@ import { canReviewBooking } from "@/features/reviews/reviews";
 import { createLogger } from "@/lib/logger";
 import { nepalDateKey } from "@/lib/time";
 import { generateCompletionCode, hashCompletionCode, openCompletionCode, requestFingerprint, sealCompletionCode, verifyCompletionCode } from "./code";
-import { offerNext } from "./dispatch";
+import { prepareAssignment } from "./dispatch";
 import { notifyUser } from "@/features/notifications/notifications";
 import {
   smsBookingRequested,
@@ -683,7 +683,7 @@ export async function createBooking(input: {
   }
 
   try {
-    await offerNext(created.id);
+    await prepareAssignment(created.id);
   } catch (error) {
     logger.error("dispatch.failed", { bookingId: created.id, error });
   }
@@ -1394,7 +1394,7 @@ export async function completeBooking(input: {
 
   if (seriesOutcome && "nextBookingId" in seriesOutcome) {
     try {
-      await offerNext(seriesOutcome.nextBookingId);
+      await prepareAssignment(seriesOutcome.nextBookingId);
     } catch (error) {
       logger.error("dispatch.failed", { bookingId: seriesOutcome.nextBookingId, error });
     }

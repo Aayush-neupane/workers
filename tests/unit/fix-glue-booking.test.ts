@@ -12,18 +12,13 @@ test("admin unassigned GET uses the pure list and never advances offers", () => 
   assert.doesNotMatch(route, /\blistUnassigned\(\)/);
 });
 
-test("listUnassignedBookings is a pure slotStart-ordered read; listUnassigned still advances", () => {
+test("listUnassignedBookings is a pure slotStart-ordered read of every waiting booking", () => {
   const dispatch = read("src/features/booking/dispatch.ts");
-  const pure = dispatch.slice(
-    dispatch.indexOf("export async function listUnassignedBookings()"),
-    dispatch.indexOf("export async function listUnassigned()"),
-  );
+  const pure = dispatch.slice(dispatch.indexOf("export async function listUnassignedBookings()"));
   assert.match(pure, /orderBy: \[\{ slotStart: "asc" \}/);
-  assert.doesNotMatch(pure, /offerNext/);
-
-  const wrapper = dispatch.slice(dispatch.indexOf("export async function listUnassigned()"));
-  assert.match(wrapper, /await offerNext\(row\.id\)/);
-  assert.match(wrapper, /return listUnassignedBookings\(\)/);
+  assert.match(pure, /where: \{ status: "AWAITING_WORKER" \}/);
+  assert.doesNotMatch(pure, /offers:/);
+  assert.doesNotMatch(pure, /prepareAssignment/);
 });
 
 test("voiding a completed booking reverses completedJobs with a floor of 0", () => {

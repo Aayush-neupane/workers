@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { PartRequestForm } from "@/components/booking/part-request-form";
 import { RequestReviewButton } from "@/components/worker/request-review-button";
 import { RescheduleForm } from "@/components/booking/reschedule-form";
 import { BookingPhotoUpload } from "@/components/worker/booking-photo-upload";
+import { brand } from "@/config/brand";
 import { useDict } from "@/i18n/client";
 import { postJson } from "@/lib/client-api";
 import { formatNpr } from "@/lib/money";
@@ -22,11 +23,9 @@ import { normalizePhone } from "@/features/auth/phone";
 
 export function WorkerJobCard({
   job,
-  offer,
   cityName,
 }: {
   job: WorkerJobView;
-  offer?: boolean;
   cityName: string;
 }) {
   const t = useDict();
@@ -38,25 +37,8 @@ export function WorkerJobCard({
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [declining, setDeclining] = useState(false);
-  const [reason, setReason] = useState("");
   const [code, setCode] = useState("");
   const [codeRequested, setCodeRequested] = useState(false);
-  const [acceptArmed, setAcceptArmed] = useState(false);
-  const armTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(armTimer.current), []);
-
-  function armOrAccept() {
-    if (!acceptArmed) {
-      setAcceptArmed(true);
-      window.clearTimeout(armTimer.current);
-      armTimer.current = window.setTimeout(() => setAcceptArmed(false), 5_000);
-      return;
-    }
-    setAcceptArmed(false);
-    window.clearTimeout(armTimer.current);
-    void accept();
-  }
 
   const telHref = (() => {
     const raw = job.customerPhone ?? "";
@@ -65,43 +47,6 @@ export function WorkerJobCard({
     const digits = raw.replace(/\D/g, "");
     return `tel:${raw.trim().startsWith("+") ? `+${digits}` : digits}`;
   })();
-
-  async function accept() {
-    if (!job.offerId) return;
-    setPending(true);
-    setError(null);
-    try {
-      const result = await postJson<{ bookingId: string }>(
-        `/api/v1/worker/offers/${job.offerId}/accept`,
-        {},
-      );
-      if (!result.ok) {
-        setError(result.message);
-        return;
-      }
-      router.refresh();
-    } catch {
-      setError(t.auth.errorGeneric);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function decline() {
-    if (!job.offerId) return;
-    setPending(true);
-    setError(null);
-    const result = await postJson<{ declined: boolean }>(
-      `/api/v1/worker/offers/${job.offerId}/decline`,
-      { reason: reason.trim() },
-    );
-    setPending(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-    router.refresh();
-  }
 
   async function advance(action: "en_route" | "start" | "finish") {
     setPending(true);
@@ -153,17 +98,15 @@ export function WorkerJobCard({
           <p className="mono-label">{job.bookingNo}</p>
           <h2 className="font-display text-heading text-ink">{job.serviceName}</h2>
         </div>
-        <Badge tone={offer ? "accent" : "info"}>
-          {offer
-            ? t.worker.offerBadge
-            : t.booking.status[STATUS_LABEL_KEYS[job.status] as keyof typeof t.booking.status]}
+        <Badge tone="info">
+          {t.booking.status[STATUS_LABEL_KEYS[job.status] as keyof typeof t.booking.status]}
         </Badge>
       </div>
 
       <div className="flex flex-col gap-1 text-body-sm text-ink-2">
         <span>{formatSlotRange(new Date(job.slotStart), new Date(job.slotEnd))}</span>
         <span>{job.addressText ?? `Ward ${job.ward}`}</span>
-        {job.addressText && !offer ? (
+        {job.addressText ? (
           <a
             href={directionsUrl(job.addressText, cityName)}
             target="_blank"
@@ -212,46 +155,7 @@ export function WorkerJobCard({
         </p>
       ) : null}
 
-      {offer ? (
-        declining ? (
-          <div className="flex flex-col gap-2">
-            <label className="flex flex-col gap-1">
-              <span className="text-body-sm font-medium text-ink">{t.worker.declineReason}</span>
-              <textarea
-                rows={2}
-                value={reason}
-                maxLength={200}
-                onChange={(event) => setReason(event.target.value)}
-                className="rounded-control border border-control-line bg-surface p-2 text-body-sm text-ink"
-              />
-            </label>
-            <div className="flex gap-2">
-              <Button
-                variant="danger"
-                size="sm"
-                disabled={pending || reason.trim().length < 3}
-                onClick={() => void decline()}
-              >
-                {t.worker.decline}
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => setDeclining(false)}>
-                {t.booking.back}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex gap-2">
-            <Button size="sm" disabled={pending} onClick={() => armOrAccept()}>
-              {acceptArmed
-                ? `${job.serviceName} \u00b7 ${formatNpr(job.estimatePaisa)} \u2014 Tap again to confirm`
-                : t.worker.accept}
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => setDeclining(true)}>
-              {t.worker.decline}
-            </Button>
-          </div>
-        )
-      ) : job.nextAction && job.nextAction !== "accept" && job.nextAction !== "complete" ? (
+      {job.nextAction && job.nextAction !== "complete" ? (
         <Button
           size="sm"
           disabled={pending}
@@ -261,24 +165,36 @@ export function WorkerJobCard({
         </Button>
       ) : null}
 
-      {!offer && job.status === "CONFIRMED" ? (
+      {job.status === "CONFIRMED" ? (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <p className="text-body-sm text-ink-2">{t.worker.cannotMakeIt}</p>
+          <a
+            href={`tel:+977${brand.supportPhone}`}
+            className="inline-flex min-h-11 w-fit items-center text-body-sm font-medium text-brand-700 underline underline-offset-4"
+          >
+            {t.worker.callOffice}
+          </a>
+        </div>
+      ) : null}
+
+      {job.status === "CONFIRMED" ? (
         <div className="border-t border-line pt-3">
           <RescheduleForm bookingId={job.id} serviceSlug={job.serviceSlug} />
         </div>
       ) : null}
 
-      {!offer && ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION"].includes(job.status) ? (
+      {["CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION"].includes(job.status) ? (
         <BookingPhotoUpload bookingId={job.id} />
       ) : null}
 
-      {!offer && ["CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION"].includes(job.status) ? (
+      {["CONFIRMED", "EN_ROUTE", "IN_PROGRESS", "AWAITING_CONFIRMATION"].includes(job.status) ? (
         <div className="flex flex-col gap-2 border-t border-line pt-3">
           <PartsList bookingId={job.id} parts={job.parts} canDecide={false} />
           <PartRequestForm bookingId={job.id} />
         </div>
       ) : null}
 
-      {!offer && job.nextAction ? (
+      {job.nextAction ? (
         <div className="flex flex-col gap-2 border-t border-line pt-3">
           <h3 className="text-body font-medium text-ink">{t.booking.messagesTitle}</h3>
           <MessageThread
@@ -292,7 +208,7 @@ export function WorkerJobCard({
         </div>
       ) : null}
 
-      {!offer && job.canRequestReview ? (
+      {job.canRequestReview ? (
         <div className="border-t border-line pt-3">
           <RequestReviewButton bookingId={job.id} />
         </div>

@@ -7,7 +7,7 @@ import { nepalInstant, nepalDateKey } from "@/lib/time";
 import { smsCompleted } from "@/features/booking/notify";
 import { cancelReminders, scheduleReminders } from "@/features/booking/reminders";
 import { cancelSlaAlarm, scheduleSlaAlarm } from "@/features/booking/sla";
-import { offerNext } from "@/features/booking/dispatch";
+import { prepareAssignment } from "@/features/booking/dispatch";
 import { maybeCreateNextInstance } from "@/features/booking/series";
 import {
   awardBookingCompletion,
@@ -550,7 +550,7 @@ export async function overrideCompleteBooking(input: {
   const seriesOutcome = result.seriesOutcome;
   if (seriesOutcome && "nextBookingId" in seriesOutcome) {
     try {
-      await offerNext(seriesOutcome.nextBookingId);
+      await prepareAssignment(seriesOutcome.nextBookingId);
     } catch (error) {
       logger.error("dispatch.failed", { bookingId: seriesOutcome.nextBookingId, error });
     }

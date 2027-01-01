@@ -103,6 +103,47 @@ export async function smsCompleted(input: {
   });
 }
 
+/** The office assigned this pro. Pros learn about jobs here, never by choosing them. */
+export async function notifyProAssigned(input: {
+  workerUserId: string;
+  workerPhone: string;
+  bookingId: string;
+  bookingNo: string;
+  serviceName: string;
+  slotStart: Date;
+  slotEnd: Date;
+}): Promise<void> {
+  const when = formatSlotRange(input.slotStart, input.slotEnd);
+  await notifyUser({
+    userId: input.workerUserId,
+    type: "job_assigned",
+    title: "Job assigned to you",
+    body: `${input.bookingNo} ${input.serviceName} on ${when}. The address is in your jobs.`,
+    href: "/worker/jobs",
+    bookingId: input.bookingId,
+    sms: {
+      phone: input.workerPhone,
+      body: `Sajilo DMK: job ${input.bookingNo} (${input.serviceName}) is assigned to you on ${when}. Details are in your jobs. Call the office if you cannot make it.`,
+    },
+  });
+}
+
+/** The office moved this job to another pro. */
+export async function notifyProUnassigned(input: {
+  workerUserId: string;
+  bookingId: string;
+  bookingNo: string;
+}): Promise<void> {
+  await notifyUser({
+    userId: input.workerUserId,
+    type: "job_reassigned",
+    title: "Job moved",
+    body: `${input.bookingNo} has been moved to another pro by the office. Call the office if you have questions.`,
+    href: "/worker/jobs",
+    bookingId: input.bookingId,
+  });
+}
+
 export async function smsEscalated(input: {
   userId: string;
   phone: string;

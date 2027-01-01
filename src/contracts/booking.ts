@@ -3,7 +3,7 @@ import { z } from "zod";
 export const createBookingSchema = z.object({
   serviceSlug: z.string().trim().min(2).max(80),
   addressId: z.string().uuid("Choose a saved address."),
-  /** Optional saved pro the customer asked for; they get the first offer. */
+  /** Optional saved pro the customer asked for; the office tries this pro first. */
   requestedWorkerId: z.string().uuid("Choose a saved pro.").optional(),
   /** Optional company account this job is billed to. */
   companyId: z.string().uuid("Choose a company.").optional(),
@@ -51,10 +51,6 @@ export const rescheduleDecisionSchema = z.object({
 
 export type RescheduleRequestInput = z.infer<typeof rescheduleRequestSchema>;
 export type RescheduleDecisionInput = z.infer<typeof rescheduleDecisionSchema>;
-
-export const declineOfferSchema = z.object({
-  reason: z.string().trim().min(3, "Tell us why.").max(200),
-});
 
 export const completeJobSchema = z.object({
   code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code."),

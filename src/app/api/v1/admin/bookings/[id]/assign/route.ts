@@ -3,7 +3,7 @@ import { requirePermission } from "@/features/auth/session";
 import { notifyAssigned } from "@/features/booking/booking";
 import { scheduleReminders } from "@/features/booking/reminders";
 import { cancelSlaAlarm } from "@/features/booking/sla";
-import { assignWorker } from "@/features/booking/dispatch";
+import { assignWorker, notifyAssignedPros } from "@/features/booking/dispatch";
 import { assertSameOrigin, fail, handleRouteError, ok, readJson } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -45,8 +45,9 @@ export async function POST(request: Request, { params }: Params) {
       slotEnd: assigned.slotEnd,
     });
     await cancelSlaAlarm(assigned.bookingId);
+    await notifyAssignedPros(assigned);
 
-    return ok({ assigned: true });
+    return ok({ assigned: true, mode: assigned.mode });
   } catch (error) {
     return handleRouteError(error, request);
   }

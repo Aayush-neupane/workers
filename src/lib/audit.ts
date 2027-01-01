@@ -9,6 +9,7 @@ import { REDACTED, isSensitiveKey, scrubText } from "./logger.ts";
  */
 export const AUDIT_ACTIONS = [
   "BOOKING_ASSIGN",
+  "BOOKING_REASSIGN",
   "BOOKING_CANCEL",
   "BOOKING_OVERRIDE_COMPLETE",
   "RESCHEDULE_APPROVE",

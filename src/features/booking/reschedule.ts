@@ -13,7 +13,7 @@ import { cancelSlaAlarm, scheduleSlaAlarm } from "./sla";
 import { canReschedule } from "./reschedule-rules";
 import { resolveBookableSlot } from "./slots";
 import { isSameDaySlot, sameDaySurchargePaisa } from "./urgency";
-import { offerNext } from "./dispatch";
+import { prepareAssignment } from "./dispatch";
 
 const logger = createLogger();
 
@@ -452,9 +452,9 @@ export async function decideReschedule(input: {
         ward: booking.ward,
       });
       try {
-        await offerNext(booking.id);
+        await prepareAssignment(booking.id);
       } catch (error) {
-        logger.warn("reschedule.offer_next_failed", { bookingId: booking.id, error });
+        logger.warn("reschedule.prepare_failed", { bookingId: booking.id, error });
       }
     }
     if (booking.workerId) {
