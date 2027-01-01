@@ -1773,7 +1773,7 @@ export const en = {
   },
   appPage: {
     title: "Get the app",
-    intro: "Install Sajilo DMK today. Native App Store and Google Play listings follow; the installed app already books, tracks and completes jobs.",
+    intro: "Install Sajilo DMK on your phone today. The installed app books, tracks and completes jobs, just like the website.",
     installTitle: "Install today",
     installBody: "The install button appears when your browser offers it. Otherwise follow the steps for your phone below — it takes under a minute.",
     installNow: "Install the app",
@@ -1796,8 +1796,8 @@ export const en = {
       "Offline catalog after your first visit.",
       "Booking alerts on this device when push is on.",
     ],
-    nativeTitle: "App Store and Google Play",
-    nativeBody: "Native iOS and Android apps are in the queue behind verification, payments and cutover. Install the app today; your account, bookings and rewards carry over.",
+    nativeTitle: "One account on the web and in the app",
+    nativeBody: "Your account, bookings and rewards are the same on the website and in the installed app. Sign in with the same phone number.",
     updatesCta: "Get launch updates",
   },
   about: {
