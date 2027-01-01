@@ -179,7 +179,7 @@ export function answerRules(message: string, context: AssistantContext): Assista
   if (has(text, "quote", "estimate", "inspection")) {
     return {
       reply:
-        "For inspection or custom work, send a quote request with your preferred time. Verified pros reply with a price and scope; you choose one.",
+        "For inspection or custom work, send a quote request with your preferred time. The office prices the job and names the pro; you approve the quote before anything is booked.",
       links: [{ label: "Services", to: "/services" }],
     };
   }

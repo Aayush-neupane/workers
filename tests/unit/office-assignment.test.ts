@@ -46,3 +46,12 @@ test("pros cannot price quotes; only the office prices a request", () => {
   assert.match(quotes, /export async function submitOfficeQuote\(/);
   assert.match(quotes, /action: "QUOTE_PRICE"/);
 });
+
+test("copy never promises pro offers, quotes to choose from, or pro sign-up", () => {
+  const banned =
+    /New offers|Accept offer|Respond before the offer|Pros are reviewing|quote received|Send this quote|compare pros|browse pros|join as a pro|apply as a pro|compare quote|choose from quotes/i;
+  for (const file of ["src/i18n/en.ts", "src/i18n/ne.ts", "src/features/assistant/rules.ts", "src/app/(marketing)/for-pros/page.tsx"]) {
+    assert.doesNotMatch(read(file), banned, file);
+  }
+  assert.match(read("src/i18n/en.ts"), /Book a trusted home pro through our Damak office/);
+});

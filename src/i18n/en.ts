@@ -6,7 +6,7 @@ export const en = {
   home: {
     headline: "Damak's home team.",
     subhead:
-      "Verified pros, fixed labour prices, and a completion code you hold until the work is right.",
+      "Book a trusted home pro through our Damak office — fixed prices, verified people, a completion code you control.",
     searchPlaceholder: "Search a service — a tap repair, a deep clean, new wiring…",
     heroSearchPlaceholder: "What needs fixing? A leaking tap, a fan that won't turn…",
     searchLabel: "Search services",
@@ -92,7 +92,7 @@ export const en = {
     howEyebrow: "How a booking runs",
     howTitle: "Three steps. One code.",
     howBody:
-      "Pick a service and a two-hour slot. The office sends a verified pro. When the work is done to your satisfaction, you share the completion code.",
+      "Book a two-hour slot. The office assigns a hired pro to your job. When the work is done to your satisfaction, you share the completion code.",
     howLink: "See how a booking runs",
     howCodeLabel: "Example completion code",
     howCodeNote: "The pro asks for this after finishing. Share it only after you have inspected the work.",
@@ -240,16 +240,16 @@ export const en = {
   howItWorks: {
     title: "How booking works",
     intro:
-      "One price, one verified pro and one code you control. Fixed-price work never starts with a quote.",
+      "One price, one office-assigned pro and one code you control. Fixed-price work never starts with a quote.",
     stepsTitle: "From search to finished job",
     steps: [
       {
-        title: "Find the service and the price",
-        body: "Search or browse six categories. Every fixed service shows the price and the duration before you book.",
+        title: "Book a two-hour slot",
+        body: "Choose a service, then a day and a window between 8:00 and 18:00, Monday to Saturday, at least two hours ahead. The price shows before you book.",
       },
       {
-        title: "Pick a two-hour slot",
-        body: "Choose a day and a window between 8:00 and 18:00, Monday to Saturday, at least two hours ahead.",
+        title: "The office assigns a hired pro",
+        body: "The office picks a pro who is free for your slot and covers your ward. If they cannot make it, the office reassigns the job.",
       },
       {
         title: "Share the code when it is done",
@@ -258,7 +258,7 @@ export const en = {
     ],
     afterTitle: "What happens after you request",
     afterBody:
-      "The office reads the request and assigns a verified pro. The tracking page updates as the job moves.",
+      "The office reads the request and assigns a hired pro. If that pro cannot make it, the office reassigns the job. The tracking page updates as the job moves.",
     statuses: [
       { title: "Confirmed", body: "A verified pro is assigned to your slot." },
       { title: "On the way", body: "The pro heads to your address. The page updates without a refresh." },
@@ -300,9 +300,9 @@ export const en = {
   },
 
   forPros: {
-    title: "Earn with Sajilo DMK",
+    title: "How the office hires pros",
     intro:
-      "Pros are invited by the office, verified before the first job and settled weekly.",
+      "The Damak office invites, verifies and assigns every pro. Pros are settled weekly after the platform fee.",
     inviteTitle: "Invite only",
     inviteBody:
       "There is no open signup. The office invites pros it can vouch for, then checks the documents before the first job.",
@@ -322,7 +322,7 @@ export const en = {
       },
       {
         title: "Set your hours",
-        body: "Choose the days and hours you work, so offers only match your week.",
+        body: "Give the office the days and hours you work, so it only assigns jobs that fit your week.",
       },
     ],
     earningsTitle: "What you earn",
@@ -338,8 +338,8 @@ export const en = {
     requirements: [
       "A citizenship document and a selfie for verification",
       "Trade proof for licensed work, if you have it",
-      "A phone number for job offers and the office",
-      "Availability that matches the slots you accept",
+      "A phone number the office can reach for assignments",
+      "Availability that matches the slots the office can assign you",
     ],
     contactTitle: "Already working with us?",
     contactBody:
@@ -366,8 +366,8 @@ export const en = {
     helpBody: "Common questions about prices, slots, payments and codes.",
     helpAction: "Read the answers",
     proTitle: "Pros",
-    proBody: "Pros join by invitation. Call the office if you want to be considered.",
-    proAction: "How pros join",
+    proBody: "The office hires pros by invitation only. Call the office about hiring.",
+    proAction: "How the office hires pros",
     areaNote: "We book jobs in Damak wards 1–10 only.",
   },
   catalog: {

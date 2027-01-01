@@ -13,7 +13,7 @@ import { appOrigin } from "@/lib/api";
 export const metadata: Metadata = {
   title: "For pros",
   description:
-    "Pros are invited by the office, verified before the first job and settled weekly. 15% platform fee on labour.",
+    "The Damak office invites, verifies and assigns every pro. 15% platform fee on labour, settled weekly.",
   alternates: { canonical: "/for-pros" },
 };
 
