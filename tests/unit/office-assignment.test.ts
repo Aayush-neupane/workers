@@ -38,3 +38,11 @@ test("the pro UI has no accept or decline controls", () => {
   assert.doesNotMatch(card, /accept|decline/i);
   assert.match(card, /cannotMakeIt/);
 });
+
+test("pros cannot price quotes; only the office prices a request", () => {
+  assert.equal(existsSync(join(root, "src/app/api/v1/worker/quotes")), false);
+  const quotes = read("src/features/quotes/quotes.ts");
+  assert.doesNotMatch(quotes, /submitQuoteProposal|listWorkerQuoteRequests/);
+  assert.match(quotes, /export async function submitOfficeQuote\(/);
+  assert.match(quotes, /action: "QUOTE_PRICE"/);
+});

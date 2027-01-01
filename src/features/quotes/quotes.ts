@@ -2,13 +2,14 @@ import "server-only";
 import type { PricingModel, QuoteStatus } from "@prisma/client";
 import type {
   CreateQuoteInput,
+  OfficeQuoteInput,
   QuoteDecisionInput,
-  QuoteProposalInput,
 } from "@/contracts/quotes";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writeAudit, type AuditAction } from "@/lib/audit";
 import { getAdminSettings } from "@/features/admin/settings";
+import { listAssignableWorkersFor } from "@/features/admin/bookings";
 import { notifyUser } from "@/features/notifications/notifications";
 import { generateCompletionCode, hashCompletionCode, sealCompletionCode } from "@/features/booking/code";
 import { nextBookingNumber } from "@/features/booking/booking";
@@ -268,44 +269,27 @@ export async function getCustomerQuote(
   };
 }
 
-export type WorkerQuoteRequest = {
+export type OfficeQuoteRequest = {
   id: string;
   title: string;
   description: string;
   ward: number;
   addressText: string;
-  slotStart: string;
-  slotEnd: string;
+  slotStart: Date;
+  slotEnd: Date;
+  serviceId: string;
   serviceName: string;
-  createdAt: string;
-  proposal: { pricePaisa: number; status: string } | null;
+  customerName: string;
+  customerPhone: string;
+  quotes: { pricePaisa: number; status: string }[];
 };
 
-export async function listWorkerQuoteRequests(userId: string): Promise<WorkerQuoteRequest[]> {
-  const prisma = getPrisma();
-  const profile = await prisma.workerProfile.findUnique({
-    where: { userId },
-    select: {
-      id: true,
-      verificationState: true,
-      isActive: true,
-      services: { select: { serviceId: true } },
-    },
-  });
-  if (!profile || !profile.isActive || profile.verificationState !== "VERIFIED") return [];
-
-  const serviceIds = profile.services.map((row) => row.serviceId);
-  if (serviceIds.length === 0) return [];
-
-  const rows = await prisma.quoteRequest.findMany({
-    where: {
-      serviceId: { in: serviceIds },
-      status: { in: ["OPEN", "QUOTED"] },
-      customerId: { not: userId },
-      slotStart: { gt: new Date() },
-    },
+/** Requests the office still has to price, with any quote already made on them. */
+export async function listOpenQuoteRequests(): Promise<OfficeQuoteRequest[]> {
+  const rows = await getPrisma().quoteRequest.findMany({
+    where: { status: { in: ["OPEN", "QUOTED"] }, slotStart: { gt: new Date() } },
     orderBy: { createdAt: "asc" },
-    take: 20,
+    take: 50,
     select: {
       id: true,
       title: true,
@@ -314,33 +298,37 @@ export async function listWorkerQuoteRequests(userId: string): Promise<WorkerQuo
       addressText: true,
       slotStart: true,
       slotEnd: true,
-      createdAt: true,
+      serviceId: true,
       service: { select: { name: true } },
-      proposals: {
-        where: { workerId: profile.id },
-        select: { pricePaisa: true, status: true },
-      },
+      customer: { select: { name: true, phone: true } },
+      proposals: { orderBy: { createdAt: "asc" }, select: { pricePaisa: true, status: true } },
     },
   });
   return rows.map((row) => ({
     id: row.id,
     title: row.title,
-    // Pre-hire preview: scrub phones/emails from free text; street stays private.
-    description: scrubPII(row.description),
+    description: row.description,
     ward: row.ward,
-    addressText: `Ward ${row.ward}`,
-    slotStart: row.slotStart.toISOString(),
-    slotEnd: row.slotEnd.toISOString(),
+    addressText: row.addressText,
+    slotStart: row.slotStart,
+    slotEnd: row.slotEnd,
+    serviceId: row.serviceId,
     serviceName: row.service.name,
-    createdAt: row.createdAt.toISOString(),
-    proposal: row.proposals[0] ?? null,
+    customerName: row.customer.name,
+    customerPhone: row.customer.phone,
+    quotes: row.proposals,
   }));
 }
 
-export async function submitQuoteProposal(input: {
-  userId: string;
+/**
+ * The office prices a request and names the pro who would do the job. Pros
+ * never submit prices. Above the threshold, or implausibly low against the
+ * service base, the quote waits for an admin decision (PENDING).
+ */
+export async function submitOfficeQuote(input: {
+  adminUserId: string;
   quoteId: string;
-  payload: QuoteProposalInput;
+  payload: OfficeQuoteInput;
 }): Promise<{ proposalId: string; status: "PENDING" | "APPROVED" }> {
   const settings = await getAdminSettings();
   if (!settings.featureFlags.quotes) {
@@ -348,12 +336,20 @@ export async function submitQuoteProposal(input: {
   }
 
   const prisma = getPrisma();
-  const profile = await prisma.workerProfile.findUnique({
-    where: { userId: input.userId },
-    select: { id: true, verificationState: true, isActive: true },
+  const worker = await prisma.workerProfile.findUnique({
+    where: { id: input.payload.workerId },
+    select: {
+      id: true,
+      userId: true,
+      verificationState: true,
+      isActive: true,
+      user: { select: { isActive: true } },
+    },
   });
-  if (!profile || !profile.isActive || profile.verificationState !== "VERIFIED") {
-    throw new AppError("FORBIDDEN", "Only verified pros can quote.", 403);
+  if (!worker || !worker.isActive || !worker.user.isActive || worker.verificationState !== "VERIFIED") {
+    throw new AppError("VALIDATION", "Choose a verified pro.", 422, {
+      workerId: ["Choose a verified pro."],
+    });
   }
 
   const quote = await prisma.quoteRequest.findUnique({
@@ -364,23 +360,41 @@ export async function submitQuoteProposal(input: {
       serviceId: true,
       title: true,
       status: true,
+      slotStart: true,
+      slotEnd: true,
       service: { select: { name: true, basePricePaisa: true, pricingModel: true } },
     },
   });
   if (!quote) throw new AppError("NOT_FOUND", "That quote request does not exist.", 404);
-  if (quote.customerId === input.userId) {
-    throw new AppError("FORBIDDEN", "You cannot quote your own request.", 403);
+  if (worker.userId === quote.customerId) {
+    throw new AppError("VALIDATION", "Choose a different pro for this request.", 422, {
+      workerId: ["That pro is the customer on this request."],
+    });
   }
   if (quote.status !== "OPEN" && quote.status !== "QUOTED") {
     throw new AppError("CONFLICT", "That request is closed.", 409);
   }
 
   const offersService = await prisma.workerService.findUnique({
-    where: { workerId_serviceId: { workerId: profile.id, serviceId: quote.serviceId } },
+    where: { workerId_serviceId: { workerId: worker.id, serviceId: quote.serviceId } },
     select: { id: true },
   });
   if (!offersService) {
-    throw new AppError("FORBIDDEN", "This service is not on your profile.", 403);
+    throw new AppError("VALIDATION", "That pro does not offer this service.", 422, {
+      workerId: ["That pro does not offer this service."],
+    });
+  }
+
+  // Same availability rules as assignment, for the requested time.
+  const slotFree = (
+    await listAssignableWorkersFor([
+      { id: quote.id, serviceId: quote.serviceId, slotStart: quote.slotStart, slotEnd: quote.slotEnd },
+    ])
+  )
+    .get(quote.id)
+    ?.find((row) => row.id === worker.id)?.available;
+  if (!slotFree) {
+    throw new AppError("CONFLICT", "That pro is not free for the requested time.", 409);
   }
 
   // Office review floor: above the settings threshold, or implausibly below
@@ -400,7 +414,7 @@ export async function submitQuoteProposal(input: {
       const created = await tx.quoteProposal.create({
         data: {
           quoteRequestId: quote.id,
-          workerId: profile.id,
+          workerId: worker.id,
           pricePaisa: input.payload.pricePaisa,
           scope: input.payload.scope,
           availability: input.payload.availability,
@@ -416,12 +430,19 @@ export async function submitQuoteProposal(input: {
       if (claimed.count !== 1) {
         throw new AppError("CONFLICT", "That request is closed.", 409);
       }
+      await writeAudit(tx, {
+        actorUserId: input.adminUserId,
+        action: "QUOTE_PRICE",
+        entityType: "quote_request",
+        entityId: quote.id,
+        metadata: { pricePaisa: input.payload.pricePaisa, status },
+      });
       return created;
     });
   } catch (error) {
-    // Unique (quote, worker): a double-tap submits twice. The first row wins.
+    // Unique (quote, worker): a double-tap prices twice. The first row wins.
     if ((error as { code?: string }).code === "P2002") {
-      throw new AppError("CONFLICT", "You already quoted this request.", 409);
+      throw new AppError("CONFLICT", "That pro already has a quote on this request.", 409);
     }
     throw error;
   }
@@ -430,14 +451,14 @@ export async function submitQuoteProposal(input: {
     await notifyOffice({
       href: "/admin/quotes",
       title: "Quote needs approval",
-      body: `${quote.service.name}: a pro quoted above the threshold.`,
+      body: `${quote.service.name}: a quote is above the threshold.`,
     });
   } else {
     await notifyUser({
       userId: quote.customerId,
       type: "quote_update",
-      title: "A pro quoted your request",
-      body: `${quote.title}: a quote is ready to review.`,
+      title: "Your quote is ready",
+      body: `${quote.title}: the office has priced your request. Review it to book.`,
       href: `/quotes/${quote.id}`,
     });
   }

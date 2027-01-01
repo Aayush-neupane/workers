@@ -122,15 +122,13 @@ test("support attachments only link same-site file URLs and actions take reply/r
   assert.match(src, /canResolve=\{canResolve\}/);
 });
 
-test("worker week checks the profile and proposals map every status", () => {
+test("worker week checks the profile; the jobs page maps verification states and no quote proposals", () => {
   const week = read("src/app/(worker)/worker/week/page.tsx");
   assert.match(week, /getWorkerOnboarding/);
   assert.match(week, /sr-only/);
   const jobs = read("src/app/(worker)/worker/jobs/page.tsx");
-  for (const status of ["PENDING", "APPROVED", "ACCEPTED", "REJECTED"]) {
-    assert.match(jobs, new RegExp(`"${status}"`));
-  }
   assert.match(jobs, /t\.worker\.stateLabels\[/);
+  assert.doesNotMatch(jobs, /proposal/i);
 });
 
 test("no arbitrary text sizes remain in the admin/worker partition", () => {

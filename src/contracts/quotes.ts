@@ -14,6 +14,10 @@ export const quoteProposalSchema = z.object({
   availability: z.string().trim().max(200).default(""),
 });
 
+export const officeQuoteSchema = quoteProposalSchema.extend({
+  workerId: z.string().uuid("Choose a pro."),
+});
+
 export const quoteDecisionSchema = z.object({
   action: z.enum(["approve", "reject"]),
   note: z.string().trim().max(200).optional(),
@@ -36,4 +40,5 @@ export function scrubPII(text: string): string {
 
 export type CreateQuoteInput = z.infer<typeof createQuoteSchema>;
 export type QuoteProposalInput = z.infer<typeof quoteProposalSchema>;
+export type OfficeQuoteInput = z.infer<typeof officeQuoteSchema>;
 export type QuoteDecisionInput = z.infer<typeof quoteDecisionSchema>;

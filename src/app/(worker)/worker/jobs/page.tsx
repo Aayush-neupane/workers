@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PortalPageHero } from "@/components/portal/portal-page-hero";
 import { PortalStat } from "@/components/portal/portal-stat";
-import { QuoteProposalForm } from "@/components/quotes/quote-proposal-form";
 import { WorkerJobCard } from "@/components/worker/worker-job-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
@@ -10,12 +9,10 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getAdminSettings } from "@/features/admin/settings";
 import { getActor } from "@/features/auth/session";
-import { listWorkerQuoteRequests } from "@/features/quotes/quotes";
 import { listWorkerJobs } from "@/features/worker/jobs";
 import { getWorkerEarnings } from "@/features/worker/onboarding";
 import { dict } from "@/i18n/server";
 import { formatNpr } from "@/lib/money";
-import { formatSlotRange } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Jobs", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -55,9 +52,6 @@ export default async function WorkerJobsPage() {
     );
   }
 
-  const quoteRequests = settings.featureFlags.quotes
-    ? await listWorkerQuoteRequests(actor.userId)
-    : [];
   const rating = jobs.profile.ratingAvg ? jobs.profile.ratingAvg.toFixed(1) : "—";
   const noJobs = jobs.today.length === 0 && jobs.upcoming.length === 0;
 
@@ -182,56 +176,6 @@ export default async function WorkerJobsPage() {
                     ))}
                   </ul>
                 )}
-              </section>
-            ) : null}
-
-            {quoteRequests.length > 0 ? (
-              <section className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-end justify-between gap-2">
-                  <h2 className="font-display text-title font-semibold text-ink">
-                    {t.quotes.requestsTitle}
-                  </h2>
-                  <span className="mono-label text-muted">
-                  {quoteRequests.length} {t.admin.filterOpen.toLowerCase()}
-                </span>
-                </div>
-                <ul className="flex flex-col gap-3">
-                  {quoteRequests.map((quote) => (
-                    <li key={quote.id}>
-                      <Card className="flex flex-col gap-2 p-4">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <p className="mono-label text-muted">{quote.serviceName}</p>
-                            <h3 className="font-display text-heading font-semibold text-ink">
-                              {quote.title}
-                            </h3>
-                          </div>
-                          <span className="text-caption text-ink-2">
-                            {formatSlotRange(new Date(quote.slotStart), new Date(quote.slotEnd))}
-                          </span>
-                        </div>
-                        <p className="text-body-sm text-ink-2">{quote.description}</p>
-                        <p className="text-caption text-muted">{quote.addressText}</p>
-                        {quote.proposal ? (
-                          <p className="text-body-sm text-ink-2">
-{t.quotes.myProposal}: {formatNpr(quote.proposal.pricePaisa)} ·{" "}
-                            {quote.proposal.status === "PENDING"
-                              ? t.quotes.proposalPending
-                              : quote.proposal.status === "APPROVED"
-                                ? t.quotes.proposalApproved
-                                : quote.proposal.status === "ACCEPTED"
-                                  ? t.quotes.status.ACCEPTED
-                                  : quote.proposal.status === "REJECTED"
-                                    ? t.worker.stateLabels.REJECTED
-                                    : quote.proposal.status}
-                          </p>
-                        ) : (
-                          <QuoteProposalForm quoteId={quote.id} />
-                        )}
-                      </Card>
-                    </li>
-                  ))}
-                </ul>
               </section>
             ) : null}
 
