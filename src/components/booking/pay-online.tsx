@@ -30,6 +30,8 @@ export function PayOnline({
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   function isAllowedRedirect(raw: string): boolean {
+    // Our own checkout page (same origin, relative path) is always allowed.
+    if (raw.startsWith("/payments/") && !raw.startsWith("//")) return true;
     let url: URL;
     try {
       url = new URL(raw);

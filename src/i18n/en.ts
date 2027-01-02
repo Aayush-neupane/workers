@@ -1578,6 +1578,11 @@ export const en = {
     accountShort: "Account",
     bookService: "Book a service",
   },
+  paymentCheckout: {
+    title: "Pay with eSewa",
+    body: "You will pay {amount} on eSewa's secure page. Your booking is confirmed once eSewa confirms the payment.",
+    continue: "Continue to eSewa",
+  },
   favorites: {
     save: "Recommend pro",
     saved: "Recommended",

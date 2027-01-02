@@ -22,6 +22,11 @@ const base: DeepPartial<typeof en> = {
     accountShort: "खाता",
     bookService: "सेवा बुक गर्नुहोस्",
   },
+  paymentCheckout: {
+    title: "eSewa बाट तिर्नुहोस्",
+    body: "तपाईंले eSewa को सुरक्षित पृष्ठमा {amount} तिर्नुहुनेछ। eSewa ले भुक्तानी पुष्टि गरेपछि बुकिङ पक्का हुन्छ।",
+    continue: "eSewa मा जानुहोस्",
+  },
   favorites: {
     save: "प्रो सिफारिस गर्नुहोस्",
     saved: "सिफारिस गरियो",
