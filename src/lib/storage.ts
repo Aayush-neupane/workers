@@ -7,6 +7,7 @@ import { AppError } from "@/lib/errors";
 import { assertSafeStorageKey, sniffContentType } from "@/lib/storage-key";
 import { randomToken } from "@/lib/crypto";
 import { createLogger } from "@/lib/logger";
+import { r2GetObject, r2PutObject } from "@/lib/r2";
 
 export { sniffContentType };
 
@@ -148,6 +149,11 @@ export async function putObject(
     throw new AppError("VALIDATION", "Upload a JPEG, PNG, WebP or PDF file.", 422);
   }
 
+  if (getEnv().STORAGE_DRIVER === "r2") {
+    await r2PutObject(key, body, declared ?? sniffed ?? "application/octet-stream");
+    return;
+  }
+
   // Object keys are runtime data, not build inputs; do not trace the project.
   const path = join(/*turbopackIgnore: true*/ resolveUploadRoot(), key);
   const tempPath = `${path}.tmp-${randomToken(8)}`;
@@ -163,6 +169,7 @@ export async function putObject(
 
 export async function readObject(key: string): Promise<Buffer> {
   assertSafeStorageKey(key);
+  if (getEnv().STORAGE_DRIVER === "r2") return r2GetObject(key);
   try {
     return await readFile(join(/*turbopackIgnore: true*/ resolveUploadRoot(), key));
   } catch (error) {

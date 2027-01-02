@@ -55,6 +55,10 @@ const schema = z.object({
   EMAIL_DRIVER: z.enum(["console", "resend"]).default("console"),
   STORAGE_DRIVER: z.enum(["local", "r2"]).default("local"),
   STORAGE_DIR: z.string().optional(),
+  R2_ACCOUNT_ID: z.string().optional(),
+  R2_BUCKET: z.string().optional(),
+  R2_ACCESS_KEY_ID: z.string().optional(),
+  R2_SECRET_ACCESS_KEY: z.string().optional(),
   PAYMENT_DRIVER: z.enum(["disabled", "hmac"]).default("disabled"),
   PAYMENT_WEBHOOK_SECRET: z.string().min(16).optional(),
   PAYMENT_CHECKOUT_URL: z.string().url().optional().or(z.literal("")),
@@ -102,6 +106,12 @@ const schema = z.object({
 
   if (production && value.DEV_LOGIN === "1") {
     issue("DEV_LOGIN", "DEV_LOGIN must not be enabled in production.");
+  }
+
+  if (value.STORAGE_DRIVER === "r2") {
+    for (const name of ["R2_ACCOUNT_ID", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"] as const) {
+      if (isBlank(value[name])) issue(name, `${name} is required when STORAGE_DRIVER=r2.`);
+    }
   }
 
   if (value.PAYMENT_DRIVER === "hmac") {
@@ -210,10 +220,6 @@ export function getEnv(): Env {
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
       .join("; ");
     throw new Error(`Invalid environment: ${fields}`);
-  }
-
-  if (parsed.data.STORAGE_DRIVER === "r2") {
-    throw new Error("Invalid environment: STORAGE_DRIVER=r2 is not implemented yet; use local.");
   }
 
   cached = parsed.data;
