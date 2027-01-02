@@ -22,10 +22,13 @@ export async function enqueueOutbox(input: {
   dedupeKey: string;
   /** Future send time for scheduled messages; due rows are picked up by the cron endpoint. */
   sendAfter?: Date;
+  /** Write inside the caller's transaction so the row commits with the change that queued it. */
+  db?: { outbox: ReturnType<typeof getPrisma>["outbox"] };
 }): Promise<string> {
+  const db = input.db ?? getPrisma();
   // Intentional requeue of a non-SENT row resets status/attempts; a SENT row
   // is never resurrected into a duplicate send.
-  const existing = await getPrisma().outbox.findUnique({
+  const existing = await db.outbox.findUnique({
     where: { dedupeKey: input.dedupeKey },
     select: { status: true },
   });
@@ -33,7 +36,7 @@ export async function enqueueOutbox(input: {
     existing && existing.status !== "SENT"
       ? { status: "PENDING", attempts: 0, sentAt: null as Date | null, lastError: null as string | null }
       : {};
-  const row = await getPrisma().outbox.upsert({
+  const row = await db.outbox.upsert({
     where: { dedupeKey: input.dedupeKey },
     update: input.sendAfter
       ? { channel: input.channel, recipient: input.recipient, body: input.body, nextAttemptAt: input.sendAfter, ...requeue }

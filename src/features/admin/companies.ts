@@ -4,6 +4,8 @@ import { AppError } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit";
 import { createLogger } from "@/lib/logger";
 import { normalizePhone } from "@/features/auth/phone";
+import { enqueueOutbox } from "@/features/notifications/outbox";
+import { companyInvoiceMessage } from "./company-invoice-message";
 import { previousNepalMonth } from "./company-rules";
 import type {
   CompanyCreateInput,
@@ -581,7 +583,10 @@ export async function setCompanyInvoiceStatus(input: {
       invoiceNo: true,
       status: true,
       dueAt: true,
-      company: { select: { paymentTermDays: true } },
+      totalPaisa: true,
+      periodStart: true,
+      periodEnd: true,
+      company: { select: { paymentTermDays: true, contactPhone: true } },
       lines: { select: { bookingId: true, amountPaisa: true } },
     },
   });
@@ -602,14 +607,16 @@ export async function setCompanyInvoiceStatus(input: {
     });
   }
 
-  const data =
+  const sentDueAt =
     input.action === "send"
+      ? (invoice.dueAt ?? new Date(Date.now() + invoice.company.paymentTermDays * 86_400_000))
+      : null;
+  const data =
+    input.action === "send" && sentDueAt
       ? {
           status: "SENT" as const,
           sentAt: new Date(),
-          dueAt:
-            invoice.dueAt ??
-            new Date(Date.now() + invoice.company.paymentTermDays * 86_400_000),
+          dueAt: sentDueAt,
         }
       : input.action === "pay"
         ? { status: "PAID" as const, paidAt: new Date() }
@@ -639,6 +646,22 @@ export async function setCompanyInvoiceStatus(input: {
           createdByUserId: input.actorUserId,
         })),
         skipDuplicates: true,
+      });
+    }
+    if (input.action === "send" && sentDueAt) {
+      await enqueueOutbox({
+        db: tx,
+        channel: "WHATSAPP",
+        recipient: invoice.company.contactPhone,
+        body: companyInvoiceMessage({
+          invoiceNo: invoice.invoiceNo,
+          totalPaisa: invoice.totalPaisa,
+          periodStart: invoice.periodStart,
+          periodEnd: invoice.periodEnd,
+          dueAt: sentDueAt,
+        }),
+        type: "company_invoice",
+        dedupeKey: `company-invoice:${invoice.id}:sent`,
       });
     }
     await writeAudit(tx, {
