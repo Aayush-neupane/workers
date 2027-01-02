@@ -63,3 +63,13 @@ test("the office sees the customer's recommended pro on the queue and the bookin
   assert.match(read("src/app/(admin)/admin/bookings/[id]/page.tsx"), /recommendedId=\{booking\.requestedWorker/);
   assert.match(read("src/components/admin/assign-worker-form.tsx"), /free\.find\(\(worker\) => worker\.id === recommendedId\)/);
 });
+
+test("customer and worker components take their labels from the dictionary", () => {
+  for (const file of [
+    "src/components/booking/reveal-completion-code.tsx",
+    "src/components/booking/preferred-pro-picker.tsx",
+    "src/components/portal/next-visit-card.tsx",
+  ]) {
+    assert.doesNotMatch(read(file), /\{"[A-Z][a-z]+"\}|>Ward</, file);
+  }
+});

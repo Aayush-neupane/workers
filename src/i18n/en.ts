@@ -527,6 +527,8 @@ export const en = {
     codeTitle: "Your completion code",
     codeBody: "The code stays in this booking. When the pro finishes, open the booking and show it once.",
     codeInBooking: "Your completion code lives in this booking. When the pro finishes, open the booking and tap Show completion code.",
+    hideCode: "Hide",
+    retryPicker: "Try again",
     preferProTitle: "Recommend one of your pros?",
     preferProBody: "Tell the office you want this pro for this service. If they are free, the office tries them first. Otherwise it assigns another verified pro.",
     noPreference: "No recommendation",

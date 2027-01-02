@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-/** Refreshes a server-rendered queue so new offers appear without a reload. */
+/** Refreshes a server-rendered queue so newly assigned jobs appear without a reload. */
 export function AutoRefresh({ seconds = 20 }: { seconds?: number }) {
   const router = useRouter();
   const clamped = seconds <= 0 ? 0 : Math.max(5, seconds);

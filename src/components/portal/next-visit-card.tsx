@@ -37,7 +37,7 @@ export function NextVisitCard({ booking, t }: { booking: BookingView; t: Dict })
             </dd>
           </div>
           <div>
-            <dt className="mono-label text-white/45">Ward</dt>
+            <dt className="mono-label text-white/45">{t.booking.wardLabel}</dt>
             <dd className="mt-0.5 text-body-sm text-white">
               {booking.ward}
               {booking.addressLabel ? ` · ${booking.addressLabel}` : ""}

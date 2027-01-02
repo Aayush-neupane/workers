@@ -44,7 +44,7 @@ export function RevealCompletionCode({ bookingId }: { bookingId: string }) {
             setCode(null);
           }}
         >
-          {"Hide"}
+          {t.booking.hideCode}
         </Button>
       </div>
     );

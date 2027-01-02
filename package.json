@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Damak-only services marketplace — Ramro Sewa, Sajilo Jeevan.",
+  "description": "Sajilo DMK: office-managed home services in Damak, wards 1–10.",
   "engines": {
     "node": ">=24.0.0"
   },

@@ -82,7 +82,7 @@ export function PreferredProPicker({
           }}
           className="min-h-11 self-start text-body-sm font-medium text-brand-700 underline underline-offset-4"
         >
-          {"Retry"}
+          {t.booking.retryPicker}
         </button>
       </div>
     );
