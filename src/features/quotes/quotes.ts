@@ -11,6 +11,7 @@ import { writeAudit, type AuditAction } from "@/lib/audit";
 import { getAdminSettings } from "@/features/admin/settings";
 import { listAssignableWorkersFor } from "@/features/admin/bookings";
 import { notifyUser } from "@/features/notifications/notifications";
+import { notifyProAssigned } from "@/features/booking/notify";
 import { generateCompletionCode, hashCompletionCode, sealCompletionCode } from "@/features/booking/code";
 import { nextBookingNumber } from "@/features/booking/booking";
 import { resolveBookableSlot } from "@/features/booking/slots";
@@ -635,7 +636,7 @@ export async function acceptQuoteProposal(input: {
       scope: true,
       status: true,
       workerId: true,
-      worker: { select: { userId: true } },
+      worker: { select: { userId: true, user: { select: { phone: true } } } },
     },
   });
   if (!proposal) throw new AppError("NOT_FOUND", "That quote does not exist.", 404);
@@ -748,13 +749,14 @@ export async function acceptQuoteProposal(input: {
     return booking;
   });
 
-  await notifyUser({
-    userId: proposal.worker.userId,
-    type: "quote_update",
-    title: "Quote accepted",
-    body: `${quote.service.name}: the customer accepted your quote. Check your jobs.`,
-    href: "/worker/jobs",
+  await notifyProAssigned({
+    workerUserId: proposal.worker.userId,
+    workerPhone: proposal.worker.user.phone,
     bookingId: created.id,
+    bookingNo: created.bookingNo,
+    serviceName: quote.service.name,
+    slotStart: quote.slotStart,
+    slotEnd: quote.slotEnd,
   });
   await scheduleReminders({
     bookingId: created.id,

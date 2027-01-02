@@ -73,3 +73,9 @@ test("customer and worker components take their labels from the dictionary", () 
     assert.doesNotMatch(read(file), /\{"[A-Z][a-z]+"\}|>Ward</, file);
   }
 });
+
+test("an accepted quote assigns the office-chosen pro with the assignment notice", () => {
+  const quotes = read("src/features/quotes/quotes.ts");
+  assert.match(quotes, /await notifyProAssigned\(\{/);
+  assert.doesNotMatch(quotes, /customer accepted your quote/);
+});
